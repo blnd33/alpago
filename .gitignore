@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Local data & secrets
+.env
+instance/*
+!instance/.gitkeep
+*.db
+*.bak
+*.bak_*
+
+# Uploads (user content)
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+app/static/images/products/*
+app/static/images/coaches/*
+app/static/barcodes/*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local tool settings
+.claude/settings.local.json

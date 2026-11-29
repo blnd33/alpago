@@ -1,0 +1,278 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('expenses') }}{% endblock %}
+
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- Header -->
+  <div class="row mb-4">
+    <div class="col-12">
+      <h2>
+        <i class="fas fa-wallet me-2"></i>
+        {{ L('إدارة المصاريف') }}
+      </h2>
+    </div>
+  </div>
+
+  <!-- Filters & Stats -->
+  <div class="row g-4 mb-4">
+    <!-- Filter Card -->
+    <div class="col-md-8">
+      <div class="stat-card">
+        <h5 class="mb-3"><i class="fas fa-filter me-2"></i>{{ L('الفلترة') }}</h5>
+        <form method="GET" action="{{ url_for('admin.manage_expenses') }}">
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label">{{ L('من تاريخ') }}</label>
+              <input type="date" name="from" class="form-control" value="{{ from_date }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ L('إلى تاريخ') }}</label>
+              <input type="date" name="to" class="form-control" value="{{ to_date }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ L('الفئة') }}</label>
+              <select name="category" class="form-select">
+                <option value="all" {% if current_category == 'all' %}selected{% endif %}>{{ L('الكل') }}</option>
+                {% for key, value in categories.items() %}
+                  <option value="{{ key }}" {% if current_category == key %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="mt-3">
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-search me-2"></i>{{ L('بحث') }}
+            </button>
+            <a href="{{ url_for('admin.manage_expenses') }}" class="btn btn-outline-secondary">
+              <i class="fas fa-redo me-2"></i>{{ L('إعادة تعيين') }}
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Total Card -->
+    <div class="col-md-4">
+      <div class="stat-card text-center" style="background: var(--alp-danger); color: white;">
+        <h6 class="mb-2">{{ L('إجمالي المصاريف') }}</h6>
+        <h2 class="mb-0">{{ '{:,.0f}'.format(total_amount) }} IQD</h2>
+        <small>{{ expenses|length }} مصروف</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Breakdown -->
+  {% if category_totals %}
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="stat-card">
+        <h5 class="mb-3"><i class="fas fa-chart-pie me-2"></i>{{ L('التوزيع حسب الفئة') }}</h5>
+        <div class="row g-2">
+          {% for cat, amount in category_totals.items() %}
+          <div class="col-md-3">
+            <div class="alert alert-secondary mb-0">
+              <strong>{{ categories.get(cat, cat) }}</strong>
+              <div class="fs-5 text-danger">{{ '{:,.0f}'.format(amount) }} IQD</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Add New Expense -->
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="stat-card">
+        <h5 class="mb-3">
+          <i class="fas fa-plus-circle me-2"></i>{{ L('إضافة مصروف جديد') }}
+        </h5>
+        <form method="POST" action="{{ url_for('admin.add_expense') }}">
+          <div class="row g-3">
+            <div class="col-md-2">
+              <label class="form-label">{{ L('التاريخ *') }}</label>
+              <input type="date" name="date" class="form-control" value="{{ from_date }}" required>
+            </div>
+
+            <div class="col-md-2">
+              <label class="form-label">{{ L('الفئة *') }}</label>
+              <select name="category" class="form-select" required>
+                <option value="">{{ L('اختر...') }}</option>
+                {% for key, value in categories.items() %}
+                  <option value="{{ key }}">{{ value }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-2">
+              <label class="form-label">{{ L('المبلغ (IQD) *') }}</label>
+              <input type="number" name="amount" class="form-control" min="1" required>
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label">{{ L('الوصف') }}</label>
+              <input type="text" name="description" class="form-control" placeholder="{{ L('اختياري...') }}">
+            </div>
+
+            <div class="col-md-2">
+              <label class="form-label">{{ L('طريقة الدفع') }}</label>
+              <select name="payment_method" class="form-select">
+                <option value="cash">{{ L('نقدي') }}</option>
+                <option value="card">{{ L('بطاقة') }}</option>
+              </select>
+            </div>
+
+            <div class="col-md-1 d-flex align-items-end">
+              <button type="submit" class="btn btn-success w-100">
+                <i class="fas fa-save"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Keep filters -->
+          <input type="hidden" name="from" value="{{ from_date }}">
+          <input type="hidden" name="to" value="{{ to_date }}">
+          <input type="hidden" name="category_filter" value="{{ current_category }}">
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expenses Table -->
+  <div class="row">
+    <div class="col-12">
+      <div class="stat-card">
+        <h5 class="mb-3">
+          <i class="fas fa-list me-2"></i>{{ L('قائمة المصاريف') }}
+        </h5>
+
+        {% if expenses %}
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{{ L('التاريخ') }}</th>
+                <th>{{ L('الفئة') }}</th>
+                <th>{{ L('الوصف') }}</th>
+                <th>{{ L('المبلغ') }}</th>
+                <th>{{ L('طريقة الدفع') }}</th>
+                <th>{{ L('الإجراءات') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for expense in expenses %}
+              <tr>
+                <td>{{ expense.id }}</td>
+                <td>{{ expense.date.strftime('%Y-%m-%d') }}</td>
+                <td>
+                  <span class="badge bg-info">{{ expense.get_category_name() }}</span>
+                </td>
+                <td>{{ expense.description or '-' }}</td>
+                <td><strong class="text-danger">{{ '{:,.0f}'.format(expense.amount) }} IQD</strong></td>
+                <td>
+                  {% if expense.payment_method == 'cash' %}
+                    <i class="fas fa-money-bill-wave text-success"></i> نقدي
+                  {% else %}
+                    <i class="fas fa-credit-card text-info"></i> بطاقة
+                  {% endif %}
+                </td>
+                <td>
+                  <button class="btn btn-sm btn-warning" onclick="editExpense({{ expense.id }}, '{{ expense.date.strftime('%Y-%m-%d') }}', '{{ expense.category }}', {{ expense.amount }}, '{{ expense.description or '' }}', '{{ expense.payment_method }}')">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  <a href="{{ url_for('admin.delete_expense', expense_id=expense.id, from=from_date, to=to_date, category=current_category) }}" 
+                     class="btn btn-sm btn-outline-danger" data-alp-method="post" data-alp-danger data-alp-ok="Delete"
+                     data-alp-confirm="{% if current_lang == 'en' %}Delete this expense?{% else %}هل أنت متأكد من حذف هذا المصروف؟{% endif %}">
+                    <i class="fas fa-trash"></i>
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="fas fa-inbox fa-3x mb-3"></i>
+          <p>{{ L('لا توجد مصاريف في هذه الفترة') }}</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" id="editForm" method="POST">
+      <div class="modal-header">
+        <h5 class="modal-title">{{ L('تعديل المصروف') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">{{ L('التاريخ *') }}</label>
+          <input type="date" name="date" id="editDate" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('الفئة *') }}</label>
+          <select name="category" id="editCategory" class="form-select" required>
+            {% for key, value in categories.items() %}
+              <option value="{{ key }}">{{ value }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('المبلغ (IQD) *') }}</label>
+          <input type="number" name="amount" id="editAmount" class="form-control" min="1" required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('الوصف') }}</label>
+          <input type="text" name="description" id="editDescription" class="form-control">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('طريقة الدفع') }}</label>
+          <select name="payment_method" id="editPaymentMethod" class="form-select">
+            <option value="cash">{{ L('نقدي') }}</option>
+            <option value="card">{{ L('بطاقة') }}</option>
+          </select>
+        </div>
+
+        <!-- Keep filters -->
+        <input type="hidden" name="from" value="{{ from_date }}">
+        <input type="hidden" name="to" value="{{ to_date }}">
+        <input type="hidden" name="category_filter" value="{{ current_category }}">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ L('إلغاء') }}</button>
+        <button type="submit" class="btn btn-warning">
+          <i class="fas fa-save me-2"></i>{{ L('حفظ التعديلات') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function editExpense(id, date, category, amount, description, paymentMethod) {
+  document.getElementById('editForm').action = `/admin/expenses/${id}/edit`;
+  document.getElementById('editDate').value = date;
+  document.getElementById('editCategory').value = category;
+  document.getElementById('editAmount').value = amount;
+  document.getElementById('editDescription').value = description;
+  document.getElementById('editPaymentMethod').value = paymentMethod;
+  
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+</script>
+{% endblock %}

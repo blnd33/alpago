@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · {{ site_name }}</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/alpago.css') }}?v={{ asset_v }}">
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 24px; }
+    h1 { font-size: clamp(44px, 8vw, 88px); font-weight: 300; margin: 18px 0 8px; }
+    p { color: var(--alp-taupe-text); margin: 0 0 32px; }
+  </style>
+</head>
+<body>
+  <main class="alp-fade">
+    <span class="alp-eyebrow">404</span>
+    <h1>Out of bounds.</h1>
+    <p>The page you were looking for isn't here.</p>
+    <a class="alp-link" href="{{ url_for('main.index') }}">Back to {{ site_name }} <span class="alp-arrow">→</span></a>
+  </main>
+</body>
+</html>

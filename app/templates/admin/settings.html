@@ -1,0 +1,174 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('settings') }}{% endblock %}
+
+{% macro hour_select(name, value, label) -%}
+  <label class="form-label" for="{{ name }}">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}" class="form-select">
+    {% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if value == h }}>{{ h|hour }}</option>{% endfor %}
+  </select>
+{%- endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_system') }}</span>
+    <h1>{{ t('settings') }}</h1>
+    <p>Hours, pricing and venue details used by the website, the booking flow and the POS.</p>
+  </div>
+</header>
+
+<form method="post" action="{{ url_for('admin.manage_settings') }}" id="settingsForm" class="pb-5">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Opening hours</h2>
+      <p>If closing is earlier than opening, the venue closes after midnight. Late slots (e.g. 00:00–01:00) still belong to the day the guest chose.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">{{ hour_select('opening_hour', settings.opening_hour, 'Opens at') }}</div>
+      <div class="col-sm-6">{{ hour_select('closing_hour', settings.closing_hour, 'Closes at') }}</div>
+      <div class="col-12">
+        <p class="small alp-muted mb-0" id="hoursSummary"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Pricing</h2>
+      <p>Default court price per hour in IQD. Each court can override it on the Courts page. The happy-hour discount applies to every hour inside the window.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="price_per_hour">Price per hour (IQD)</label>
+        <input type="number" id="price_per_hour" name="price_per_hour" class="form-control" min="0" step="1000" value="{{ settings.price_per_hour }}">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="discount_percentage">Happy-hour discount (%)</label>
+        <input type="number" id="discount_percentage" name="discount_percentage" class="form-control" min="0" max="100" value="{{ settings.discount_percentage }}">
+      </div>
+      <div class="col-sm-6">{{ hour_select('discount_start_hour', settings.discount_start_hour, 'Happy hour from') }}</div>
+      <div class="col-sm-6">{{ hour_select('discount_end_hour', settings.discount_end_hour, 'Happy hour until (exclusive)') }}</div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Venue</h2>
+      <p>Shown in the website footer, the Contact page and on receipts.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="site_name">Venue name</label>
+        <input type="text" id="site_name" name="site_name" class="form-control" value="{{ settings.site_name or 'Alpago' }}" maxlength="100">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="tagline">Tagline</label>
+        <input type="text" id="tagline" name="tagline" class="form-control" value="{{ settings.tagline or '' }}" maxlength="200">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="phone">Phone</label>
+        <input type="tel" id="phone" name="phone" class="form-control" value="{{ settings.phone or '' }}" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="whatsapp">WhatsApp</label>
+        <input type="tel" id="whatsapp" name="whatsapp" class="form-control" value="{{ settings.whatsapp or '' }}" placeholder="+964 7xx xxx xxxx" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="email">Email</label>
+        <input type="email" id="email" name="email" class="form-control" value="{{ settings.email or '' }}" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="map_url">Google Maps link</label>
+        <input type="url" id="map_url" name="map_url" class="form-control" value="{{ settings.map_url or '' }}" placeholder="https://maps.google.com/…" dir="ltr">
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="address">Address</label>
+        <textarea id="address" name="address" class="form-control" rows="2">{{ settings.address or '' }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Social</h2>
+      <p>Full profile URLs. Leave empty to hide an icon.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="instagram_url">Instagram</label>
+        <input type="url" id="instagram_url" name="instagram_url" class="form-control" value="{{ settings.instagram_url or '' }}" placeholder="https://instagram.com/…" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="facebook_url">Facebook</label>
+        <input type="url" id="facebook_url" name="facebook_url" class="form-control" value="{{ settings.facebook_url or '' }}" placeholder="https://facebook.com/…" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="tiktok_url">TikTok</label>
+        <input type="url" id="tiktok_url" name="tiktok_url" class="form-control" value="{{ settings.tiktok_url or '' }}" placeholder="https://tiktok.com/@…" dir="ltr">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="twitter_url">X / Twitter</label>
+        <input type="url" id="twitter_url" name="twitter_url" class="form-control" value="{{ settings.twitter_url or '' }}" dir="ltr">
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block" id="modules">
+    <div>
+      <h2>{{ t('modules') }}</h2>
+      <p>{{ t('modules_hint') }}</p>
+    </div>
+    <div>
+      <input type="hidden" name="modules_section" value="1">
+      {% set module_info = [
+        ('training', 'Coach profiles, the Academy page and training requests.'),
+        ('store', 'Online shop, cart, checkout and the Online orders page.'),
+        ('gaming', 'Gaming stations in the POS, gaming bookings and their admin pages.'),
+        ('tapane', 'Two-way sync with the Tapane booking platform (needs TAPANE_* keys in .env).'),
+        ('sheets', 'Send approved bookings and orders to Google Sheets (needs GOOGLE_SHEETS_WEBHOOK_URL in .env).'),
+      ] %}
+      {% for key, hint in module_info %}
+      <div class="alp-module">
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="module_{{ key }}" name="module_{{ key }}" {{ 'checked' if settings.module_on(key) }}>
+        </div>
+        <label for="module_{{ key }}">
+          <strong>{{ t('module_' ~ key) }}</strong>
+          <span>{{ hint }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="alp-savebar">
+    <span class="small alp-muted">Last saved {{ settings.updated_at.strftime('%d %b %Y, %H:%M') if settings.updated_at else '—' }}</span>
+    <button type="submit" class="btn btn-primary"><i class="icon-check"></i> {{ t('save_changes') }}</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .alp-savebar {
+    position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    margin-top: 16px; padding: 14px 0; background: var(--alp-ivory); border-top: 1px solid var(--alp-sand);
+  }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var o = document.getElementById('opening_hour'), c = document.getElementById('closing_hour'), out = document.getElementById('hoursSummary');
+  function pad(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function update() {
+    var oh = +o.value, ch = +c.value, n = oh === ch ? 24 : (ch > oh ? ch - oh : 24 - oh + ch);
+    out.textContent = 'Bookable ' + pad(oh) + ' → ' + pad(ch) + (ch < oh ? ' (next day)' : '') + ' · ' + n + ' one-hour slots per court.';
+  }
+  o.addEventListener('change', update); c.addEventListener('change', update); update();
+})();
+</script>
+{% endblock %}

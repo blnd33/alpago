@@ -1,0 +1,75 @@
+/* ==========================================================================
+   Alpago design tokens — shared by the public site, admin panel and POS.
+   Quiet luxury: warm neutrals, hairlines, serif display, generous space.
+   ========================================================================== */
+:root {
+  /* Palette */
+  --alp-ivory:    #F7F3EC;  /* main background */
+  --alp-cream:    #EFE8DC;  /* sections, cards */
+  --alp-sand:     #D9CBB3;  /* borders, dividers, subtle fills */
+  --alp-kummel:   #B59D7A;  /* signature warm camel accent */
+  --alp-taupe:    #8A7A69;  /* secondary text, icons */
+  --alp-espresso: #3A2E25;  /* headings, dark sections, sidebar, footer */
+  --alp-ink:      #1B1A18;  /* body text */
+  --alp-white:    #FFFFFF;
+  --alp-success:  #6E7F5C;  /* muted olive: available / confirmed */
+  --alp-warning:  #B8893E;  /* muted amber: pending */
+  --alp-danger:   #9A4A3C;  /* muted brick: cancelled / errors */
+
+  /* Derived (tints for pill fills, hovers) */
+  --alp-success-tint: #E9EBE2;
+  --alp-warning-tint: #F3E9D7;
+  --alp-danger-tint:  #F1E2DD;
+  --alp-info-tint:    #ECE6DC;
+  --alp-sand-soft:    #E6DCCB;
+  --alp-ivory-deep:   #F2ECE2;
+  --alp-taupe-text:   #6F6153;  /* taupe darkened for AA body text on ivory */
+  /* Text-safe (WCAG AA on their tints / ivory) versions of the status colours */
+  --alp-success-ink:  #55633F;
+  --alp-warning-ink:  #87601F;
+  --alp-danger-ink:   #8E4234;
+  --alp-ivory-muted:  rgba(247, 243, 236, .62);
+  --alp-line:         var(--alp-sand);
+  --alp-line-dark:    rgba(247, 243, 236, .14);
+
+  /* Typography */
+  --alp-font-display: "Cormorant Garamond", "Times New Roman", Georgia, serif;
+  --alp-font-body:    "Jost", "Helvetica Neue", Arial, sans-serif;
+  --alp-font-ar-display: "Noto Naskh Arabic", "Cormorant Garamond", serif;
+  --alp-font-ar-body:    "IBM Plex Sans Arabic", "Jost", Tahoma, sans-serif;
+  --alp-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --alp-fs-label: 11px;    /* uppercase labels, nav */
+  --alp-fs-small: 13px;
+  --alp-fs-body:  15px;
+  --alp-fs-lead:  17px;
+  --alp-fs-h4:    22px;
+  --alp-fs-h3:    28px;
+  --alp-fs-h2:    36px;
+  --alp-fs-h1:    44px;
+  --alp-fs-hero:  clamp(40px, 6.4vw, 80px);
+  --alp-tracking: .18em;   /* uppercase letter-spacing */
+  --alp-lh-body: 1.7;
+
+  /* Space (4px base) */
+  --alp-s1: 4px;  --alp-s2: 8px;  --alp-s3: 12px; --alp-s4: 16px;
+  --alp-s5: 24px; --alp-s6: 32px; --alp-s7: 48px; --alp-s8: 64px; --alp-s9: 96px;
+
+  /* Shape & motion */
+  --alp-radius: 2px;
+  --alp-radius-pill: 999px;
+  --alp-hairline: 1px solid var(--alp-sand);
+  --alp-ease: cubic-bezier(.22, .61, .36, 1);
+  --alp-dur-fast: 200ms;
+  --alp-dur: 450ms;
+  --alp-dur-slow: 700ms;
+
+  /* Layout */
+  --alp-sidebar-w: 264px;
+  --alp-topbar-h: 64px;
+  --alp-focus: 0 0 0 2px var(--alp-ivory), 0 0 0 3px var(--alp-espresso);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --alp-dur-fast: 1ms; --alp-dur: 1ms; --alp-dur-slow: 1ms; }
+}

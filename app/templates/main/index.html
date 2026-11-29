@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ site_name }} · Padel in Duhok — opening soon</title>
+  <meta name="description" content="Alpago is a private padel venue opening soon in Duhok, Kurdistan Region of Iraq.">
+  <meta name="theme-color" content="#F7F3EC">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/alpago.css') }}?v={{ asset_v }}">
+  <script src="{{ url_for('static', filename='js/alp.js') }}?v={{ asset_v }}"></script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    .soon { flex: 1; display: grid; place-items: center; padding: 96px 24px; text-align: center; }
+    .soon h1 { font-size: var(--alp-fs-hero); font-weight: 300; margin: 22px 0 18px; }
+    .soon p { max-width: 46ch; margin: 0 auto 36px; color: var(--alp-taupe-text); font-size: 17px; }
+    .soon .alp-wordmark { font-family: var(--alp-font-display); letter-spacing: .34em; font-size: 15px; text-transform: uppercase; }
+    footer { background: var(--alp-espresso); color: var(--alp-ivory-muted); padding: 28px 24px; font-size: 12px;
+             display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    footer a { color: var(--alp-ivory); text-decoration: none; }
+    .langs { position: absolute; top: 24px; inset-inline-end: 24px; display: flex; gap: 14px; font-size: 12px; }
+    .langs a { text-decoration: none; color: var(--alp-taupe-text); }
+    .langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
+  </style>
+</head>
+<body>
+  {% include 'partials/splash.html' %}
+  <nav class="langs" aria-label="Language">
+    {% for code in languages %}
+      <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
+    {% endfor %}
+  </nav>
+  <main class="soon alp-fade">
+    <div>
+      <span class="alp-wordmark">Alpago</span>
+      <h1>A private padel club<br>is coming to Duhok.</h1>
+      <p>Glass courts, quiet hospitality and an academy for every level. Online booking opens with the full website.</p>
+      {% if settings and settings.instagram_url %}
+        <a class="alp-link" href="{{ settings.instagram_url }}" target="_blank" rel="noopener">Follow the opening <span class="alp-arrow">→</span></a>
+      {% endif %}
+    </div>
+  </main>
+  {% include 'partials/flashes.html' %}
+  <footer>
+    <span>© {{ site_name }} · Duhok</span>
+    <span>Developed by Coda Agency</span>
+  </footer>
+</body>
+</html>

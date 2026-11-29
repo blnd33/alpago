@@ -1,0 +1,862 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('invoices') }} &nbsp;/&nbsp; #{{ '%05d' % session.id }}{% endblock %}
+
+{% macro tr(en, ar, ku) %}{% if current_lang == 'ar' %}{{ ar }}{% elif current_lang == 'ku' %}{{ ku }}{% else %}{{ en }}{% endif %}{% endmacro %}
+
+
+{% block extra_css %}
+<style>
+  :root {
+    --ph: var(--alp-espresso);
+    --ph-light: var(--alp-ivory-deep);
+    --ph-mid: var(--alp-cream);
+    --green: var(--alp-success);
+    --red: var(--alp-danger);
+    --blue: var(--alp-espresso);
+    --purple: var(--alp-espresso);
+    --border: var(--alp-sand);
+    --radius: var(--alp-radius);
+    --shadow: none;
+  }
+
+  .inv-top {
+    background: var(--alp-espresso);
+    border-radius: var(--radius);
+    padding: 20px 24px; margin-bottom: 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    box-shadow: none;
+  }
+  .inv-top-left { display: flex; align-items: center; gap: 14px; }
+  .inv-top-icon {
+    width: 50px; height: 50px; border-radius: var(--alp-radius);
+    background: var(--ph-light); border: 1px solid rgba(181, 157, 122, 0.30);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: var(--ph);
+  }
+  .inv-num { font-size: 20px; font-weight: 500; color: white; font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; }
+  .inv-sub { font-size: 12px; color: rgba(255,255,255,0.55); }
+
+  .card-b {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border); box-shadow: none;
+    margin-bottom: 16px; overflow: hidden;
+  }
+  .card-b-head {
+    padding: 13px 18px; border-bottom: 1px solid var(--border);
+    font-size: 13.5px; font-weight: 500; color: var(--alp-espresso);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .card-b-head i.lead { color: var(--ph); margin-{% if is_rtl %}left{% else %}right{% endif %}: 7px; }
+  .card-b-body { padding: 16px 18px; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .meta-item {
+    background: var(--alp-ivory-deep); border: 1px solid var(--border);
+    border-radius: var(--alp-radius); padding: 10px 13px;
+  }
+  .meta-lbl { font-size: 10.5px; color: var(--alp-taupe-text); font-weight: 500; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
+  .meta-val { font-size: 14px; font-weight: 500; color: var(--alp-espresso); }
+  .mono { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; }
+
+  .bdg {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: var(--alp-radius);
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .bdg.cash { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.card { background: rgba(58, 46, 37, 0.10); color: var(--blue);  border: 1px solid rgba(58, 46, 37, 0.25); }
+  .bdg.debt { background: rgba(154, 74, 60, 0.10);  color: var(--red);   border: 1px solid rgba(154, 74, 60, 0.25); }
+  .bdg.exc  { background: rgba(58, 46, 37, 0.10); color: var(--purple);border: 1px solid rgba(58, 46, 37, 0.25); }
+  .bdg.done { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.warn { background: rgba(181, 157, 122, 0.12); color: var(--alp-kummel);      border: 1px solid rgba(181, 157, 122, 0.30); }
+
+  table.lines { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lines thead th {
+    background: var(--alp-ivory-deep); color: var(--alp-taupe-text);
+    padding: 10px 12px; font-size: 11px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: .5px; white-space: nowrap;
+    text-align: {% if is_rtl %}right{% else %}left{% endif %};
+    border-bottom: 2px solid var(--border);
+  }
+  table.lines tbody tr { border-bottom: 1px solid var(--alp-ivory-deep); }
+  table.lines tbody tr.done-row { background: rgba(110, 127, 92, 0.04); opacity: .75; }
+  table.lines td { padding: 10px 12px; vertical-align: middle; }
+
+  .qty-box { display: inline-flex; align-items: center; gap: 4px; }
+  .qty-btn {
+    width: 28px; height: 28px; border-radius: var(--alp-radius);
+    border: 1.5px solid var(--border); background: var(--alp-ivory-deep);
+    font-weight: 500; color: var(--alp-taupe-text); cursor: pointer; line-height: 1;
+  }
+  .qty-btn:hover:not(:disabled) { border-color: var(--ph); color: var(--ph); }
+  .qty-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .qty-input {
+    width: 54px; height: 28px; text-align: center;
+    border: 1.5px solid var(--border); border-radius: var(--alp-radius);
+    font-weight: 500; font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; outline: none;
+  }
+  .qty-input:focus { border-color: var(--ph); }
+
+  .line-refund { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; color: var(--red); }
+  .muted { color: var(--alp-taupe); font-size: 12px; }
+
+  /* exchange */
+  .ex-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .ex-field { display: flex; flex-direction: column; gap: 4px; }
+  .ex-field label { font-size: 11px; font-weight: 500; color: var(--alp-taupe-text); }
+  .ex-select, .ex-qty {
+    padding: 8px 12px; border: 1.5px solid var(--border);
+    border-radius: var(--alp-radius); font-size: 13px; outline: none;
+    background: white; font-family: inherit;
+  }
+  .ex-select { min-width: 280px; max-width: 420px; }
+  .ex-qty { width: 90px; text-align: center; font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; }
+  .ex-select:focus, .ex-qty:focus { border-color: var(--ph); }
+  .btn-add-ex {
+    padding: 8px 16px; background: var(--purple); color: white;
+    border: none; border-radius: var(--alp-radius); font-size: 13px; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-add-ex:hover { background: var(--alp-espresso); }
+  .btn-rm {
+    width: 28px; height: 28px; border-radius: var(--alp-radius);
+    border: 1.5px solid rgba(154, 74, 60, .3); background: rgba(154, 74, 60, .06);
+    color: var(--red); cursor: pointer; line-height: 1;
+  }
+  .btn-rm:hover { background: var(--red); color: white; }
+
+  /* summary */
+  .sum-card {
+    background: #fff; border: 2px solid var(--ph-mid);
+    border-radius: var(--radius); padding: 16px 18px;
+    position: sticky; top: 16px;
+  }
+  .sum-line {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; font-size: 13.5px; border-bottom: 1px dashed var(--border);
+  }
+  .sum-line:last-of-type { border-bottom: none; }
+  .sum-lbl { color: var(--alp-taupe-text); font-weight: 500; }
+  .sum-val { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; color: var(--alp-espresso); }
+  .sum-val.red { color: var(--red); }
+  .sum-val.purple { color: var(--purple); }
+  .sum-total {
+    margin-top: 10px; padding: 12px 14px; border-radius: var(--alp-radius);
+    background: rgba(110, 127, 92, 0.08); border: 1.5px solid rgba(110, 127, 92, 0.25);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .sum-total .sum-lbl { color: var(--alp-espresso); font-weight: 500; font-size: 13.5px; }
+  .sum-total .sum-val { color: var(--green); font-size: 19px; }
+  .balance-box {
+    margin-top: 10px; padding: 12px 14px; border-radius: var(--alp-radius);
+    text-align: center; font-weight: 500; font-size: 14px;
+  }
+  .balance-box.back { background: rgba(154, 74, 60, 0.08); border: 1.5px solid rgba(154, 74, 60, 0.25); color: var(--red); }
+  .balance-box.owe  { background: rgba(58, 46, 37, 0.08); border: 1.5px solid rgba(58, 46, 37, 0.25); color: var(--purple); }
+  .balance-box.zero { background: var(--alp-ivory-deep); border: 1.5px solid var(--border); color: var(--alp-taupe-text); }
+
+  .form-lbl { font-size: 11.5px; font-weight: 500; color: var(--alp-taupe-text); margin-bottom: 4px; display: block; }
+  .form-ctl {
+    width: 100%; padding: 8px 12px; border: 1.5px solid var(--border);
+    border-radius: var(--alp-radius); font-size: 13px; outline: none;
+    font-family: inherit; background: white;
+  }
+  .form-ctl:focus { border-color: var(--ph); }
+
+  .btn-confirm {
+    width: 100%; margin-top: 12px; padding: 13px;
+    background: var(--ph); color: white; border: none;
+    border-radius: var(--alp-radius); font-size: 14.5px; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-confirm:hover:not(:disabled) { background: var(--alp-kummel); }
+  .btn-confirm:disabled { background: var(--alp-sand); cursor: not-allowed; }
+  .btn-all {
+    padding: 6px 14px; border-radius: var(--alp-radius); cursor: pointer;
+    border: 1.5px solid rgba(154, 74, 60, .3); background: rgba(154, 74, 60, .06);
+    color: var(--red); font-size: 12px; font-weight: 500;
+    font-family: inherit;
+  }
+  .btn-all:hover { background: var(--red); color: white; }
+  .btn-reset {
+    padding: 6px 14px; border-radius: var(--alp-radius); cursor: pointer;
+    border: 1.5px solid var(--border); background: var(--alp-ivory-deep);
+    color: var(--alp-taupe-text); font-size: 12px; font-weight: 500;
+    font-family: inherit;
+  }
+
+  .hist-item {
+    border: 1px solid var(--border); border-radius: var(--alp-radius);
+    padding: 12px 14px; margin-bottom: 10px; background: var(--alp-ivory-deep);
+  }
+  .hist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 7px; }
+  .hist-meta { font-size: 11.5px; color: var(--alp-taupe-text); }
+  .hist-items { font-size: 12.5px; color: var(--alp-taupe-text); }
+  .hist-items span { display: inline-block; background: var(--alp-ivory-deep); border-radius: var(--alp-radius); padding: 2px 8px; margin: 2px 2px 0 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set refunded  = session.get_refunded_total() %}
+{% set exchanged = session.get_exchange_total() %}
+{% set net_now   = session.get_net_total() %}
+{% set factor    = session.get_discount_factor() %}
+{% set returnable = session.get_returnable_count() %}
+{% set play_returnable = session.get_returnable_play_price() %}
+{% set anything_returnable = returnable > 0 or play_returnable > 0 %}
+{% set can_return = session.status == 'paid' %}
+
+<div class="container-fluid py-3" style="max-width:1500px;">
+
+  <!-- Top bar -->
+  <div class="inv-top">
+    <div class="inv-top-left">
+      <div class="inv-top-icon"><i class="fas fa-file-invoice-dollar"></i></div>
+      <div>
+        <div class="inv-num">#{{ '%05d' % session.id }}</div>
+        <div class="inv-sub">
+          {{ session.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ session.get_location_name() }}
+          {% if session.has_returns %}
+            · <span style="color:var(--alp-kummel);">{{ tr('has returns','فيها إرجاع','گەڕاندنەوەی هەیە') }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="{{ url_for('admin.invoices', **back_args) }}" class="btn btn-sm btn-outline-light">
+        <i class="fas fa-arrow-{% if is_rtl %}right{% else %}left{% endif %} me-1"></i>
+        {{ tr('Back','رجوع','گەڕانەوە') }}
+      </a>
+      <a href="{{ url_for('pos.receipt', session_id=session.id, back='invoices') }}"
+         target="_blank" class="btn btn-sm btn-warning">
+        <i class="fas fa-print me-1"></i> {{ tr('Print receipt','طباعة الفاتورة','چاپکردن') }}
+      </a>
+    </div>
+  </div>
+
+  <!-- Meta -->
+  <div class="card-b">
+    <div class="card-b-body">
+      <div class="meta-grid">
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Customer','الزبون','کڕیار') }}</div>
+          <div class="meta-val">{{ session.customer_name or '—' }}</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Phone','الهاتف','تەلەفۆن') }}</div>
+          <div class="meta-val mono" style="direction:ltr;">{{ session.customer_phone or '—' }}</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Payment','الدفع','پارەدان') }}</div>
+          <div class="meta-val">
+            {% if session.payment_method == 'cash' %}<span class="bdg cash"><i class="fas fa-money-bill-wave"></i> {{ tr('Cash','نقدي','نەقد') }}</span>
+            {% elif session.payment_method == 'card' %}<span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
+            {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+            {% else %}—{% endif %}
+          </div>
+        </div>
+        {% if session.play_time_price and session.play_time_price > 0 %}
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Play time','وقت اللعب','کاتی یاری') }}</div>
+          <div class="meta-val mono">{{ '{:,.0f}'.format(session.play_time_price) }} IQD</div>
+        </div>
+        {% endif %}
+        {% if session.get_discount_total() > 0 %}
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Discount','الخصم','داشکاندن') }}</div>
+          <div class="meta-val mono" style="color:var(--red);">-{{ '{:,.0f}'.format(session.get_discount_total()) }} IQD</div>
+        </div>
+        {% endif %}
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆی سەرەتایی') }}</div>
+          <div class="meta-val mono">{{ '{:,.0f}'.format(session.total_amount or 0) }} IQD</div>
+        </div>
+        {% if refunded > 0 %}
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Refunded','المُرجع','گەڕێندراوە') }}</div>
+          <div class="meta-val mono" style="color:var(--red);">-{{ '{:,.0f}'.format(refunded) }} IQD</div>
+        </div>
+        {% endif %}
+        {% if exchanged > 0 %}
+        <div class="meta-item">
+          <div class="meta-lbl">{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}</div>
+          <div class="meta-val mono" style="color:var(--purple);">+{{ '{:,.0f}'.format(exchanged) }} IQD</div>
+        </div>
+        {% endif %}
+        <div class="meta-item" style="background:rgba(110, 127, 92, .07); border-color:rgba(110, 127, 92, .25);">
+          <div class="meta-lbl">{{ tr('Current net','الصافي الحالي','پاکی ئێستا') }}</div>
+          <div class="meta-val mono" style="color:var(--green);">{{ '{:,.0f}'.format(net_now) }} IQD</div>
+        </div>
+      </div>
+
+      {% if session.get_discount_total() > 0 %}
+      <div class="alert alert-warning mt-3 mb-0 py-2" style="font-size:12.5px;">
+        <i class="fas fa-circle-info me-1"></i>
+        {{ tr('This invoice had a discount, so each returned item is refunded at',
+              'هذه الفاتورة فيها خصم، لذلك يُحسب الإرجاع بنسبة',
+              'ئەم پسووڵەیە داشکاندنی هەبوو، بۆیە گەڕاندنەوە بە ڕێژەی') }}
+        <strong>{{ '%.0f' % (factor * 100) }}%</strong>
+        {{ tr('of its original price (fair discount share).',
+              'من سعره الأصلي (توزيع عادل للخصم).',
+              'نرخی سەرەتایی دەژمێردرێت.') }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not can_return %}
+  <div class="alert alert-danger">
+    <i class="fas fa-triangle-exclamation me-1"></i>
+    {{ tr('Returns are only allowed on paid invoices.','الإرجاع متاح فقط للفواتير المدفوعة.','تەنها پسووڵەی پارەدراو دەگەڕێتەوە.') }}
+  </div>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('admin.invoice_return', session_id=session.id) }}" id="returnForm">
+    <input type="hidden" name="mode" id="f_mode" value="partial">
+    <input type="hidden" name="exchange_items" id="f_exchange" value="[]">
+
+    <div class="row g-3">
+
+      <!-- LEFT: items + exchange -->
+      <div class="col-lg-8">
+
+        <!-- Items -->
+        <div class="card-b">
+          <div class="card-b-head">
+            <div><i class="fas fa-box lead"></i>{{ tr('Invoice items','منتجات الفاتورة','بەرهەمەکانی پسووڵە') }}</div>
+            {% if can_return and anything_returnable %}
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-all" onclick="returnAll()">
+                <i class="fas fa-rotate-left me-1"></i>
+                {{ tr('Return everything','إرجاع الكل','هەمووی بگەڕێنەوە') }}
+              </button>
+              <button type="button" class="btn-reset" onclick="resetQty()">
+                <i class="fas fa-eraser me-1"></i> {{ tr('Reset','تصفير','سڕینەوە') }}
+              </button>
+            </div>
+            {% endif %}
+          </div>
+
+          {% if lines or (session.play_time_price or 0) > 0 %}
+          <div style="overflow-x:auto;">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>{{ tr('Product','المنتج','بەرهەم') }}</th>
+                  <th>{{ tr('Unit price','سعر الوحدة','نرخی دانە') }}</th>
+                  <th>{{ tr('Sold','المباع','فرۆشراو') }}</th>
+                  <th>{{ tr('Already returned','مُرجع سابقاً','پێشتر گەڕێندراوە') }}</th>
+                  <th>{{ tr('Available','المتاح للإرجاع','بەردەست') }}</th>
+                  <th>{{ tr('Return qty','كمية الإرجاع','بڕی گەڕاندنەوە') }}</th>
+                  <th>{{ tr('Refund','قيمة الإرجاع','بڕی پارە') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if (session.play_time_price or 0) > 0 %}
+                {% set play_done = session.is_play_time_returned() %}
+                <tr class="play-row {{ 'done-row' if play_done }}">
+                  <td style="font-weight: 500;">
+                    <i class="fas fa-stopwatch" style="color:var(--blue);"></i>
+                    {{ tr('Play time','وقت اللعب','کاتی یاری') }}
+                    {% if session.play_time_minutes %}
+                      <span class="muted">
+                        ({{ (session.play_time_minutes // 60)|int }}{{ tr('h','س','ک') }}{% if session.play_time_minutes % 60 %} {{ (session.play_time_minutes % 60)|int }}{{ tr('m','د','خ') }}{% endif %})
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td class="mono">{{ '{:,.0f}'.format(session.play_time_price) }}</td>
+                  <td class="mono">1</td>
+                  <td>
+                    {% if play_done %}
+                      <span class="mono" style="color:var(--red); font-weight: 500;">1</span>
+                    {% else %}<span class="muted">—</span>{% endif %}
+                  </td>
+                  <td class="mono" style="font-weight: 500;">{{ 0 if play_done else 1 }}</td>
+                  <td>
+                    {% if can_return and not play_done %}
+                    <div class="form-check" style="margin:0;">
+                      <input class="form-check-input" type="checkbox" value="1"
+                             name="return_play_time" id="playCheck"
+                             data-price="{{ session.play_time_price or 0 }}"
+                             onchange="recalc()">
+                      <label class="form-check-label" for="playCheck"
+                             style="font-size:12px; font-weight: 500; cursor:pointer;">
+                        {{ tr('Refund play time','إرجاع وقت اللعب','گەڕاندنەوەی کاتی یاری') }}
+                      </label>
+                    </div>
+                    {% else %}
+                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('refunded','مُرجع','گەڕێندراوە') }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="line-refund" id="ref_play">—</span>
+                  </td>
+                </tr>
+                {% endif %}
+
+                {% for line in lines %}
+                <tr class="{{ 'done-row' if line.remaining_qty == 0 }}">
+                  <td style="font-weight: 500;">
+                    {{ line.product.name_ku if line.product else '—' }}
+                    {% if line.is_exchange %}
+                      <span class="bdg exc" style="margin-{% if is_rtl %}right{% else %}left{% endif %}:6px;">
+                        <i class="fas fa-right-left"></i> {{ tr('exchange','استبدال','ئاڵوگۆڕ') }}
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td class="mono">{{ '{:,.0f}'.format(line.price) }}</td>
+                  <td class="mono">{{ line.sold_qty }}</td>
+                  <td>
+                    {% if line.returned_qty > 0 %}
+                      <span class="mono" style="color:var(--red); font-weight: 500;">{{ line.returned_qty }}</span>
+                    {% else %}<span class="muted">—</span>{% endif %}
+                  </td>
+                  <td class="mono" style="font-weight: 500;">{{ line.remaining_qty }}</td>
+                  <td>
+                    {% if can_return and line.remaining_qty > 0 %}
+                    <div class="qty-box">
+                      <button type="button" class="qty-btn" onclick="stepQty({{ line.item.id }}, -1)">−</button>
+                      <input type="number" class="qty-input"
+                             id="qty_{{ line.item.id }}"
+                             name="qty_{{ line.item.id }}"
+                             value="0" min="0" max="{{ line.remaining_qty }}"
+                             data-price="{{ line.price }}"
+                             data-max="{{ line.remaining_qty }}"
+                             oninput="recalc()">
+                      <button type="button" class="qty-btn" onclick="stepQty({{ line.item.id }}, 1)">+</button>
+                    </div>
+                    {% else %}
+                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('fully returned','مُرجع بالكامل','تەواو گەڕێندراوە') }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="line-refund" id="ref_{{ line.item.id }}">—</span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="card-b-body">
+            <div class="muted">{{ tr('This invoice has no products (play time only).','لا توجد منتجات في هذه الفاتورة (وقت لعب فقط).','هیچ بەرهەمێک نییە.') }}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Exchange -->
+        {% if can_return %}
+        <div class="card-b">
+          <div class="card-b-head">
+            <div><i class="fas fa-right-left lead"></i>{{ tr('Exchange — give replacement products','استبدال — إعطاء منتجات بديلة','ئاڵوگۆڕ — بەرهەمی جێگرەوە') }}</div>
+            <span class="muted">{{ tr('optional','اختياري','ئارەزوومەندانە') }}</span>
+          </div>
+          <div class="card-b-body">
+            <div class="ex-row">
+              <div class="ex-field">
+                <label>{{ tr('Product','المنتج','بەرهەم') }}</label>
+                <select class="ex-select" id="exProduct">
+                  <option value="">{{ tr('— choose a product —','— اختر منتجاً —','— بەرهەمێک هەڵبژێرە —') }}</option>
+                  {% for p in products %}
+                  <option value="{{ p.id }}" data-price="{{ p.price or 0 }}"
+                          data-name="{{ p.name_ku }}" data-stock="{{ p.stock if p.stock is not none else -1 }}">
+                    {{ p.name_ku }} — {{ '{:,.0f}'.format(p.price or 0) }} IQD
+                    {%- if p.stock is not none %} ({{ tr('stock','مخزون','کۆگا') }}: {{ p.stock }}){% endif %}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="ex-field">
+                <label>{{ tr('Qty','الكمية','بڕ') }}</label>
+                <input type="number" class="ex-qty" id="exQty" value="1" min="1">
+              </div>
+              <button type="button" class="btn-add-ex" onclick="addExchange()">
+                <i class="fas fa-plus me-1"></i> {{ tr('Add','إضافة','زیادکردن') }}
+              </button>
+            </div>
+
+            <div id="exList" style="margin-top:14px;"></div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Returns history -->
+        {% if returns %}
+        <div class="card-b">
+          <div class="card-b-head">
+            <div><i class="fas fa-clock-rotate-left lead"></i>{{ tr('Return history','سجل الإرجاع','مێژووی گەڕاندنەوە') }}</div>
+          </div>
+          <div class="card-b-body">
+            {% for ret in returns %}
+            <div class="hist-item">
+              <div class="hist-head">
+                <div>
+                  <strong style="font-size:13px;">
+                    {% if ret.return_type == 'exchange' %}
+                      <i class="fas fa-right-left" style="color:var(--purple);"></i> {{ tr('Exchange','استبدال','ئاڵوگۆڕ') }}
+                    {% elif ret.return_type == 'full' %}
+                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Full return','إرجاع كامل','گەڕاندنەوەی تەواو') }}
+                    {% else %}
+                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Partial return','إرجاع جزئي','گەڕاندنەوەی بەشی') }}
+                    {% endif %}
+                  </strong>
+                  <span class="hist-meta">
+                    · {{ ret.created_at.strftime('%Y-%m-%d %H:%M') if ret.created_at else '' }}
+                    {% if ret.user %} · {{ ret.user.username }}{% endif %}
+                    {% if not ret.restocked %}
+                      · <span class="bdg warn">{{ tr('not restocked','لم تُرجع للمخزون','نەگەڕێندراوەتەوە کۆگا') }}</span>
+                    {% endif %}
+                  </span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <span class="mono" style="color:var(--red); font-weight: 500;">-{{ '{:,.0f}'.format(ret.refund_amount or 0) }}</span>
+                  {% if (ret.exchange_amount or 0) > 0 %}
+                  <span class="mono" style="color:var(--purple); font-weight: 500;">+{{ '{:,.0f}'.format(ret.exchange_amount) }}</span>
+                  {% endif %}
+                  {% if current_user.role == 'super_admin' %}
+                  <button type="button" class="btn-rm" title="{{ tr('Undo','تراجع','گەڕانەوە') }}"
+                          onclick="undoReturn({{ ret.id }})">
+                    <i class="fas fa-arrow-rotate-left"></i>
+                  </button>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="hist-items">
+                {% if ret.play_returned %}
+                  <span style="background:rgba(58, 46, 37, .10); color:var(--blue);">
+                    <i class="fas fa-stopwatch"></i>
+                    {{ tr('Play time','وقت اللعب','کاتی یاری') }}
+                    (-{{ '{:,.0f}'.format(ret.play_refund or 0) }})
+                  </span>
+                {% endif %}
+                {% for it in ret.items %}
+                  <span>{{ it.get_product_name() }} × {{ it.quantity }}</span>
+                {% endfor %}
+                {% if ret.exchange_order %}
+                  {% for it in ret.exchange_order.items %}
+                    <span style="background:rgba(58, 46, 37, .10); color:var(--purple);">
+                      + {{ it.product.name_ku if it.product else '—' }} × {{ it.quantity }}
+                    </span>
+                  {% endfor %}
+                {% endif %}
+              </div>
+              {% if ret.reason %}
+              <div class="hist-meta" style="margin-top:6px;">
+                <i class="fas fa-comment-dots me-1"></i>{{ ret.reason }}
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+      </div>
+
+      <!-- RIGHT: summary -->
+      <div class="col-lg-4">
+        <div class="sum-card">
+          <div style="font-size:13.5px; font-weight: 500; color:var(--alp-espresso); margin-bottom:8px;">
+            <i class="fas fa-calculator" style="color:var(--ph);"></i>
+            {{ tr('Live calculation','الحساب المباشر','ژمێریاری ڕاستەوخۆ') }}
+          </div>
+
+          <div class="sum-line">
+            <span class="sum-lbl">{{ tr('Current net','الصافي الحالي','پاکی ئێستا') }}</span>
+            <span class="sum-val">{{ '{:,.0f}'.format(net_now) }}</span>
+          </div>
+          <div class="sum-line">
+            <span class="sum-lbl">{{ tr('Refund total','قيمة الإرجاع','کۆی گەڕاندنەوە') }}</span>
+            <span class="sum-val red" id="sumRefund">0</span>
+          </div>
+          <div class="sum-line">
+            <span class="sum-lbl">{{ tr('Replacement items','قيمة منتجات الاستبدال','بەرهەمی جێگرەوە') }}</span>
+            <span class="sum-val purple" id="sumExchange">0</span>
+          </div>
+
+          <div class="sum-total">
+            <span class="sum-lbl">{{ tr('New invoice total','إجمالي الفاتورة الجديد','کۆی نوێی پسووڵە') }}</span>
+            <span class="sum-val" id="sumNet">{{ '{:,.0f}'.format(net_now) }}</span>
+          </div>
+
+          <div class="balance-box zero" id="balanceBox">
+            {{ tr('No money movement yet','لا يوجد فرق مالي بعد','هێشتا گۆڕانی پارە نییە') }}
+          </div>
+
+          <hr style="margin:16px 0;">
+
+          <div style="margin-bottom:10px;">
+            <label class="form-lbl">{{ tr('Settlement method','طريقة التسوية','شێوازی پارەدان') }}</label>
+            <select name="refund_method" class="form-ctl">
+              <option value="cash" {{ 'selected' if session.payment_method != 'card' and session.payment_method != 'debt' }}>{{ tr('Cash','نقدي','نەقد') }}</option>
+              <option value="card" {{ 'selected' if session.payment_method == 'card' }}>{{ tr('Card','بطاقة','کارت') }}</option>
+              <option value="debt" {{ 'selected' if session.payment_method == 'debt' }}>{{ tr('Adjust debt','تعديل الدين','گۆڕینی قەرز') }}</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label class="form-lbl">{{ tr('Reason (optional)','السبب (اختياري)','هۆکار (ئارەزوومەندانە)') }}</label>
+            <textarea name="reason" class="form-ctl" rows="2"
+                      placeholder="{{ tr('e.g. wrong item, customer changed mind…','مثال: منتج خاطئ، الزبون غيّر رأيه…','نموونە: بەرهەمی هەڵە…') }}"></textarea>
+          </div>
+
+          <div class="form-check" style="margin-bottom:6px;">
+            <input class="form-check-input" type="checkbox" name="restock" value="1" id="restock" checked>
+            <label class="form-check-label" for="restock" style="font-size:12.5px; font-weight: 500;">
+              {{ tr('Put returned items back in stock','إرجاع المنتجات إلى المخزون','بەرهەمەکان بگەڕێنەوە کۆگا') }}
+            </label>
+          </div>
+
+          <button type="submit" class="btn-confirm" id="btnConfirm" disabled>
+            <i class="fas fa-check-double"></i>
+            {{ tr('Confirm & print','تأكيد وطباعة','پەسەندکردن و چاپ') }}
+          </button>
+
+          <div class="muted" style="text-align:center; margin-top:8px; font-size:11.5px;">
+            {{ tr('The updated receipt prints automatically after confirming.',
+                  'تُطبع الفاتورة المحدّثة تلقائياً بعد التأكيد.',
+                  'پسووڵەی نوێکراوە خۆکار چاپ دەبێت.') }}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </form>
+
+  {% if current_user.role == 'super_admin' %}
+  <form method="POST" id="undoForm" style="display:none;"></form>
+  {% endif %}
+
+</div>
+
+<script>
+const NET_NOW   = {{ net_now|round(0, 'floor')|int }};
+const FACTOR    = {{ factor }};
+// سعر وقت اللعب المتاح للإرجاع (0 إذا أُرجع مسبقاً أو لا يوجد)
+const PLAY_PRICE = {{ play_returnable|round(0, 'floor')|int }};
+const TOTAL_RETURNABLE = {{ returnable }};
+const UNDO_URL  = "{{ url_for('admin.invoice_return_undo', return_id=0) }}";
+
+function playCheckbox() {
+  return document.getElementById('playCheck');
+}
+
+function playReturning() {
+  const el = playCheckbox();
+  return !!(el && el.checked);
+}
+
+let exchangeCart = [];
+
+function fmt(n) {
+  try { return new Intl.NumberFormat('en-US').format(Math.round(n)); }
+  catch (e) { return String(Math.round(n)); }
+}
+
+function qtyInputs() {
+  return Array.from(document.querySelectorAll('.qty-input'));
+}
+
+function stepQty(itemId, delta) {
+  const el = document.getElementById('qty_' + itemId);
+  if (!el) return;
+  const max = parseInt(el.dataset.max || '0', 10);
+  let v = parseInt(el.value || '0', 10) + delta;
+  if (isNaN(v) || v < 0) v = 0;
+  if (v > max) v = max;
+  el.value = v;
+  recalc();
+}
+
+function returnAll() {
+  qtyInputs().forEach(el => { el.value = parseInt(el.dataset.max || '0', 10); });
+  const play = playCheckbox();
+  if (play) play.checked = true;
+  recalc();
+}
+
+function resetQty() {
+  qtyInputs().forEach(el => { el.value = 0; });
+  const play = playCheckbox();
+  if (play) play.checked = false;
+  exchangeCart = [];
+  renderExchange();
+  recalc();
+}
+
+function addExchange() {
+  const sel = document.getElementById('exProduct');
+  const qtyEl = document.getElementById('exQty');
+  const opt = sel.options[sel.selectedIndex];
+
+  if (!sel.value) return;
+
+  const qty = Math.max(1, parseInt(qtyEl.value || '1', 10));
+  const stock = parseInt(opt.dataset.stock, 10);
+  const pid = parseInt(sel.value, 10);
+
+  const existing = exchangeCart.find(x => x.product_id === pid);
+  const newQty = (existing ? existing.quantity : 0) + qty;
+
+  if (stock >= 0 && newQty > stock) {
+    alert('{{ tr("Not enough stock! Available: ","المخزون غير كافي! المتاح: ","کۆگا بەس نییە! بەردەست: ")|trim }}' + stock);
+    return;
+  }
+
+  if (existing) {
+    existing.quantity = newQty;
+  } else {
+    exchangeCart.push({
+      product_id: pid,
+      name: opt.dataset.name,
+      price: parseFloat(opt.dataset.price || '0'),
+      quantity: qty
+    });
+  }
+
+  sel.value = '';
+  qtyEl.value = 1;
+  renderExchange();
+  recalc();
+}
+
+function removeExchange(pid) {
+  exchangeCart = exchangeCart.filter(x => x.product_id !== pid);
+  renderExchange();
+  recalc();
+}
+
+function renderExchange() {
+  const box = document.getElementById('exList');
+  if (!box) return;
+
+  if (!exchangeCart.length) {
+    box.innerHTML = '<div class="muted">{{ tr("No replacement products added.","لم تُضف منتجات بديلة.","هیچ بەرهەمێکی جێگرەوە زیاد نەکراوە.") }}</div>';
+    return;
+  }
+
+  let html = '<table class="lines"><thead><tr>' +
+    '<th>{{ tr("Product","المنتج","بەرهەم") }}</th>' +
+    '<th>{{ tr("Price","السعر","نرخ") }}</th>' +
+    '<th>{{ tr("Qty","الكمية","بڕ") }}</th>' +
+    '<th>{{ tr("Total","الإجمالي","کۆ") }}</th>' +
+    '<th></th></tr></thead><tbody>';
+
+  exchangeCart.forEach(it => {
+    html += '<tr>' +
+      '<td style="font-weight: 500;">' + it.name + '</td>' +
+      '<td class="mono">' + fmt(it.price) + '</td>' +
+      '<td class="mono">' + it.quantity + '</td>' +
+      '<td class="mono" style="color:var(--purple); font-weight: 500;">' + fmt(it.price * it.quantity) + '</td>' +
+      '<td><button type="button" class="btn-rm" onclick="removeExchange(' + it.product_id + ')">' +
+      '<i class="fas fa-xmark"></i></button></td>' +
+      '</tr>';
+  });
+
+  html += '</tbody></table>';
+  box.innerHTML = html;
+}
+
+function recalc() {
+  let gross = 0;
+  let returnedCount = 0;
+
+  qtyInputs().forEach(el => {
+    const max = parseInt(el.dataset.max || '0', 10);
+    let qty = parseInt(el.value || '0', 10);
+    if (isNaN(qty) || qty < 0) qty = 0;
+    if (qty > max) { qty = max; el.value = max; }
+
+    const price = parseFloat(el.dataset.price || '0');
+    const lineTotal = price * qty;
+    gross += lineTotal;
+    returnedCount += qty;
+
+    const refEl = document.getElementById('ref_' + el.id.replace('qty_', ''));
+    if (refEl) {
+      refEl.textContent = qty > 0 ? '-' + fmt(lineTotal * FACTOR) : '—';
+    }
+  });
+
+  // وقت اللعب
+  const playBack = playReturning();
+  const playRefundRaw = playBack ? Math.round(PLAY_PRICE * FACTOR) : 0;
+
+  const playCell = document.getElementById('ref_play');
+  if (playCell) playCell.textContent = playBack ? '-' + fmt(playRefundRaw) : '—';
+
+  if (playBack) gross += PLAY_PRICE;
+
+  const exchangeAmount = exchangeCart.reduce((s, it) => s + it.price * it.quantity, 0);
+
+  let refund = Math.round(gross * FACTOR);
+  refund = Math.min(refund, NET_NOW);
+
+  // تصفير دقيق عند إرجاع كل شيء (نفس منطق الخادم)
+  const playLeftAfter = playBack ? 0 : PLAY_PRICE;
+  const everything = (returnedCount > 0 || playBack) &&
+                     returnedCount === TOTAL_RETURNABLE &&
+                     playLeftAfter <= 0 &&
+                     exchangeCart.length === 0;
+  if (everything) refund = NET_NOW;
+
+  const newNet = Math.max(0, NET_NOW - refund + exchangeAmount);
+  const balance = refund - exchangeAmount;
+
+  document.getElementById('sumRefund').textContent   = refund > 0 ? '-' + fmt(refund) : '0';
+  document.getElementById('sumExchange').textContent = exchangeAmount > 0 ? '+' + fmt(exchangeAmount) : '0';
+  document.getElementById('sumNet').textContent      = fmt(newNet);
+
+  const box = document.getElementById('balanceBox');
+  box.classList.remove('back', 'owe', 'zero');
+
+  if (returnedCount === 0 && !playBack && exchangeCart.length === 0) {
+    box.classList.add('zero');
+    box.textContent = '{{ tr("No money movement yet","لا يوجد فرق مالي بعد","هێشتا گۆڕانی پارە نییە") }}';
+  } else if (balance > 0) {
+    box.classList.add('back');
+    box.innerHTML = '<i class="fas fa-hand-holding-dollar"></i> ' +
+      '{{ tr("Give back to customer","يُعاد للزبون","بگەڕێنەوە بۆ کڕیار") }}: ' + fmt(balance) + ' IQD';
+  } else if (balance < 0) {
+    box.classList.add('owe');
+    box.innerHTML = '<i class="fas fa-money-bill-transfer"></i> ' +
+      '{{ tr("Customer pays","على الزبون دفع","کڕیار دەدات") }}: ' + fmt(-balance) + ' IQD';
+  } else {
+    box.classList.add('zero');
+    box.textContent = '{{ tr("Even exchange — no money movement","استبدال متكافئ — لا يوجد فرق","ئاڵوگۆڕی یەکسان") }}';
+  }
+
+  document.getElementById('f_mode').value = everything ? 'full' : 'partial';
+  document.getElementById('f_exchange').value = JSON.stringify(
+    exchangeCart.map(it => ({ product_id: it.product_id, quantity: it.quantity }))
+  );
+
+  const btn = document.getElementById('btnConfirm');
+  if (btn) btn.disabled = (returnedCount === 0 && !playBack && exchangeCart.length === 0);
+}
+
+async function undoReturn(returnId) {
+  if (!(await Alp.confirm('{{ tr("Undo this return? Stock and totals will be restored.","التراجع عن هذا الإرجاع؟ سيُعاد المخزون والمجاميع.","گەڕانەوە لەم کردارە؟") }}', { danger: true }))) return;
+  const form = document.getElementById('undoForm');
+  form.action = UNDO_URL.replace('/0/undo', '/' + returnId + '/undo');
+  form.submit();
+}
+
+document.getElementById('returnForm').addEventListener('submit', function (e) {
+  const btn = document.getElementById('btnConfirm');
+  if (btn.disabled) { e.preventDefault(); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> …';
+});
+
+renderExchange();
+recalc();
+</script>
+{% endblock %}

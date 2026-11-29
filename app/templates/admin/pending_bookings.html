@@ -1,0 +1,552 @@
+{% extends "admin/base_admin.html" %}
+
+
+
+{% block extra_css %}
+<style>
+    .booking-card {
+        background: #fff;
+        border-radius: var(--alp-radius);
+        padding: 20px;
+        margin-bottom: 15px;
+        box-shadow: none;
+        border-inline-start: 4px solid var(--alp-warning);
+        transition: all var(--alp-dur-fast) var(--alp-ease);
+    }
+    .booking-card:hover {
+        box-shadow: none;
+        transform: none;
+    }
+
+    .booking-card.pending { border-inline-start-color: var(--alp-warning); }
+    .booking-card.pending_cancel {
+        border-inline-start-color: var(--alp-kummel);
+        background: var(--alp-warning-tint);
+    }
+    .booking-card.confirmed { border-inline-start-color: var(--alp-success); }
+    .booking-card.cancelled { border-inline-start-color: var(--alp-danger); opacity: 0.9; }
+    .booking-card.completed { border-inline-start-color: var(--alp-taupe-text); opacity: 0.9; }
+
+    /* ✅ شريط تنبيه لطلبات الإلغاء */
+    .cancel-request-banner {
+        background: var(--alp-kummel);
+        color: white;
+        padding: 10px 16px;
+        border-radius: var(--alp-radius);
+        margin-bottom: 12px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .customer-phone {
+        font-size: 1.2rem;
+        font-weight: 500;
+        color: var(--primary-color);
+    }
+    .customer-phone a {
+        color: var(--primary-color);
+        text-decoration: none;
+    }
+    .booking-info {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 15px;
+        margin: 15px 0;
+    }
+    .info-item {
+        background: var(--alp-ivory-deep);
+        padding: 10px 15px;
+        border-radius: var(--alp-radius);
+    }
+    .info-item label {
+        font-size: 0.75rem;
+        color: var(--alp-taupe-text);
+        display: block;
+        margin-bottom: 3px;
+    }
+    .info-item span {
+        font-weight: 500;
+        color: var(--alp-ink);
+    }
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+    }
+    .btn-approve { background: var(--alp-espresso); border: 1px solid var(--alp-espresso); color: var(--alp-ivory); }
+    .btn-approve:hover { background: var(--alp-ink); color: var(--alp-ivory); }
+
+    .btn-reject { background: transparent; border: 1px solid rgba(154,74,60,.55); color: var(--alp-danger-ink); }
+    .btn-reject:hover { background: var(--alp-danger); border-color: var(--alp-danger); color: var(--alp-ivory); }
+
+    .btn-call { background: transparent; border: 1px solid var(--alp-sand); color: var(--alp-espresso); }
+    .btn-call:hover { background: var(--alp-cream); color: var(--alp-espresso); }
+
+    /* ✅ أزرار خاصة بطلب الإلغاء */
+    .btn-approve-cancel {
+        background: var(--alp-danger);
+        border: none;
+        color: #fff;
+        padding: 10px 20px;
+        border-radius: var(--alp-radius);
+        font-weight: 500;
+        width: 100%;
+        margin-bottom: 8px;
+    }
+    .btn-approve-cancel:hover { background: var(--alp-danger); color: #fff; }
+
+    .btn-reject-cancel {
+        background: var(--alp-success);
+        border: none;
+        color: #fff;
+        padding: 10px 20px;
+        border-radius: var(--alp-radius);
+        font-weight: 500;
+        width: 100%;
+    }
+    .btn-reject-cancel:hover { background: var(--alp-success-ink); color: #fff; }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        background: #fff;
+        border-radius: var(--alp-radius);
+    }
+    .empty-state i {
+        font-size: 4rem;
+        color: var(--alp-success);
+        margin-bottom: 20px;
+    }
+    .price-tag {
+        font-size: 1.1rem;
+        font-weight: 500;
+        color: var(--alp-success);
+    }
+    .discount-badge {
+        background: var(--alp-warning);
+        color: var(--alp-ink);
+        padding: 2px 8px;
+        border-radius: var(--alp-radius);
+        font-size: 0.75rem;
+    }
+    .time-ago {
+        font-size: 0.8rem;
+        color: var(--alp-taupe-text);
+    }
+    .rejection-reason {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--alp-sand);
+        border-radius: var(--alp-radius);
+        min-height: 80px;
+    }
+    .status-badge {
+        font-size: 0.8rem;
+        padding: 6px 10px;
+        border-radius: var(--alp-radius-pill);
+        font-weight: 500;
+        display: inline-block;
+        margin-top: 8px;
+    }
+    .status-pending { background: var(--alp-warning-tint); color: var(--alp-warning-ink); }
+    .status-pending-cancel { background: var(--alp-kummel); color: var(--alp-kummel); }
+    .status-confirmed { background: var(--alp-success-tint); color: var(--alp-success-ink); }
+    .status-cancelled { background: var(--alp-danger-tint); color: var(--alp-danger-ink); }
+    .status-completed { background: var(--alp-sand); color: var(--alp-espresso); }
+    .source-badge { margin-top: 8px; display: inline-block; }
+</style>
+{% endblock %}
+
+{% block page_title %}{{ t('pending_bookings') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">
+                <i class="fas fa-clock text-warning me-2"></i>
+                {% if current_lang == 'ku' %}حجزە هەڵپەسێردراوەکان{% elif current_lang == 'ar' %}الحجوزات المعلقة{% else %}Pending Bookings{% endif %}
+            </h2>
+            <p class="text-muted mb-0">
+                {% if current_lang == 'ar' %}تواصل مع العملاء وقم بتأكيد الحجوزات{% else %}Contact customers and confirm bookings{% endif %}
+            </p>
+        </div>
+
+        <!-- ✅ عدادات منفصلة -->
+        <div class="d-flex gap-2">
+            {% set pending_count = bookings | selectattr('status', 'equalto', 'pending') | list | length %}
+            {% set cancel_count = bookings | selectattr('status', 'equalto', 'pending_cancel') | list | length %}
+
+            {% if pending_count > 0 %}
+            <span class="badge bg-warning text-dark fs-6 p-2">
+                <i class="fas fa-clock me-1"></i>
+                {{ pending_count }}
+                {% if current_lang == 'ar' %}معلق{% else %}Pending{% endif %}
+            </span>
+            {% endif %}
+
+            {% if cancel_count > 0 %}
+            <span class="badge bg-danger fs-6 p-2">
+                <i class="fas fa-exclamation-triangle me-1"></i>
+                {{ cancel_count }}
+                {% if current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if bookings %}
+    <div class="bookings-list">
+        {% for booking in bookings %}
+        <div class="booking-card {{ booking.status or 'pending' }}" id="booking-{{ booking.id }}">
+
+            <!-- ✅ شريط تنبيه لطلبات الإلغاء -->
+            {% if booking.status == 'pending_cancel' %}
+            <div class="cancel-request-banner">
+                <i class="fas fa-exclamation-triangle"></i>
+                {% if current_lang == 'ar' %}
+                    ⚠️ هذا العميل طلب إلغاء حجزه — قرر قبول أو رفض الطلب
+                {% elif current_lang == 'ku' %}
+                    ⚠️ ئەم کڕیارە داوای هەڵوەشاندنەوەی حجزەکەی کردووە — بڕیار بدە
+                {% else %}
+                    ⚠️ This customer requested to cancel — decide to approve or reject
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <h5 class="mb-1">
+                        <i class="fas fa-user me-2 text-secondary"></i>{{ booking.customer_name }} <span class="alp-pill ms-2 alp-num">{{ booking.code }}</span>
+                    </h5>
+
+                    <div class="customer-phone">
+                        <i class="fas fa-phone me-2"></i>
+                        <a href="tel:{{ booking.customer_phone }}">{{ booking.customer_phone }}</a>
+                    </div>
+
+                    {% if booking.customer_email %}
+                    <small class="text-muted">
+                        <i class="fas fa-envelope me-1"></i>{{ booking.customer_email }}
+                    </small>
+                    {% endif %}
+
+                    <div class="time-ago mt-2">
+                        <i class="fas fa-clock me-1"></i>
+                        {{ booking.created_at.strftime('%Y-%m-%d %H:%M') if booking.created_at else '' }}
+                    </div>
+
+                    <div class="source-badge">
+                        {% if booking.source == 'tapane' %}
+                            <span class="badge bg-dark">Tapane</span>
+                        {% elif booking.source == 'website' %}
+                            <span class="badge bg-primary">
+                                {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                            </span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ booking.source or '-' }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-2">
+                        {% if booking.status == 'pending' %}
+                            <span class="status-badge status-pending">
+                                <i class="fas fa-clock me-1"></i>
+                                {% if current_lang == 'ar' %}معلق{% else %}Pending{% endif %}
+                            </span>
+                        {% elif booking.status == 'pending_cancel' %}
+                            <span class="status-badge status-pending-cancel">
+                                <i class="fas fa-exclamation-circle me-1"></i>
+                                {% if current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+                            </span>
+                        {% elif booking.status == 'confirmed' %}
+                            <span class="status-badge status-confirmed">
+                                <i class="fas fa-check-circle me-1"></i>
+                                {% if current_lang == 'ar' %}مؤكد{% else %}Confirmed{% endif %}
+                            </span>
+                        {% elif booking.status == 'cancelled' %}
+                            <span class="status-badge status-cancelled">
+                                <i class="fas fa-times-circle me-1"></i>
+                                {% if current_lang == 'ar' %}ملغي{% else %}Cancelled{% endif %}
+                            </span>
+                        {% elif booking.status == 'completed' %}
+                            <span class="status-badge status-completed">
+                                <i class="fas fa-flag-checkered me-1"></i>
+                                {% if current_lang == 'ar' %}مكتمل{% else %}Completed{% endif %}
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-md-5">
+                    <div class="booking-info">
+                        <div class="info-item">
+                            <label>{% if current_lang == 'ar' %}الملعب{% else %}Court{% endif %}</label>
+                            <span>
+                                <i class="fas fa-futbol me-1 text-primary"></i>
+                                {{ booking.stadium.name if booking.stadium else '-' }}
+                            </span>
+                        </div>
+
+                        <div class="info-item">
+                            <label>{% if current_lang == 'ar' %}التاريخ{% else %}Date{% endif %}</label>
+                            <span>
+                                <i class="fas fa-calendar me-1 text-success"></i>
+                                {{ booking.display_date_str or '-' }}
+                            </span>
+                        </div>
+
+                        <div class="info-item">
+                            <label>{% if current_lang == 'ar' %}الوقت{% else %}Time{% endif %}</label>
+                            <span>
+                                <i class="fas fa-clock me-1 text-info"></i>
+                                {{ booking.start_time.strftime('%H:%M') if booking.start_time else '--:--' }}
+                                -
+                                {{ booking.end_time.strftime('%H:%M') if booking.end_time else '--:--' }}
+                            </span>
+                        </div>
+
+                        <div class="info-item">
+                            <label>{% if current_lang == 'ar' %}السعر{% else %}Price{% endif %}</label>
+                            <span class="price-tag">
+                                {% if booking.discount_percentage and booking.discount_percentage > 0 %}
+                                    <span class="discount-badge">-{{ booking.discount_percentage }}%</span>
+                                {% endif %}
+                                {{ "{:,.0f}".format(booking.final_price or 0) }} IQD
+                            </span>
+                        </div>
+                    </div>
+
+                    {% if booking.notes %}
+                    <div class="mt-2 p-2 bg-light rounded small text-muted">
+                        <i class="fas fa-sticky-note me-1"></i>{{ booking.notes }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-3">
+                    <div class="action-buttons flex-column">
+
+                        <!-- زر الاتصال دائماً -->
+                        <a href="tel:{{ booking.customer_phone }}" class="btn btn-call w-100 mb-2">
+                            <i class="fas fa-phone me-2"></i>
+                            {% if current_lang == 'ar' %}اتصال{% else %}Call{% endif %}
+                        </a>
+
+                        {% if booking.status == 'pending' %}
+                        <!-- حجز عادي: قبول أو رفض -->
+                        <button class="btn btn-approve w-100 mb-2" onclick="approveBooking({{ booking.id }})">
+                            <i class="fas fa-check me-2"></i>
+                            {% if current_lang == 'ar' %}قبول{% else %}Approve{% endif %}
+                        </button>
+
+                        <button class="btn btn-reject w-100" onclick="showRejectModal({{ booking.id }})">
+                            <i class="fas fa-times me-2"></i>
+                            {% if current_lang == 'ar' %}رفض{% else %}Reject{% endif %}
+                        </button>
+
+                        {% elif booking.status == 'pending_cancel' %}
+                        <!-- ✅ طلب إلغاء: قبول الإلغاء أو رفضه -->
+                        <button class="btn btn-approve-cancel" onclick="approveCancelRequest({{ booking.id }}, '{{ booking.customer_name }}')">
+                            <i class="fas fa-check me-2"></i>
+                            {% if current_lang == 'ar' %}✅ قبول الإلغاء{% elif current_lang == 'ku' %}✅ پەسەندکردنی هەڵوەشاندنەوە{% else %}✅ Approve Cancel{% endif %}
+                        </button>
+
+                        <button class="btn btn-reject-cancel" onclick="rejectCancelRequest({{ booking.id }}, '{{ booking.customer_name }}')">
+                            <i class="fas fa-undo me-2"></i>
+                            {% if current_lang == 'ar' %}↩️ رفض الإلغاء{% elif current_lang == 'ku' %}↩️ ڕەتکردنەوەی هەڵوەشاندنەوە{% else %}↩️ Reject Cancel{% endif %}
+                        </button>
+
+                        {% else %}
+                        <button class="btn btn-secondary w-100" disabled>
+                            {% if booking.status == 'cancelled' %}
+                                <i class="fas fa-times-circle me-2"></i>
+                                {% if current_lang == 'ar' %}تم الإلغاء{% else %}Cancelled{% endif %}
+                            {% elif booking.status == 'confirmed' %}
+                                <i class="fas fa-check-circle me-2"></i>
+                                {% if current_lang == 'ar' %}تم التأكيد{% else %}Confirmed{% endif %}
+                            {% elif booking.status == 'completed' %}
+                                <i class="fas fa-flag-checkered me-2"></i>
+                                {% if current_lang == 'ar' %}مكتمل{% else %}Completed{% endif %}
+                            {% else %}
+                                {{ booking.status }}
+                            {% endif %}
+                        </button>
+                        {% endif %}
+
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-check-circle"></i>
+        <h4>
+            {% if current_lang == 'ar' %}لا توجد حجوزات معلقة!{% else %}No Pending Bookings!{% endif %}
+        </h4>
+        <p>
+            {% if current_lang == 'ar' %}جميع الحجوزات تمت معالجتها{% else %}All bookings have been processed{% endif %}
+        </p>
+        <a href="{{ url_for('admin.manage_bookings') }}" class="btn btn-outline-primary mt-3">
+            <i class="fas fa-list me-2"></i>
+            {% if current_lang == 'ar' %}عرض كل الحجوزات{% else %}View All Bookings{% endif %}
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal رفض الحجز -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-times-circle text-danger me-2"></i>
+                    {% if current_lang == 'ar' %}رفض الحجز{% else %}Reject Booking{% endif %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>{% if current_lang == 'ar' %}هل أنت متأكد من رفض هذا الحجز؟{% else %}Are you sure you want to reject this booking?{% endif %}</p>
+                <div class="mb-3">
+                    <label class="form-label">
+                        {% if current_lang == 'ar' %}سبب الرفض (اختياري){% else %}Rejection Reason (Optional){% endif %}
+                    </label>
+                    <textarea id="rejectionReason" class="rejection-reason"
+                        placeholder="{% if current_lang == 'ar' %}اكتب السبب...{% else %}Enter reason...{% endif %}"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmRejectBtn">
+                    <i class="fas fa-times me-2"></i>
+                    {% if current_lang == 'ar' %}رفض{% else %}Reject{% endif %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentBookingId = null;
+
+function removeBookingCard(bookingId) {
+    const row = document.getElementById(`booking-${bookingId}`);
+    if (row) row.remove();
+}
+
+function refreshPageSilently() {
+    window.location.reload();
+}
+
+// ✅ قبول الحجز العادي
+async function approveBooking(bookingId) {
+    if (!(await Alp.confirm('{% if current_lang == "ar" %}هل أنت متأكد من قبول هذا الحجز؟{% else %}Approve this booking?{% endif %}', { ok: '{{ t('confirm') }}' }))) return;
+
+    fetch(`/admin/api/booking/${bookingId}/approve`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(data.message);
+        if (data.success) {
+            removeBookingCard(bookingId);
+            Alp.afterBookingDecision(data).then(() => setTimeout(refreshPageSilently, 300));
+        }
+    })
+    .catch(() => alert('Connection error'));
+}
+
+// ✅ رفض الحجز العادي (modal)
+function showRejectModal(bookingId) {
+    currentBookingId = bookingId;
+    document.getElementById('rejectionReason').value = '';
+    new bootstrap.Modal(document.getElementById('rejectModal')).show();
+}
+
+document.getElementById('confirmRejectBtn').addEventListener('click', function() {
+    if (!currentBookingId) return;
+
+    const reason = document.getElementById('rejectionReason').value;
+
+    fetch(`/admin/api/booking/${currentBookingId}/reject`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ reason: reason })
+    })
+    .then(r => r.json())
+    .then(data => {
+        const modalEl = document.getElementById('rejectModal');
+        const modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if (modalInstance) modalInstance.hide();
+
+        alert(data.message);
+        if (data.success) {
+            removeBookingCard(currentBookingId);
+            Alp.afterBookingDecision(data).then(() => setTimeout(refreshPageSilently, 300));
+        }
+    })
+    .catch(() => alert('Connection error'));
+});
+
+// ✅ قبول طلب الإلغاء = إلغاء الحجز نهائياً
+async function approveCancelRequest(bookingId, customerName) {
+    const msg = customerName
+        ? `{% if current_lang == "ar" %}هل تريد قبول طلب إلغاء حجز{% else %}Approve cancel request for{% endif %} ${customerName}؟\n{% if current_lang == "ar" %}سيتم إلغاء الحجز نهائياً.{% else %}Booking will be cancelled permanently.{% endif %}`
+        : '{% if current_lang == "ar" %}هل أنت متأكد من قبول طلب الإلغاء؟{% else %}Approve cancel request?{% endif %}';
+
+    if (!(await Alp.confirm(msg))) return;
+
+    fetch(`/admin/api/booking/${bookingId}/status`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status: 'cancelled' })
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(data.message);
+        if (data.success) {
+            removeBookingCard(bookingId);
+            setTimeout(refreshPageSilently, 300);
+        }
+    })
+    .catch(() => alert('Connection error'));
+}
+
+// ✅ رفض طلب الإلغاء = إبقاء الحجز مؤكداً
+async function rejectCancelRequest(bookingId, customerName) {
+    const msg = customerName
+        ? `{% if current_lang == "ar" %}هل تريد رفض طلب إلغاء حجز{% else %}Reject cancel request for{% endif %} ${customerName}؟\n{% if current_lang == "ar" %}سيبقى الحجز مؤكداً.{% else %}Booking will remain confirmed.{% endif %}`
+        : '{% if current_lang == "ar" %}رفض طلب الإلغاء والإبقاء على الحجز مؤكداً؟{% else %}Reject cancel request and keep booking confirmed?{% endif %}';
+
+    if (!(await Alp.confirm(msg))) return;
+
+    fetch(`/admin/api/booking/${bookingId}/status`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status: 'confirmed' })
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(data.message);
+        if (data.success) {
+            removeBookingCard(bookingId);
+            setTimeout(refreshPageSilently, 300);
+        }
+    })
+    .catch(() => alert('Connection error'));
+}
+
+// تحديث تلقائي كل 30 ثانية
+setInterval(refreshPageSilently, 30000);
+</script>
+{% endblock %}

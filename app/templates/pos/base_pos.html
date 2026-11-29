@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{% block title %}{{ t('pos') }}{% endblock %} · {{ site_name }} POS</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#3A2E25">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    {% include 'partials/head_assets.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pos.css') }}?v={{ asset_v }}">
+    {% block extra_css %}{% endblock %}
+</head>
+{%- set ep = request.endpoint or '' -%}
+<body class="alp-pos">
+<a class="alp-skip-link" href="#main">Skip to content</a>
+
+<header class="pos-bar">
+    <a class="pos-bar__brand" href="{{ url_for('pos.index') }}">
+        {% include 'partials/wordmark.html' %}<small>POS</small>
+    </a>
+    <nav class="pos-bar__nav" aria-label="POS">
+        <a href="{{ url_for('pos.index') }}" class="{{ 'is-active' if ep in ('pos.index', 'pos.session_detail') }}"><i class="icon-layout-grid"></i><span class="pos-label">{{ t('pos_floor') }}</span></a>
+        <a href="{{ url_for('pos.quick_sale') }}" class="{{ 'is-active' if ep == 'pos.quick_sale' }}"><i class="icon-zap"></i><span class="pos-label">{{ t('quick_sale') }}</span></a>
+        <a href="{{ url_for('pos.archive') }}" class="{{ 'is-active' if ep == 'pos.archive' }}"><i class="icon-archive"></i><span class="pos-label">{{ t('pos_archive') }}</span></a>
+    </nav>
+    <div class="pos-bar__right">
+        <span class="pos-clock" id="posClock" aria-label="Time">--:--</span>
+        {% if current_user.has_perm('can_access_dashboard') or current_user.has_perm('can_manage_bookings') %}
+        <a href="{{ url_for('admin.admin_home') }}"><i class="icon-settings"></i><span class="pos-label">{{ t('admin_short') }}</span></a>
+        {% endif %}
+        <a href="{{ url_for('auth.logout') }}" aria-label="{{ t('logout') }}"><i class="icon-log-out"></i></a>
+    </div>
+</header>
+
+<main id="main" class="pos-main alp-fade" tabindex="-1">
+    {% include 'partials/flashes.html' %}
+    {% block content %}{% endblock %}
+</main>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script>
+(function () {
+  function tick() {
+    var d = new Date(), el = document.getElementById('posClock');
+    if (el) el.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  tick(); setInterval(tick, 10000);
+})();
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

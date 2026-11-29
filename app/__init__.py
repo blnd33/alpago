@@ -1,0 +1,214 @@
+"""Alpago — padel venue website, booking, admin panel and POS."""
+import os
+import secrets
+
+from flask import Flask, session, request, abort, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager
+from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
+from dotenv import load_dotenv
+
+load_dotenv()
+
+db = SQLAlchemy()
+login_manager = LoginManager()
+migrate = Migrate()
+csrf = CSRFProtect()
+
+ASSET_VERSION = '1.0.0'
+
+
+def _asset_version(static_dir):
+    """Cache-busting token: changes whenever a CSS/JS file changes."""
+    latest = 0
+    for sub in ('css', 'js'):
+        folder = os.path.join(static_dir, sub)
+        if os.path.isdir(folder):
+            for name in os.listdir(folder):
+                latest = max(latest, int(os.path.getmtime(os.path.join(folder, name))))
+    return f'{ASSET_VERSION}.{latest}'
+
+# Endpoint prefixes that belong to an optional module.
+MODULE_ENDPOINTS = {
+    'store': ('store.',),
+    'gaming': ('admin.manage_gaming', 'admin.add_gaming', 'admin.edit_gaming', 'admin.toggle_gaming',
+               'admin.delete_gaming', 'admin.confirm_gaming', 'admin.cancel_gaming',
+               'booking.gaming_', 'booking.create_gaming'),
+    'tapane': ('tapane.', 'admin.sync_tapane_bookings'),
+    'training': ('admin.manage_training_requests', 'admin.update_training_request_status',
+                 'admin.delete_training_request', 'main.training', 'main.submit_training_request'),
+}
+
+
+def create_app(config_name=None):
+    from app.config import CONFIGS
+
+    config_name = config_name or os.getenv('FLASK_ENV_NAME') or (
+        'production' if os.getenv('FLASK_ENV') == 'production' else 'development')
+
+    app = Flask(__name__, instance_relative_config=True)
+    app.config.from_object(CONFIGS.get(config_name, CONFIGS['development']))
+    os.makedirs(app.instance_path, exist_ok=True)
+
+    if not app.config.get('SECRET_KEY'):
+        if config_name == 'production':
+            raise RuntimeError('SECRET_KEY must be set in production (see .env.example).')
+        # Dev only: persist a random key so sessions survive restarts.
+        key_file = os.path.join(app.instance_path, '.dev_secret_key')
+        if not os.path.exists(key_file):
+            with open(key_file, 'w') as fh:
+                fh.write(secrets.token_hex(32))
+        with open(key_file) as fh:
+            app.config['SECRET_KEY'] = fh.read().strip()
+
+    app.config['ASSET_V'] = _asset_version(app.static_folder)
+
+    db.init_app(app)
+    migrate.init_app(app, db, directory=os.path.join(os.path.dirname(app.root_path), 'migrations'),
+                     render_as_batch=True)
+    login_manager.init_app(app)
+    csrf.init_app(app)
+
+    login_manager.login_view = 'auth.login'
+    login_manager.login_message = 'Please sign in to continue.'
+    login_manager.login_message_category = 'warning'
+
+    from app import models  # noqa: F401  (registers every model)
+
+    # ---------------- Blueprints ----------------
+    from app.routes.main import main_bp
+    from app.routes.booking import booking_bp
+    from app.routes.store import store_bp
+    from app.routes.admin import admin_bp
+    from app.routes.auth import auth_bp
+    from app.routes.pos import pos_bp
+    from app.routes.tapane import tapane_bp
+
+    app.register_blueprint(main_bp)
+    app.register_blueprint(booking_bp, url_prefix='/booking')
+    app.register_blueprint(store_bp, url_prefix='/store')
+    app.register_blueprint(admin_bp, url_prefix='/admin')
+    app.register_blueprint(auth_bp, url_prefix='/auth')
+    app.register_blueprint(pos_bp, url_prefix='/pos')
+    app.register_blueprint(tapane_bp, url_prefix='/tapane')
+
+    # Server-to-server webhook authenticates with its own API key.
+    csrf.exempt(tapane_bp)
+
+    from app.models.user import User
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
+
+    # ---------------- Language + modules ----------------
+    from app.models.settings import Settings
+    from app.translations import get_translation
+    from app.translations_legacy import legacy_text
+    from app.utils.formatting import format_iqd, format_hour
+
+    def current_settings():
+        from flask import g
+        if 'alp_settings' not in g:
+            try:
+                g.alp_settings = Settings.query.first()
+            except Exception:
+                g.alp_settings = None
+        return g.alp_settings
+
+    app.current_settings = current_settings
+
+    def module_on(key):
+        s = current_settings()
+        if s is None:
+            from app.models.settings import Settings as S
+            col = S.__table__.c.get(f'module_{key}')
+            return bool(col.default.arg) if col is not None and col.default is not None else False
+        return s.module_on(key)
+
+    app.module_on = module_on
+
+    @app.before_request
+    def ensure_language_and_modules():
+        if 'lang' not in session:
+            session['lang'] = 'en'
+        ep = request.endpoint or ''
+        for key, prefixes in MODULE_ENDPOINTS.items():
+            if ep.startswith(prefixes) and not module_on(key):
+                if request.path.startswith(('/admin/api', '/booking/gaming/api', '/tapane')) or request.is_json:
+                    return jsonify({'success': False, 'message': f'The {key} module is turned off.'}), 404
+                abort(404)
+
+    @app.context_processor
+    def inject_globals():
+        settings = current_settings()
+        current_lang = session.get('lang', 'en')
+
+        def t(key):
+            return get_translation(key, current_lang)
+
+        def L(text):  # Arabic-only text inherited from the cloned templates
+            return legacy_text(text, current_lang)
+
+        return {
+            't': t,
+            'L': L,
+            'settings': settings,
+            'language_names': {'en': 'EN', 'ar': 'عربي', 'ku': 'کوردی'},
+            'language_full_names': {'en': 'English', 'ar': 'العربية', 'ku': 'کوردی'},
+            'languages': ['en', 'ar', 'ku'],
+            'current_lang': current_lang,
+            'is_rtl': current_lang in ('ar', 'ku'),
+            'modules': settings.modules if settings else {k: module_on(k) for k in
+                                                          ('store', 'gaming', 'tapane', 'sheets', 'training')},
+            'module_on': module_on,
+            'csrf_token': generate_csrf,
+            'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),
+            'site_name': (settings.site_name if settings and settings.site_name else 'Alpago'),
+        }
+
+    app.jinja_env.filters['iqd'] = format_iqd
+    app.jinja_env.filters['hour'] = format_hour
+
+    # ---------------- Errors ----------------
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(e):
+        if request.is_json or request.path.startswith(('/admin/api', '/booking/api', '/pos/')) \
+                or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'success': False, 'message': 'Session expired. Please reload the page.'}), 400
+        from flask import flash, redirect
+        flash('Your session expired. Please try again.', 'warning')
+        return redirect(request.referrer or '/')
+
+    @app.errorhandler(404)
+    def not_found(e):
+        from flask import render_template
+        if request.path.startswith(('/admin/api', '/booking/api', '/api/')):
+            return jsonify({'success': False, 'message': 'Not found'}), 404
+        return render_template('errors/404.html'), 404
+
+    @app.after_request
+    def security_headers(resp):
+        resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        resp.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        return resp
+
+    # ---------------- CLI ----------------
+    @app.cli.command('seed')
+    def seed_command():
+        """Create default settings, super admin and demo courts (idempotent)."""
+        from seed import run_seed
+        run_seed()
+
+    # ---------------- Background reminders ----------------
+    if app.config.get('ENABLE_SCHEDULER') and not app.testing \
+            and os.environ.get('WERKZEUG_RUN_MAIN', 'true') == 'true':
+        try:
+            from app.services.reminder_scheduler import start_scheduler
+            start_scheduler(app)
+        except Exception as exc:  # scheduler is optional
+            app.logger.warning('Reminder scheduler not started: %s', exc)
+
+    return app

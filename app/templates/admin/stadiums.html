@@ -1,0 +1,200 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('courts') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_venue') }}</span>
+    <h1>{{ t('courts') }}</h1>
+    <p>Courts appear on the website, in the booking flow and in the POS. Order, photos and features are what guests see.</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" type="button" id="btnAddCourt"><i class="icon-plus"></i> Add court</button>
+  </div>
+</header>
+
+<div class="row g-4">
+  {% for court in stadiums %}
+  <div class="col-md-6 col-xxl-4">
+    <article class="alp-court-card">
+      <div class="alp-court-card__img">
+        {% if court.image_url %}
+          <img src="{{ court.image_url }}" alt="{{ court.name }}" loading="lazy">
+        {% else %}
+          <div class="alp-placeholder">{{ court.name }}</div>
+        {% endif %}
+      </div>
+      <div class="alp-court-card__body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <span class="alp-label">{{ (court.court_type or 'indoor')|capitalize }} · #{{ court.sort_order or court.id }}</span>
+            <h3>{{ court.name }}</h3>
+          </div>
+          <span class="alp-pill {{ 'alp-pill--active' if court.is_active else 'alp-pill--inactive' }}">{{ 'Active' if court.is_active else 'Hidden' }}</span>
+        </div>
+        <p class="alp-muted small mb-3">{{ court.description or 'No description yet.' }}</p>
+        <div class="d-flex justify-content-between align-items-baseline border-top pt-3">
+          <span class="alp-label">Per hour</span>
+          <span class="alp-serif fs-4 alp-num">{{ court.price_per_hour|iqd }}</span>
+        </div>
+        {% if court.feature_list %}
+        <ul class="list-unstyled small mt-3 mb-0 alp-muted">
+          {% for f in court.feature_list %}<li>— {{ f }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="d-flex gap-2 mt-3">
+          <span class="alp-pill {{ 'alp-pill--success' if court.show_in_booking else '' }}">Online booking</span>
+          <span class="alp-pill {{ 'alp-pill--success' if court.show_in_pos else '' }}">POS</span>
+        </div>
+      </div>
+      <div class="alp-court-card__foot">
+        <button class="btn btn-sm btn-outline-primary btn-edit" type="button"
+                data-court="{{ court.to_dict()|tojson|forceescape }}" data-pos="{{ 1 if court.show_in_pos else 0 }}"
+                data-booking="{{ 1 if court.show_in_booking else 0 }}" data-features="{{ court.features or '' }}">
+          <i class="icon-pen-line"></i> Edit
+        </button>
+        <label class="btn btn-sm btn-outline-secondary mb-0">
+          <i class="icon-image"></i> Photo
+          <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none court-photo" data-id="{{ court.id }}">
+        </label>
+        <button class="btn btn-sm btn-outline-danger btn-delete ms-auto" type="button" data-id="{{ court.id }}" data-name="{{ court.name }}" aria-label="Delete {{ court.name }}">
+          <i class="icon-trash-2"></i>
+        </button>
+      </div>
+    </article>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="card"><div class="alp-empty"><i class="icon-land-plot"></i>No courts yet. Add your first court.</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="courtModal" tabindex="-1" aria-labelledby="courtModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="courtModalTitle">Add court</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="courtForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="court-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="court-name">Name *</label>
+              <input type="text" id="court-name" class="form-control" required maxlength="100">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="court-type">Type</label>
+              <select id="court-type" class="form-select">
+                <option value="indoor">Indoor</option>
+                <option value="outdoor">Outdoor</option>
+                <option value="panoramic">Panoramic</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="court-order">Display order</label>
+              <input type="number" id="court-order" class="form-control" min="0" value="0">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="court-price">Price per hour (IQD) *</label>
+              <input type="number" id="court-price" class="form-control" min="0" step="1000" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="court-location">Location / area</label>
+              <input type="text" id="court-location" class="form-control">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="court-description">Description</label>
+              <textarea id="court-description" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="court-features">Features (one per line)</label>
+              <textarea id="court-features" class="form-control" rows="3" placeholder="Panoramic glass walls&#10;LED lighting"></textarea>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-4">
+              <div class="form-check form-switch"><input type="checkbox" id="court-active" class="form-check-input" checked><label class="form-check-label" for="court-active">Active</label></div>
+              <div class="form-check form-switch"><input type="checkbox" id="court-booking" class="form-check-input" checked><label class="form-check-label" for="court-booking">Online booking</label></div>
+              <div class="form-check form-switch"><input type="checkbox" id="court-pos" class="form-check-input" checked><label class="form-check-label" for="court-pos">Show in POS</label></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">{{ t('save_changes') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var modal = new bootstrap.Modal($('courtModal')), form = $('courtForm');
+  var defaultPrice = {{ (settings.price_per_hour if settings else 40000)|int }};
+
+  $('btnAddCourt').addEventListener('click', function () {
+    form.reset(); $('court-id').value = ''; $('court-price').value = defaultPrice;
+    $('court-active').checked = $('court-booking').checked = $('court-pos').checked = true;
+    $('courtModalTitle').textContent = 'Add court';
+    modal.show();
+  });
+
+  document.querySelectorAll('.btn-edit').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var c = JSON.parse(btn.dataset.court);
+      form.reset();
+      $('court-id').value = c.id; $('court-name').value = c.name || ''; $('court-type').value = c.court_type || 'indoor';
+      $('court-order').value = c.sort_order || 0; $('court-price').value = Math.round(c.price_per_hour || 0);
+      $('court-location').value = c.location || ''; $('court-description').value = c.description || '';
+      $('court-features').value = btn.dataset.features || '';
+      $('court-active').checked = !!c.is_active; $('court-booking').checked = btn.dataset.booking === '1';
+      $('court-pos').checked = btn.dataset.pos === '1';
+      $('courtModalTitle').textContent = 'Edit ' + c.name;
+      modal.show();
+    });
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('court-name');
+    if (!name.value.trim()) { name.classList.add('is-invalid'); name.focus(); return; }
+    var id = $('court-id').value;
+    fetch(id ? '/admin/api/stadium/' + id : '/admin/api/stadium', {
+      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name.value.trim(), court_type: $('court-type').value, sort_order: +$('court-order').value || 0,
+        price_per_hour: +$('court-price').value || 0, location: $('court-location').value.trim(),
+        description: $('court-description').value.trim(), features: $('court-features').value.trim(),
+        is_active: $('court-active').checked, show_in_booking: $('court-booking').checked, show_in_pos: $('court-pos').checked
+      })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { alert('Court saved.'); location.reload(); } else Alp.toast(d.message || 'Save failed', 'danger');
+    }).catch(function (err) { Alp.toast(err.message, 'danger'); });
+  });
+
+  document.querySelectorAll('.court-photo').forEach(function (input) {
+    input.addEventListener('change', function () {
+      if (!input.files.length) return;
+      var fd = new FormData(); fd.append('image', input.files[0]);
+      fetch('/admin/api/stadium/' + input.dataset.id + '/image', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.success) { alert('Photo updated.'); location.reload(); } else Alp.toast(d.message || 'Upload failed', 'danger'); });
+    });
+  });
+
+  document.querySelectorAll('.btn-delete').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      Alp.confirm('Delete ' + btn.dataset.name + '? Courts with bookings cannot be deleted — hide them instead.', { danger: true, ok: 'Delete' })
+        .then(function (yes) {
+          if (!yes) return;
+          fetch('/admin/api/stadium/' + btn.dataset.id, { method: 'DELETE' }).then(function (r) { return r.json(); })
+            .then(function (d) { if (d.success) { alert('Court deleted.'); location.reload(); } else Alp.toast(d.message || 'Delete failed', 'danger'); });
+        });
+    });
+  });
+});
+</script>
+{% endblock %}

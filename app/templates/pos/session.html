@@ -1,0 +1,996 @@
+{% extends 'pos/base_pos.html' %}
+
+{% block title %}{{ session.get_location_name() }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ─── Session Info Card ─── */
+  .session-info-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--alp-radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .session-title {
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 0.2rem;
+  }
+
+  .session-meta {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* ─── Timer ─── */
+  .timer-box {
+    background: rgba(181, 157, 122, 0.15);
+    border: 1px solid rgba(181, 157, 122, 0.3);
+    border-radius: var(--alp-radius);
+    padding: 0.75rem 1rem;
+    text-align: center;
+  }
+
+  .timer-display {
+    font-size: 2.4rem;
+    font-weight: 500;
+    color: var(--warning);
+    text-shadow: none;
+    font-feature-settings: 'tnum';
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .timer-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.3rem;
+  }
+
+  /* ─── Search Card ─── */
+  .search-card {
+    background: var(--bg-card);
+    border-radius: var(--alp-radius);
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+
+  /* ─── Category Tabs ─── */
+  .category-tabs {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.3rem 0 0.6rem;
+    margin-bottom: 1rem;
+    scrollbar-width: none;
+  }
+  .category-tabs::-webkit-scrollbar { display: none; }
+
+  /* ─── Product Grid ─── */
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.8rem;
+  }
+
+  .product-item { display: block; }
+
+  .product-card {
+    background: var(--bg-card);
+    border-radius: var(--alp-radius);
+    padding: 0.9rem 0.75rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--alp-dur-fast) var(--alp-ease);
+    border: 1.5px solid var(--border);
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .product-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: var(--primary-glow);
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    border-radius: var(--alp-radius);
+  }
+
+  .product-card:hover {
+    transform: none;
+    border-color: var(--primary);
+    box-shadow: none;
+  }
+
+  .product-card:hover::before { opacity: 1; }
+  .product-card:active { transform: scale(0.97); }
+
+  .product-card.opacity-50 { opacity: 0.45; cursor: not-allowed; }
+
+  .product-img-wrap {
+    width: 68px; height: 68px;
+    margin: 0 auto 0.5rem;
+    border-radius: var(--alp-radius);
+    overflow: hidden;
+    background: var(--bg-surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .product-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+
+  .product-card h6 {
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    margin: 0.3rem 0 0.2rem;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .product-card .price { color: var(--primary); font-weight: 500; font-size: 0.9rem; }
+
+  /* ─── Cart (right side) ─── */
+  .cart-summary {
+    position: sticky;
+    top: 80px;
+  }
+
+  .cart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cart-title {
+    font-weight: 500;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1rem;
+  }
+
+  /* Play time alert */
+  .play-time-alert {
+    background: var(--warning-bg);
+    border: 1px solid rgba(181, 157, 122, 0.3);
+    border-radius: var(--alp-radius);
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .play-time-alert .label { color: var(--warning); font-weight: 500; font-size: 0.88rem; }
+  .play-time-alert .value { color: var(--warning); font-weight: 500; font-size: 0.95rem; }
+
+  /* Cart items list */
+  .cart-items-list {
+    max-height: 38vh;
+    overflow-y: auto;
+    margin-bottom: 0.75rem;
+    padding-inline-end: 2px;
+  }
+
+  .cart-item {
+    background: var(--bg-surface);
+    border-radius: var(--alp-radius);
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--border);
+    transition: border-color 0.15s;
+  }
+
+  .cart-item:hover { border-color: var(--border-strong); }
+
+  .cart-item-name {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .cart-item-unit {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .cart-empty {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--text-muted);
+  }
+
+  .cart-empty i { font-size: 2rem; opacity: 0.25; display: block; margin-bottom: 0.5rem; }
+  .cart-empty p { font-size: 0.85rem; margin: 0; }
+
+  /* Summary rows */
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.35rem 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+  }
+
+  .summary-row.total-row {
+    padding: 0.5rem 0;
+  }
+
+  .total-amount {
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: var(--primary);
+  }
+
+  /* Action buttons */
+  .action-btns { display: grid; gap: 0.5rem; }
+
+  /* Payment modal stat card override */
+  #paymentModal .stat-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+  }
+
+  /* Payment method toggle */
+  .payment-method-btn {
+    flex: 1;
+    padding: 0.65rem;
+    border-radius: var(--alp-radius);
+    border: 1.5px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all var(--alp-dur-fast) var(--alp-ease);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .payment-method-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-glow);
+    color: var(--primary);
+  }
+
+  .payment-method-btn:hover:not(.active) {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+  }
+
+  /* ✅ Barcode flash feedback */
+  @keyframes barcodeFlash {
+    0%   { border-color: var(--primary); box-shadow: none; }
+    100% { border-color: var(--border); box-shadow: none; }
+  }
+  .barcode-flash { animation: barcodeFlash 0.4s ease-out; }
+
+  @media (max-width: 991px) {
+    .cart-summary { position: static; }
+    .cart-items-list { max-height: 28vh; }
+    .timer-display { font-size: 1.8rem; }
+    .product-grid { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+  <!-- ══ Left: Products ══ -->
+  <div class="col-lg-8">
+
+    <!-- Session Info -->
+    <div class="session-info-card">
+      <div class="row align-items-center g-3">
+        <div class="col">
+          <div class="session-title">
+            {% if session.session_type == 'stadium' %}
+              <i class="fas fa-futbol me-2" style="color: var(--primary);"></i>
+            {% else %}
+              <i class="fas fa-chair me-2" style="color: var(--warning);"></i>
+            {% endif %}
+            {{ session.get_location_name() }}
+          </div>
+          <div class="session-meta">
+            <i class="fas fa-clock"></i>
+            {{ L('البداية:') }} {{ session.start_time.strftime('%H:%M') }}
+            <span class="badge bg-success ms-1" style="font-size: 0.72rem;">{{ L('نشط') }}</span>
+          </div>
+        </div>
+
+        {% if session.session_type == 'stadium' %}
+        <div class="col-auto">
+          <div class="timer-box">
+            <div class="timer-display" id="timer">00:00:00</div>
+            <div class="timer-label">
+              {{ L('سعر الساعة:') }} {{ (stadium_price_per_hour or settings.price_per_hour or 0)|iqd }}
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Search & Barcode -->
+    <div class="search-card">
+      <div class="row g-2">
+        <div class="col-md-6">
+          <div style="position:relative;">
+            <i class="fas fa-barcode" style="position:absolute;inset-inline-start: 11px;top:50%;transform:translateY(-50%);color:var(--primary);pointer-events:none;"></i>
+            <!-- ✅ autofocus + autocomplete off -->
+            <input type="text"
+                   id="barcodeInput"
+                   class="form-control"
+                   style="padding-inline-start:2.4rem;"
+                   placeholder="{{ L('امسح الباركود...') }}"
+                   autofocus
+                   autocomplete="off">
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div style="position:relative;">
+            <i class="fas fa-search" style="position:absolute;inset-inline-start: 11px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none;"></i>
+            <input type="text" id="searchInput" class="form-control" style="padding-inline-start:2.4rem;" placeholder="{{ L('بحث بالاسم...') }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Tabs -->
+    <div class="category-tabs">
+      <button type="button" class="category-tab active" data-category="all">
+        <i class="fas fa-th me-1"></i>{{ L('الكل') }}
+      </button>
+      {% for category in categories %}
+        <button type="button" class="category-tab" data-category="{{ category.id }}">
+          {{ category.name_ku }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <!-- Products Grid -->
+    <div class="product-grid" id="productsGrid">
+      {% for product in products %}
+        {% set can_buy = (product.stock is none) or (product.stock > 0) %}
+        <div class="product-item"
+             data-category="{{ product.category_id }}"
+             data-name="{{ product.name_ku|lower }}"
+             data-barcode="{{ product.barcode or '' }}">
+          <div class="product-card {{ '' if can_buy else 'opacity-50' }}"
+               {% if can_buy %}
+                 role="button" tabindex="0"
+                 onclick="addToCart({{ product.id }})"
+                 onkeydown="handleProductKey(event, {{ product.id }})"
+               {% endif %}>
+
+            <div class="product-img-wrap">
+              {% if product.image %}
+                <img src="{{ url_for('static', filename='images/products/' ~ product.image) }}"
+                     alt="{{ product.name_ku }}" loading="lazy">
+              {% else %}
+                <i class="fas fa-box" style="font-size:1.6rem;color:var(--text-muted);"></i>
+              {% endif %}
+            </div>
+
+            <h6>{{ product.name_ku }}</h6>
+            <div class="price">{{ "{:,.0f}".format(product.price) }} IQD</div>
+
+            {% if product.stock is not none %}
+              {% if product.stock <= 0 %}
+                <span class="badge mt-1" style="background:var(--danger-bg);color:var(--danger);border:1px solid rgba(154, 74, 60, 0.3);font-size:0.7rem;">{{ L('غير متوفر') }}</span>
+              {% else %}
+                <small class="d-block mt-1" style="color:var(--text-muted);font-size:0.75rem;">{{ L('المتبقي:') }} <b style="color:var(--text-secondary);">{{ product.stock }}</b></small>
+              {% endif %}
+            {% endif %}
+
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+  </div>
+
+  <!-- ══ Right: Cart ══ -->
+  <div class="col-lg-4">
+    <div class="stat-card cart-summary">
+
+      <div class="cart-header">
+        <div class="cart-title">
+          <i class="fas fa-receipt" style="color:var(--primary);"></i>
+          {{ L('الفاتورة') }}
+        </div>
+        <span style="font-size:0.78rem;color:var(--text-muted);">
+          {{ session.start_time.strftime('%H:%M') }}
+        </span>
+      </div>
+
+      <!-- Play time (stadium only) -->
+      {% if session.session_type == 'stadium' %}
+      <div class="play-time-alert">
+        <div>
+          <div class="label"><i class="fas fa-stopwatch me-1"></i> {{ L('وقت اللعب') }}</div>
+          <small id="playTimeText" style="color:var(--text-muted);font-size:0.78rem;">{{ L('0 ساعة') }}</small>
+        </div>
+        <strong id="playTimePrice" class="value">0 IQD</strong>
+      </div>
+      {% endif %}
+
+      <!-- Cart Items -->
+      <div class="cart-items-list">
+        {% set ns = namespace(has_items=false) %}
+        {% for order in session.orders %}
+          {% for item in order.items %}
+            {% set ns.has_items = true %}
+            <div class="cart-item" id="item-{{ item.id }}">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div style="flex:1;min-width:0;margin-inline-end:0.5rem;">
+                  <div class="cart-item-name">{{ item.product.name_ku }}</div>
+                  <div class="cart-item-unit">{{ '{:,.0f}'.format(item.price) }} × {{ item.quantity }}</div>
+                </div>
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger py-0 px-2"
+                        style="font-size:0.75rem;flex-shrink:0;"
+                        onclick="removeItem({{ item.id }})">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="qty-control">
+                  <button type="button" class="qty-btn" onclick="updateQty({{ item.id }}, {{ item.quantity - 1 }})">−</button>
+                  <span style="min-width:26px;text-align:center;font-weight: 500;color:var(--text-primary);">{{ item.quantity }}</span>
+                  <button type="button" class="qty-btn" onclick="updateQty({{ item.id }}, {{ item.quantity + 1 }})">+</button>
+                </div>
+                <strong style="color:var(--primary);font-size:0.9rem;">{{ '{:,.0f}'.format(item.price * item.quantity) }} IQD</strong>
+              </div>
+            </div>
+          {% endfor %}
+        {% endfor %}
+
+        {% if not ns.has_items %}
+        <div class="cart-empty">
+          <i class="fas fa-shopping-cart"></i>
+          <p>{{ L('لا توجد منتجات بعد') }}</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <hr>
+
+      <!-- Summary -->
+      {% if session.session_type == 'stadium' %}
+      <div class="summary-row">
+        <span>{{ L('وقت اللعب') }}</span>
+        <span id="timePriceSummary">0 IQD</span>
+      </div>
+      {% endif %}
+
+      <div class="summary-row">
+        <span>{{ L('المنتجات') }}</span>
+        <span>{{ '{:,.0f}'.format(session.get_orders_total()) }} IQD</span>
+      </div>
+
+      <div class="summary-row d-none" id="autoDiscountRow" style="color:var(--success);">
+        <span><i class="fas fa-tag me-1"></i>{{ L('خصم تلقائي') }}</span>
+        <span id="autoDiscountAmount">-0 IQD</span>
+      </div>
+
+      <hr style="border-width:2px;border-color:var(--border-strong);">
+
+      <div class="summary-row total-row mb-3">
+        <span style="font-weight: 500;color:var(--text-primary);font-size:1rem;">{{ L('المجموع') }}</span>
+        <span class="total-amount" id="totalAmount">0 IQD</span>
+      </div>
+
+      <!-- Finish Play button (stadium) -->
+      {% if session.session_type == 'stadium' and session.status == 'active' %}
+        {% if not session.end_time %}
+        <form method="POST" action="{{ url_for('pos.finish_play', session_id=session.id) }}" class="mb-2">
+          <button type="submit" class="btn btn-warning w-100">
+            <i class="fas fa-stopwatch me-2"></i>{{ L('إنهاء وقت اللعب') }}
+          </button>
+        </form>
+        {% else %}
+        <div class="mb-2" style="background:var(--success-bg);border:1px solid rgba(110, 127, 92, 0.3);border-radius: var(--alp-radius);padding:0.65rem;text-align:center;color:var(--success);font-weight: 500;font-size:0.88rem;">
+          <i class="fas fa-check-circle me-2"></i>{{ L('تم إنهاء وقت اللعب ✅') }}
+        </div>
+        {% endif %}
+      {% endif %}
+
+      <!-- Action Buttons -->
+      <div class="action-btns">
+        <button type="button" class="btn btn-success btn-lg" onclick="closeSession()">
+          <i class="fas fa-check-circle me-2"></i>{{ L('إنهاء ودفع') }}
+        </button>
+        <button type="button" class="btn btn-warning" onclick="openDebtModal()">
+          <i class="fas fa-hand-holding-usd me-2"></i>{{ L('إنهاء كدين') }}
+        </button>
+        <a href="{{ url_for('pos.index') }}" class="btn btn-outline-secondary">
+          <i class="fas fa-arrow-right me-2"></i>{{ L('رجوع') }}
+        </a>
+        <button type="button" class="btn btn-outline-danger" onclick="cancelSession()">
+          <i class="fas fa-times me-2"></i>{{ L('إلغاء الجلسة') }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══ Debt Modal ══ -->
+<div class="modal fade" id="debtModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" id="debtForm" method="POST"
+          action="{{ url_for('pos.finish_session_as_debt', session_id=session.id) }}">
+      <div class="modal-header" style="background:var(--alp-danger);border-bottom:none;border-radius: var(--alp-radius);">
+        <h5 class="modal-title" style="color:white;">
+          <i class="fas fa-user-clock me-2"></i>{{ L('تسجيل دين') }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">{{ L('الاسم') }} <span style="color:var(--danger);">*</span></label>
+          <input name="name" id="debtName" class="form-control" required placeholder="{{ L('اسم الشخص') }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">{{ L('رقم الهاتف') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <input name="phone" id="debtPhone" class="form-control" placeholder="07xx xxx xxxx">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">{{ L('ملاحظة') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <textarea name="note" id="debtNote" class="form-control" rows="2"></textarea>
+        </div>
+        <div style="background:var(--bg-surface);border:1px solid rgba(154, 74, 60, 0.3);border-radius: var(--alp-radius);padding:0.9rem 1rem;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight: 500;color:var(--text-secondary);">{{ L('إجمالي الدين') }}</span>
+          <span style="font-weight: 500;color:var(--danger);font-size:1.15rem;"><b id="debtTotalAmount">0</b> IQD</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">{{ L('إلغاء') }}</button>
+        <button class="btn btn-danger" type="submit" id="submitDebtBtn">
+          <i class="fas fa-save me-2"></i>{{ L('حفظ الدين') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══ Payment Modal ══ -->
+<div class="modal fade" id="paymentModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:var(--primary);border-bottom:none;border-radius: var(--alp-radius);">
+        <h5 class="modal-title" style="color:white;">
+          <i class="fas fa-money-bill me-2"></i>{{ L('إتمام الدفع') }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <form action="{{ url_for('pos.close_session', session_id=session.id) }}" method="POST" id="paymentForm">
+        <div class="modal-body" style="padding:1.5rem;">
+          <div class="row g-4">
+
+            <!-- Invoice Summary -->
+            <div class="col-md-6">
+              <h6 class="mb-3" style="color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;">{{ L('تفاصيل الفاتورة') }}</h6>
+              <div class="stat-card">
+                {% if session.session_type == 'stadium' %}
+                <div class="summary-row">
+                  <span>{{ L('وقت اللعب') }}</span>
+                  <span id="modalPlayTime">0 IQD</span>
+                </div>
+                {% endif %}
+                <div class="summary-row">
+                  <span>{{ L('المنتجات') }}</span>
+                  <span>{{ '{:,.0f}'.format(session.get_orders_total()) }} IQD</span>
+                </div>
+                <hr>
+                <div class="summary-row">
+                  <span>{{ L('المجموع الفرعي') }}</span>
+                  <span id="modalSubtotal">0 IQD</span>
+                </div>
+                <div class="summary-row d-none" id="modalAutoDiscountRow" style="color:var(--success);">
+                  <span>{{ L('خصم تلقائي') }}</span>
+                  <span id="modalAutoDiscount">-0 IQD</span>
+                </div>
+                <div class="summary-row d-none" id="modalManualDiscountRow" style="color:var(--warning);">
+                  <span>{{ L('خصم يدوي') }}</span>
+                  <span id="modalManualDiscount">-0 IQD</span>
+                </div>
+                <hr style="border-width:2px;border-color:var(--border-strong);">
+                <div class="summary-row">
+                  <strong style="color:var(--text-primary);font-size:1rem;">{{ L('الصافي') }}</strong>
+                  <strong style="color:var(--primary);font-size:1.3rem;" id="modalTotal">0 IQD</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payment Options -->
+            <div class="col-md-6">
+              <h6 class="mb-3" style="color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;">{{ L('خيارات الدفع') }}</h6>
+
+              <div class="mb-3">
+                <label class="form-label">{{ L('خصم يدوي (IQD)') }}</label>
+                <input type="number" name="manual_discount" id="manualDiscountInput"
+                       class="form-control" value="0" min="0" oninput="updateModalTotals()">
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">{{ L('سبب الخصم') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+                <input type="text" name="discount_note" class="form-control"
+                       placeholder="{{ L('زبون دائم، عرض خاص...') }}">
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">{{ L('طريقة الدفع') }}</label>
+                <div class="d-flex gap-2">
+                  <button type="button" class="payment-method-btn payment-method active" data-method="cash">
+                    <i class="fas fa-money-bill-wave"></i>{{ L('نقدي') }}
+                  </button>
+                  <button type="button" class="payment-method-btn payment-method" data-method="card">
+                    <i class="fas fa-credit-card"></i>{{ L('بطاقة') }}
+                  </button>
+                </div>
+                <input type="hidden" name="payment_method" id="paymentMethod" value="cash">
+              </div>
+            </div>
+          </div>
+
+          <input type="hidden" name="play_time_minutes" id="playTimeMinutes" value="0">
+          <input type="hidden" name="play_time_price" id="playTimePriceInput" value="0">
+          <input type="hidden" name="auto_discount" id="autoDiscountInput" value="0">
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ L('إلغاء') }}</button>
+          <button type="submit" class="btn btn-success btn-lg" id="confirmPayBtn">
+            <i class="fas fa-check me-2"></i>{{ L('تأكيد الدفع') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const sessionId        = {{ session.id }};
+const sessionType      = {{ session.session_type|tojson }};
+const startTime        = new Date({{ session.start_time.isoformat()|tojson }});
+const pricePerHour     = {{ stadium_price_per_hour if stadium_price_per_hour is not none else 40000 }};
+const sessionEndTimeStr= {{ (session.end_time.isoformat() if session.end_time else None)|tojson }};
+let   isPlayFinished   = sessionEndTimeStr !== null;
+const endTime          = sessionEndTimeStr ? new Date(sessionEndTimeStr) : null;
+
+const discountPercentage = {{ settings.discount_percentage if settings else 0 }};
+const discountStartHour  = {{ settings.discount_start_hour if settings else 12 }};
+const discountEndHour    = {{ settings.discount_end_hour if settings else 16 }};
+let ordersTotal          = {{ session.get_orders_total() }};
+
+let currentTimePrice    = 0;
+let currentHours        = 0;
+let currentAutoDiscount = 0;
+let activeCategory      = sessionStorage.getItem('pos_active_category') || 'all';
+let lastScanned         = '';
+let lastScanAt          = 0;
+
+// ── Helpers ──────────────────────────────────────────────
+function fmt(num) {
+  return (Number(num || 0)).toLocaleString('en-US');
+}
+
+function saveState() {
+  sessionStorage.setItem('pos_session_scroll_y', String(window.scrollY || 0));
+  sessionStorage.setItem('pos_active_category', activeCategory);
+  const sv = document.getElementById('searchInput');
+  if (sv) sessionStorage.setItem('pos_search_value', sv.value || '');
+}
+
+function restoreState() {
+  const y = sessionStorage.getItem('pos_session_scroll_y');
+  if (y !== null) {
+    requestAnimationFrame(() => { window.scrollTo(0, parseInt(y,10)||0); });
+    sessionStorage.removeItem('pos_session_scroll_y');
+  }
+  const sv = sessionStorage.getItem('pos_search_value');
+  const si = document.getElementById('searchInput');
+  if (si && sv !== null) si.value = sv;
+
+  document.querySelectorAll('.category-tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.category === activeCategory));
+}
+
+function applyFilters() {
+  const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('.product-item').forEach(item => {
+    const catOk  = activeCategory === 'all' || item.dataset.category === activeCategory;
+    const nameOk = !search
+      || (item.dataset.name || '').includes(search)
+      || (item.dataset.barcode || '').includes(search);
+    item.style.display = (catOk && nameOk) ? 'block' : 'none';
+  });
+}
+
+function handleProductKey(e, id) {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addToCart(id); }
+}
+
+// ✅ إرجاع الفوكس لحقل الباركود
+function focusBarcode() {
+  const bi = document.getElementById('barcodeInput');
+  if (bi) bi.focus({ preventScroll: true });
+}
+
+// ── Timer ─────────────────────────────────────────────────
+function updateTimer() {
+  if (sessionType !== 'stadium') return;
+
+  const now   = new Date();
+  const stop  = (isPlayFinished && endTime) ? endTime : now;
+  const diff  = Math.max(0, Math.floor((stop - startTime) / 1000));
+
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+
+  const el = document.getElementById('timer');
+  if (el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+  const totalMins = h * 60 + m;
+  currentHours     = Math.max(1, Math.ceil(totalMins / 60));
+  currentTimePrice = currentHours * pricePerHour;
+
+  const startHour = startTime.getHours();
+  currentAutoDiscount = 0;
+
+  const autoRow  = document.getElementById('autoDiscountRow');
+  const autoAmt  = document.getElementById('autoDiscountAmount');
+
+  if (startHour >= discountStartHour && startHour < discountEndHour && discountPercentage > 0) {
+    currentAutoDiscount = Math.round(currentTimePrice * (discountPercentage / 100));
+    autoRow?.classList.remove('d-none');
+    if (autoAmt) autoAmt.textContent = '-' + fmt(currentAutoDiscount) + ' IQD';
+  } else {
+    autoRow?.classList.add('d-none');
+  }
+
+  const grandTotal = Math.max(0, currentTimePrice + ordersTotal - currentAutoDiscount);
+
+  const el2 = id => document.getElementById(id);
+  if (el2('playTimeText'))     el2('playTimeText').textContent     = currentHours + ' ' + {{ L('ساعة')|tojson }};
+  if (el2('playTimePrice'))    el2('playTimePrice').textContent    = fmt(currentTimePrice) + ' IQD';
+  if (el2('timePriceSummary')) el2('timePriceSummary').textContent = fmt(currentTimePrice) + ' IQD';
+  if (el2('totalAmount'))      el2('totalAmount').textContent      = fmt(grandTotal) + ' IQD';
+}
+
+if (sessionType === 'stadium') {
+  updateTimer();
+  setInterval(updateTimer, 1000);
+} else {
+  const ta = document.getElementById('totalAmount');
+  if (ta) ta.textContent = fmt(ordersTotal) + ' IQD';
+}
+
+// ── Modal Totals ──────────────────────────────────────────
+function updateModalTotals() {
+  const manual   = parseInt(document.getElementById('manualDiscountInput')?.value || '0', 10) || 0;
+  const subtotal = currentTimePrice + ordersTotal;
+  const grand    = Math.max(0, subtotal - currentAutoDiscount - manual);
+
+  const el = id => document.getElementById(id);
+  if (el('modalSubtotal'))      el('modalSubtotal').textContent      = fmt(subtotal) + ' IQD';
+  if (el('modalManualDiscount'))el('modalManualDiscount').textContent = '-' + fmt(manual) + ' IQD';
+  if (el('modalTotal'))         el('modalTotal').textContent         = fmt(grand) + ' IQD';
+
+  const mr = el('modalManualDiscountRow');
+  if (mr) mr.classList.toggle('d-none', manual <= 0);
+}
+
+// ── Cart Actions (server-side) ────────────────────────────
+function addToCart(productId) {
+  saveState();
+  fetch(`/pos/session/${sessionId}/add-item`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `product_id=${encodeURIComponent(productId)}&quantity=1`
+  })
+  .then(r => r.json())
+  .then(d => { if (d.success) window.location.reload(); else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
+  .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
+}
+
+function updateQty(itemId, newQty) {
+  saveState();
+  fetch(`/pos/session/${sessionId}/update-quantity`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `item_id=${encodeURIComponent(itemId)}&quantity=${encodeURIComponent(newQty)}`
+  })
+  .then(r => r.json())
+  .then(d => { if (d.success) window.location.reload(); else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
+  .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
+}
+
+async function removeItem(itemId) {
+  if (!(await Alp.confirm('{% if current_lang == 'en' %}Remove this item?{% else %}حذف هذا المنتج؟{% endif %}', { danger: true }))) return;
+  saveState();
+  fetch(`/pos/session/${sessionId}/remove-item/${itemId}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => { if (d.success) window.location.reload(); else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
+    .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
+}
+
+// ── Close Session (open payment modal) ───────────────────
+function closeSession() {
+  const el = id => document.getElementById(id);
+
+  if (el('playTimeMinutes'))    el('playTimeMinutes').value    = currentHours * 60;
+  if (el('playTimePriceInput')) el('playTimePriceInput').value = currentTimePrice;
+  if (el('autoDiscountInput'))  el('autoDiscountInput').value  = currentAutoDiscount;
+
+  if (sessionType === 'stadium') {
+    if (el('modalPlayTime')) el('modalPlayTime').textContent = fmt(currentTimePrice) + ' IQD';
+    const mar = el('modalAutoDiscountRow');
+    const mad = el('modalAutoDiscount');
+    if (mad) mad.textContent = '-' + fmt(currentAutoDiscount) + ' IQD';
+    if (mar) mar.classList.toggle('d-none', currentAutoDiscount <= 0);
+  }
+
+  updateModalTotals();
+  new bootstrap.Modal(document.getElementById('paymentModal')).show();
+}
+
+// ── Auto-print after payment form submit ─────────────────
+document.getElementById('paymentForm')?.addEventListener('submit', function() {
+  const btn = document.getElementById('confirmPayBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = {{ L('<i class="fas fa-spinner fa-spin me-2"></i>جاري المعالجة...')|tojson }};
+  }
+  sessionStorage.setItem('pos_autoprint', '1');
+});
+
+// ── Cancel Session ────────────────────────────────────────
+async function cancelSession() {
+  if (!(await Alp.confirm('{% if current_lang == 'en' %}Cancel this session? All of its items will be removed.{% else %}هل تريد إلغاء هذه الجلسة؟ سيتم حذف كل الطلبات!{% endif %}', { danger: true }))) return;
+  fetch(`/pos/session/${sessionId}/cancel`, { method: 'POST' })
+    .then(() => window.location.href = '/pos')
+    .catch(() => alert({{ L('حدث خطأ أثناء الإلغاء')|tojson }}));
+}
+
+// ── Payment Method Toggle ─────────────────────────────────
+document.querySelectorAll('.payment-method').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.payment-method').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    const pm = document.getElementById('paymentMethod');
+    if (pm) pm.value = this.dataset.method;
+  });
+});
+
+// ── Category Tabs ─────────────────────────────────────────
+document.querySelectorAll('.category-tab').forEach(tab => {
+  tab.addEventListener('click', function(e) {
+    e.preventDefault();
+    activeCategory = this.dataset.category;
+    sessionStorage.setItem('pos_active_category', activeCategory);
+    document.querySelectorAll('.category-tab').forEach(t => t.classList.toggle('active', t === this));
+    applyFilters();
+    focusBarcode(); // ✅ إرجاع الفوكس بعد اختيار الكاتيغوري
+  });
+});
+
+// ── Search ────────────────────────────────────────────────
+document.getElementById('searchInput')?.addEventListener('input', function() {
+  sessionStorage.setItem('pos_search_value', this.value || '');
+  applyFilters();
+});
+
+// ── Barcode Scanner ───────────────────────────────────────
+const barcodeInput = document.getElementById('barcodeInput');
+if (barcodeInput) {
+  barcodeInput.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const barcode = this.value.trim();
+    if (!barcode) return;
+
+    const now = Date.now();
+    if (barcode === lastScanned && (now - lastScanAt) < 300) { this.value = ''; return; }
+    lastScanned = barcode;
+    lastScanAt  = now;
+
+    // ✅ Flash animation على حقل الباركود
+    this.classList.remove('barcode-flash');
+    void this.offsetWidth;
+    this.classList.add('barcode-flash');
+
+    saveState();
+    const self = this;
+
+    fetch('/pos/scan-barcode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barcode })
+    })
+    .then(r => r.json())
+    .then(d => {
+      self.value = '';
+      if (d.success) {
+        addToCart(d.product.id);
+      } else {
+        alert('❌ ' + (d.message || {{ L('المنتج غير موجود!')|tojson }}));
+        focusBarcode();
+      }
+    })
+    .catch(() => {
+      self.value = '';
+      alert({{ L('حدث خطأ في المسح')|tojson }});
+      focusBarcode();
+    });
+  });
+}
+
+// ✅ إرجاع الفوكس لحقل الباركود عند إغلاق أي modal
+document.querySelectorAll('.modal').forEach(modal => {
+  modal.addEventListener('hidden.bs.modal', function() {
+    focusBarcode();
+  });
+});
+
+// ── Debt Modal ────────────────────────────────────────────
+function openDebtModal() {
+  let total = ordersTotal;
+  if (sessionType === 'stadium') total += currentTimePrice - currentAutoDiscount;
+  const el = document.getElementById('debtTotalAmount');
+  if (el) el.textContent = fmt(total);
+  ['debtName','debtPhone','debtNote'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  new bootstrap.Modal(document.getElementById('debtModal')).show();
+}
+
+document.getElementById('debtForm')?.addEventListener('submit', function(e) {
+  const name = document.getElementById('debtName');
+  if (name && !name.value.trim()) {
+    e.preventDefault(); alert({{ L('الرجاء إدخال الاسم!')|tojson }}); name.focus(); return false;
+  }
+  const btn = document.getElementById('submitDebtBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = {{ L('<i class="fas fa-spinner fa-spin me-2"></i>جاري الحفظ...')|tojson }}; }
+});
+
+document.getElementById('debtModal')?.addEventListener('hidden.bs.modal', function() {
+  const btn = document.getElementById('submitDebtBtn');
+  if (btn) { btn.disabled = false; btn.innerHTML = {{ L('<i class="fas fa-save me-2"></i>حفظ الدين')|tojson }}; }
+});
+
+// ── Init ──────────────────────────────────────────────────
+restoreState();
+applyFilters();
+
+// ✅ فوكس تلقائي على الباركود بعد تحميل الصفحة
+window.addEventListener('load', function() {
+  focusBarcode();
+});
+</script>
+{% endblock %}

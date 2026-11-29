@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{% block title %}{{ self.page_title()|striptags }}{% endblock %} · {{ site_name }} Admin</title>
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- PWA (admin) -->
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{{ site_name }} Admin">
+    <meta name="theme-color" content="#3A2E25">
+
+    {% include 'partials/head_assets.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v={{ asset_v }}">
+    {% block extra_css %}{% endblock %}
+</head>
+{%- set ep = request.endpoint or '' -%}
+{%- macro nav(endpoint, icon, label, active_when=None, badge=None, badge_id=None, alert=False, ext=False) -%}
+  {%- set is_active = (ep == endpoint) or (active_when and (active_when is string and active_when in ep)) -%}
+  <a href="{{ url_for(endpoint) }}" class="alp-nav-link {{ 'is-active' if is_active }}"
+     {% if is_active %}aria-current="page"{% endif %} {% if ext %}target="_blank" rel="noopener"{% endif %}>
+    <i class="icon-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>
+    {%- if badge_id -%}
+      <span id="{{ badge_id }}" class="alp-count {{ 'alp-count--alert' if alert }}" {% if not badge %}hidden{% endif %}>{{ badge or 0 }}</span>
+    {%- endif -%}
+    {%- if ext -%}<i class="icon-arrow-up-right alp-ext" aria-hidden="true"></i>{%- endif -%}
+  </a>
+{%- endmacro -%}
+<body class="alp-admin">
+<a class="alp-skip-link" href="#main">Skip to content</a>
+
+<aside class="alp-sidebar" id="alpSidebar" aria-label="Admin navigation">
+    <div class="alp-sidebar__brand">
+        <a href="{{ url_for('admin.admin_home') }}">
+            {% include 'partials/wordmark.html' %}
+            <small>Admin</small>
+        </a>
+        <button class="alp-sidebar__close" type="button" data-alp-nav-close aria-label="Close menu"><i class="icon-x"></i></button>
+    </div>
+
+    <nav class="alp-sidebar__nav">
+        {% set u = current_user %}
+        {% if u.has_perm('can_access_dashboard') %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_overview') }}</div>
+            {{ nav('admin.dashboard', 'layout-dashboard', t('dashboard')) }}
+        </div>
+        {% endif %}
+
+        {% if u.has_perm('can_manage_bookings') %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_bookings') }}</div>
+            {{ nav('admin.pending_bookings', 'hourglass', t('pending_bookings'), badge=pending_bookings_count, badge_id='pendingBookingsBadge') }}
+            {{ nav('admin.cancel_requests', 'calendar-x', t('cancel_requests'), badge=cancel_requests_count, badge_id='cancelRequestsBadge', alert=True) }}
+            {{ nav('admin.manage_bookings', 'calendar-days', t('all_bookings'), active_when='booking_detail') }}
+            {% if modules.training %}
+            {{ nav('admin.manage_training_requests', 'graduation-cap', t('training_requests'), badge=new_training_requests_count, badge_id='trainingRequestsBadge') }}
+            {% endif %}
+            {% if modules.gaming %}
+            {{ nav('admin.manage_gaming_bookings', 'gamepad-2', t('gaming_bookings')) }}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if u.has_perm('can_manage_stadiums') or (modules.training and u.has_perm('can_manage_bookings')) %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_venue') }}</div>
+            {% if u.has_perm('can_manage_stadiums') %}
+            {{ nav('admin.manage_stadiums', 'land-plot', t('courts')) }}
+            {% endif %}
+            {% if modules.training and u.has_perm('can_manage_bookings') %}
+            {{ nav('admin.manage_coaches', 'user-round', t('coaches')) }}
+            {% endif %}
+            {% if u.has_perm('can_manage_stadiums') %}
+            {{ nav('pos.manage_tables', 'armchair', t('tables')) }}
+            {% if modules.gaming %}{{ nav('admin.manage_gaming_stations', 'monitor', t('gaming_stations')) }}{% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if u.has_perm('can_use_pos') or u.has_perm('can_manage_products') or (modules.store and u.has_perm('can_manage_orders')) %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_sales') }}</div>
+            {% if u.has_perm('can_use_pos') %}
+            {{ nav('pos.index', 'monitor-check', t('pos'), ext=True) }}
+            {% endif %}
+            {% if u.has_perm('can_manage_products') %}
+            {{ nav('admin.manage_products', 'package', t('products'), active_when='product') }}
+            {{ nav('admin.manage_categories', 'tags', t('categories'), active_when='categor') }}
+            {{ nav('admin.print_barcodes', 'barcode', t('print_barcodes')) }}
+            {% endif %}
+            {% if modules.store and u.has_perm('can_manage_orders') %}
+            {{ nav('admin.manage_orders', 'shopping-bag', t('orders'), active_when='order_detail', badge=pending_orders_count, badge_id='pendingOrdersBadge') }}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if u.has_perm('can_view_reports') %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_finance') }}</div>
+            {{ nav('admin.invoices', 'receipt-text', t('invoices'), active_when='invoice') }}
+            {{ nav('admin.receipt_archive', 'archive', t('receipt_archive')) }}
+            {{ nav('admin.reports', 'chart-column', t('reports')) }}
+            {{ nav('admin.manage_expenses', 'wallet', t('expenses'), active_when='expense') }}
+        </div>
+        {% endif %}
+
+        {% if u.is_super_admin %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_people') }}</div>
+            {{ nav('admin.manage_users', 'users', t('users')) }}
+        </div>
+        {% endif %}
+
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_system') }}</div>
+            {% if u.has_perm('can_manage_settings') %}
+            {{ nav('admin.manage_settings', 'settings', t('settings')) }}
+            {% endif %}
+            {{ nav('main.index', 'globe', t('view_site'), ext=True) }}
+        </div>
+    </nav>
+
+    <div class="alp-sidebar__foot">
+        <div class="alp-sidebar__user">
+            <span class="alp-avatar" aria-hidden="true">{{ current_user.username[:1] }}</span>
+            <div>
+                <strong>{{ current_user.username }}</strong>
+                <span>{{ current_user.role_label }}</span>
+            </div>
+            <a href="{{ url_for('auth.logout') }}" title="{{ t('logout') }}" aria-label="{{ t('logout') }}"><i class="icon-log-out"></i></a>
+        </div>
+    </div>
+</aside>
+<div class="alp-sidebar-scrim" data-alp-nav-close></div>
+
+<div class="alp-main">
+    <header class="alp-topbar">
+        <button class="alp-iconbtn alp-topbar__menu" type="button" data-alp-nav-open aria-controls="alpSidebar" aria-label="{{ t('menu') }}">
+            <i class="icon-menu"></i>
+        </button>
+        <div class="alp-topbar__crumb">{{ site_name }} &nbsp;/&nbsp; {% block page_title %}{{ t('dashboard') }}{% endblock %}</div>
+
+        <div class="alp-topbar__actions">
+            <button id="pwaInstallBtn" class="alp-iconbtn" type="button" hidden>
+                <i class="icon-download"></i><span class="alp-iconbtn__text">{{ t('install_app') }}</span>
+            </button>
+            <button id="pushSubBtn" class="alp-iconbtn" type="button" title="{{ t('enable_push') }}">
+                <i class="icon-bell-off" id="pushBellIcon"></i><span class="alp-iconbtn__text" id="pushBtnLabel">{{ t('enable_push') }}</span>
+            </button>
+
+            <div class="dropdown">
+                <button class="alp-iconbtn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                        aria-expanded="false" aria-label="{{ t('notifications') }}" id="notifBtn">
+                    <i class="icon-bell"></i>
+                    <span id="notifBadge" class="alp-count alp-count--alert" hidden>0</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end alp-notif-menu" id="notifMenu">
+                    <div class="alp-notif-menu__head">
+                        <span class="alp-label">{{ t('notifications') }}</span>
+                    </div>
+                    <div id="notifList"><div class="alp-notif-empty">{{ t('no_notifications') }}</div></div>
+                </div>
+            </div>
+
+            <nav class="alp-langs" aria-label="Language">
+                {% for code in languages %}
+                <a href="{{ url_for('main.set_language', lang=code) }}" class="{{ 'is-active' if code == current_lang }}"
+                   lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="alp-content alp-fade" tabindex="-1">
+        {% include 'partials/flashes.html' %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin.js') }}?v={{ asset_v }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,363 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}{{ t('orders') }}{% endblock %}
+{% block page_title %}{{ t('orders') }}{% endblock %}
+
+{% block content %}
+<div class="table-card">
+    <!-- Filters -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+    <label class="form-label">
+        {% if current_lang == 'ku' %}
+            دۆخ
+        {% elif current_lang == 'ar' %}
+            الحالة
+        {% else %}
+            Status
+        {% endif %}
+    </label>
+
+    <select id="filter-status" class="form-select">
+
+    {% if not current_status or current_status == 'all' %}
+        <option value="all" selected>{{ t('all') }}</option>
+    {% else %}
+        <option value="all">{{ t('all') }}</option>
+    {% endif %}
+
+    {% if current_status == 'pending' %}
+        <option value="pending" selected>{{ t('pending') }}</option>
+    {% else %}
+        <option value="pending">{{ t('pending') }}</option>
+    {% endif %}
+
+    {% if current_status == 'confirmed' %}
+        <option value="confirmed" selected>{{ t('confirmed') }}</option>
+    {% else %}
+        <option value="confirmed">{{ t('confirmed') }}</option>
+    {% endif %}
+
+    {% if current_status == 'delivered' %}
+        <option value="delivered" selected>{{ t('delivered') }}</option>
+    {% else %}
+        <option value="delivered">{{ t('delivered') }}</option>
+    {% endif %}
+
+    {% if current_status == 'cancelled' %}
+        <option value="cancelled" selected>{{ t('cancelled') }}</option>
+    {% else %}
+        <option value="cancelled">{{ t('cancelled') }}</option>
+    {% endif %}
+
+</select>
+</div>
+
+        <div class="col-md-3">
+            <label class="form-label">{{ t('delivery_method') }}</label>
+            <select id="filter-delivery" class="form-select">
+
+    {% if not current_delivery or current_delivery == 'all' %}
+        <option value="all" selected>{{ t('all') }}</option>
+    {% else %}
+        <option value="all">{{ t('all') }}</option>
+    {% endif %}
+
+    {% if current_delivery == 'pickup' %}
+        <option value="pickup" selected>{{ t('pickup') }}</option>
+    {% else %}
+        <option value="pickup">{{ t('pickup') }}</option>
+    {% endif %}
+
+    {% if current_delivery == 'delivery' %}
+        <option value="delivery" selected>{{ t('delivery') }}</option>
+    {% else %}
+        <option value="delivery">{{ t('delivery') }}</option>
+    {% endif %}
+
+</select>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">{{ t('select_date') }}</label>
+            <input type="date" id="filter-date" class="form-control" value="{{ current_date or '' }}">
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">{{ t('search') }}</label>
+            <input type="text" id="filter-search" class="form-control"
+                   value="{{ current_q or '' }}"
+                   placeholder="{% if current_lang == 'ku' %}ناو یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
+        </div>
+    </div>
+
+    <!-- Orders Table -->
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>{{ t('customer_name') }}</th>
+                    <th>{{ t('customer_phone') }}</th>
+                    <th>{{ t('delivery_method') }}</th>
+                    <th>{{ t('products') }}</th>
+                    <th>{{ t('total') }}</th>
+                    <th>{% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{{ t('actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if orders %}
+                    {% for order in orders %}
+                    <tr>
+                        <td>{{ order.id }}</td>
+                        <td>{{ order.customer_name }}</td>
+                        <td>
+                            <a href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>
+                        </td>
+                        <td>
+                            {% if order.delivery_method == 'pickup' %}
+                                <span class="badge bg-success">{{ t('pickup') }}</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ t('delivery') }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ order.items|length if order.items else 0 }} {% if current_lang == 'ku' %}بەرهەم{% elif current_lang == 'ar' %}منتج{% else %}items{% endif %}</td>
+                        <td>{{ "{:,.0f}".format(order.total_price|default(0)) }} {{ t('iqd') }}</td>
+                        <td>
+                            {% if order.status == 'pending' %}
+                                <span class="badge badge-pending">{{ t('pending') }}</span>
+                            {% elif order.status == 'confirmed' %}
+                                <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
+                            {% elif order.status == 'delivered' %}
+                                <span class="badge badge-completed">{{ t('delivered') }}</span>
+                            {% else %}
+                                <span class="badge badge-cancelled">{{ t('cancelled') }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary btn-view" data-id="{{ order.id }}" title="{{ t('view') }}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                {% if order.status == 'pending' %}
+                                <button class="btn btn-outline-success btn-confirm" data-id="{{ order.id }}" title="{{ t('confirm') }}">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                {% elif order.status == 'confirmed' %}
+                                <button class="btn btn-outline-info btn-deliver" data-id="{{ order.id }}" title="{{ t('delivered') }}">
+                                    <i class="fas fa-truck"></i>
+                                </button>
+                                {% endif %}
+                                {% if order.status not in ['delivered', 'cancelled'] %}
+                                <button class="btn btn-outline-danger btn-cancel" data-id="{{ order.id }}" title="{{ t('cancel') }}">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">{{ t('no_orders') }}</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Order Detail Modal -->
+<div class="modal fade" id="orderModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    {% if current_lang == 'ku' %}زانیاری داواکاری{% elif current_lang == 'ar' %}تفاصيل الطلب{% else %}Order Details{% endif %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="order-details">
+                <!-- Loaded via AJAX -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function applyOrderFilters() {
+    const status = document.getElementById('filter-status').value || 'all';
+    const delivery = document.getElementById('filter-delivery').value || 'all';
+    const d = document.getElementById('filter-date').value || '';
+    const q = document.getElementById('filter-search').value.trim();
+
+    const params = new URLSearchParams();
+    params.set('status', status);
+    params.set('delivery', delivery);
+    if (d) params.set('date', d);
+    if (q) params.set('q', q);
+
+    window.location.href = `/admin/orders?` + params.toString();
+}
+
+// auto apply on change
+document.getElementById('filter-status').addEventListener('change', applyOrderFilters);
+document.getElementById('filter-delivery').addEventListener('change', applyOrderFilters);
+document.getElementById('filter-date').addEventListener('change', applyOrderFilters);
+
+// search enter + typing
+document.getElementById('filter-search').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyOrderFilters();
+});
+let orderSearchTimer;
+document.getElementById('filter-search').addEventListener('input', () => {
+    clearTimeout(orderSearchTimer);
+    orderSearchTimer = setTimeout(applyOrderFilters, 500);
+});
+
+
+// -------------------------
+// View order (your code)
+// -------------------------
+document.querySelectorAll('.btn-view').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        const id = this.dataset.id;
+        const modal = new bootstrap.Modal(document.getElementById('orderModal'));
+
+        document.getElementById('order-details').innerHTML =
+          '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i></div>';
+        modal.show();
+
+        const response = await fetch(`/admin/api/order/${id}`);
+        const order = await response.json();
+
+        let itemsHtml = '';
+        if (order.items && order.items.length > 0) {
+            itemsHtml = order.items.map(item => `
+                <tr>
+                    <td>${item.product_name || '-'}</td>
+                    <td>${item.quantity || 0}</td>
+                    <td>${(item.price || 0).toLocaleString()} {{ t('iqd') }}</td>
+                    <td>${((item.price || 0) * (item.quantity || 0)).toLocaleString()} {{ t('iqd') }}</td>
+                </tr>
+            `).join('');
+        }
+
+        const method = (order.delivery_method || '').toLowerCase();
+        const isDelivery = method === 'delivery';
+
+        const totalValue = (order.total_price ?? order.total ?? 0);
+
+        let addressBlock = '';
+        if (isDelivery) {
+            const area = order.area || '';
+            const address = order.address || '';
+            addressBlock = `
+                <div class="col-md-6">
+                    <p class="text-muted mb-1">{{ t('address') }}</p>
+                    <h6>${(area && address) ? `${area} - ${address}` : (address || area || '-')}</h6>
+                </div>
+            `;
+        } else {
+            addressBlock = `
+                <div class="col-md-6">
+                    <p class="text-muted mb-1">{{ t('address') }}</p>
+                    <h6 style="color: green; font-weight: 500;">
+                        {% if current_lang == 'ku' %}وەرگرتن لە فرۆشگاکە{% elif current_lang == 'ar' %}استلام من المتجر{% else %}Pickup from store{% endif %}
+                    </h6>
+                    <small class="text-muted">
+                        {% if current_lang == 'ku' %}کڕیار دێت بۆ وەرگرتنی داواکاری{% elif current_lang == 'ar' %}الزبون سيأتي لاستلام الطلب{% else %}Customer will come to pick up the order{% endif %}
+                    </small>
+                </div>
+            `;
+        }
+
+        document.getElementById('order-details').innerHTML = `
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <p class="text-muted mb-1">{{ t('customer_name') }}</p>
+                    <h6>${order.customer_name || '-'}</h6>
+                </div>
+                <div class="col-md-6">
+                    <p class="text-muted mb-1">{{ t('customer_phone') }}</p>
+                    <h6><a href="tel:${order.customer_phone}">${order.customer_phone || '-'}</a></h6>
+                </div>
+
+                <div class="col-md-6">
+                    <p class="text-muted mb-1">{{ t('delivery_method') }}</p>
+                    <h6>
+                        ${method === 'pickup'
+                            ? '{% if current_lang == "ku" %}وەرگرتن{% elif current_lang == "ar" %}استلام{% else %}Pickup{% endif %}'
+                            : '{% if current_lang == "ku" %}گەیاندن{% elif current_lang == "ar" %}توصيل{% else %}Delivery{% endif %}'
+                        }
+                    </h6>
+                </div>
+
+                ${addressBlock}
+            </div>
+
+            <h6 class="mb-3">{{ t('products') }}</h6>
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>{% if current_lang == 'ku' %}بەرهەم{% elif current_lang == 'ar' %}المنتج{% else %}Product{% endif %}</th>
+                        <th>{{ t('quantity') }}</th>
+                        <th>{{ t('price') }}</th>
+                        <th>{{ t('total') }}</th>
+                    </tr>
+                </thead>
+                <tbody>${itemsHtml || '<tr><td colspan="4" class="text-center">No items</td></tr>'}</tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3">{{ t('total') }}</th>
+                        <th style="color: var(--alp-kummel);">${Number(totalValue || 0).toLocaleString()} {{ t('iqd') }}</th>
+                    </tr>
+                </tfoot>
+            </table>
+
+            ${order.notes ? `<p class="text-muted"><strong>{{ t('notes') }}:</strong> ${order.notes}</p>` : ''}
+        `;
+    });
+});
+
+// Update status functions
+async function updateOrderStatus(id, status) {
+    const response = await fetch(`/admin/api/order/${id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+    });
+
+    if (response.ok) {
+        location.reload();
+    }
+}
+
+document.querySelectorAll('.btn-confirm').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت؟{% elif current_lang == "ar" %}هل أنت متأكد؟{% else %}Are you sure?{% endif %}'))) {
+            updateOrderStatus(this.dataset.id, 'confirmed');
+        }
+    });
+});
+
+document.querySelectorAll('.btn-deliver').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت لە گەیاندن؟{% elif current_lang == "ar" %}هل أنت متأكد من التوصيل؟{% else %}Mark as delivered?{% endif %}'))) {
+            updateOrderStatus(this.dataset.id, 'delivered');
+        }
+    });
+});
+
+document.querySelectorAll('.btn-cancel').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت لە هەڵوەشاندنەوە؟{% elif current_lang == "ar" %}هل أنت متأكد من الإلغاء؟{% else %}Are you sure you want to cancel?{% endif %}', { danger: true }))) {
+            updateOrderStatus(this.dataset.id, 'cancelled');
+        }
+    });
+});
+</script>
+{% endblock %}

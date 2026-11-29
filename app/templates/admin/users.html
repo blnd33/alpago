@@ -1,0 +1,212 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('users') }}{% endblock %}
+
+{% set PERMS = [
+  ('can_access_dashboard', 'Dashboard', 'Overview, timeline and live stats'),
+  ('can_manage_bookings', 'Bookings', 'Approve, reject and edit bookings; coaches & training'),
+  ('can_use_pos', 'Point of sale', 'Run court sessions, quick sales and receipts'),
+  ('can_manage_products', 'Products', 'Products, categories and barcodes'),
+  ('can_manage_orders', 'Online orders', 'Store orders (when the store module is on)'),
+  ('can_manage_stadiums', 'Courts & venue', 'Courts, tables and gaming stations'),
+  ('can_view_reports', 'Finance', 'Invoices, returns, reports, expenses and debts'),
+  ('can_manage_settings', 'Settings', 'Hours, pricing, venue info and modules'),
+] %}
+{% set ROLE_DEFAULTS = {
+  'staff': ['can_use_pos', 'can_manage_bookings'],
+  'admin': ['can_access_dashboard', 'can_manage_bookings', 'can_use_pos', 'can_manage_products', 'can_manage_orders', 'can_view_reports'],
+} %}
+
+{% macro perm_fields(prefix, user=None) %}
+  <div class="row g-2">
+    {% for key, label, hint in PERMS %}
+    <div class="col-sm-6">
+      <div class="form-check alp-perm">
+        <input class="form-check-input" type="checkbox" name="{{ key }}" id="{{ prefix }}_{{ key }}"
+               {% if user %}{{ 'checked' if user[key] }}{% elif key in ROLE_DEFAULTS['admin'] %}checked{% endif %}>
+        <label class="form-check-label" for="{{ prefix }}_{{ key }}"><strong>{{ label }}</strong><span>{{ hint }}</span></label>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro role_select(name_id, selected='admin', disabled=False) %}
+  <select class="form-select alp-role-select" name="role" id="{{ name_id }}" {{ 'disabled' if disabled }}>
+    <option value="staff" {{ 'selected' if selected == 'staff' }}>Staff — POS and front desk</option>
+    <option value="admin" {{ 'selected' if selected == 'admin' }}>Admin — chosen sections</option>
+    <option value="super_admin" {{ 'selected' if selected == 'super_admin' }}>Super admin — everything, incl. team</option>
+  </select>
+{% endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_people') }}</span>
+    <h1>{{ t('users') }}</h1>
+    <p>Who can sign in to the admin panel and POS, and what each person can see.</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addUserModal"><i class="icon-user-plus"></i> Add person</button>
+  </div>
+</header>
+
+<section class="alp-stats mb-4">
+  <div class="alp-stat"><div class="alp-stat__label">Super admins</div><div class="alp-stat__value">{{ users|selectattr('role', 'equalto', 'super_admin')|list|length }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">Admins</div><div class="alp-stat__value">{{ users|selectattr('role', 'equalto', 'admin')|list|length }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">Staff</div><div class="alp-stat__value">{{ users|selectattr('role', 'equalto', 'staff')|list|length }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">Disabled</div><div class="alp-stat__value">{{ users|rejectattr('is_active')|list|length }}</div></div>
+</section>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Person</th><th>Role</th><th>Access</th><th>Status</th><th>Since</th><th class="text-end">{{ t('actions') }}</th></tr></thead>
+      <tbody>
+      {% for user in users %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              <span class="alp-avatar" style="color:var(--alp-espresso);border-color:var(--alp-sand)">{{ user.username[:1] }}</span>
+              <div><strong class="fw-medium">{{ user.username }}</strong>{% if user.id == current_user.id %} <span class="small alp-muted">(you)</span>{% endif %}
+                <div class="small alp-muted">{{ user.email }}</div></div>
+            </div>
+          </td>
+          <td><span class="alp-pill {{ 'alp-pill--dark' if user.is_super_admin }}">{{ user.role_label }}</span></td>
+          <td class="small">
+            {% if user.is_super_admin %}<span class="alp-muted">Everything</span>
+            {% else %}
+              {% set granted = [] %}
+              {% for key, label, hint in PERMS %}{% if user[key] %}{% set _ = granted.append(label) %}{% endif %}{% endfor %}
+              {{ granted|join(' · ') if granted else '—' }}
+            {% endif %}
+          </td>
+          <td>
+            <span class="alp-pill {{ 'alp-pill--active' if user.is_active else 'alp-pill--inactive' }}" id="status-{{ user.id }}">{{ 'Active' if user.is_active else 'Disabled' }}</span>
+          </td>
+          <td class="small alp-muted alp-num">{{ user.created_at.strftime('%d %b %Y') if user.created_at }}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#edit-{{ user.id }}" aria-label="Edit {{ user.username }}"><i class="icon-pen-line"></i></button>
+            {% if user.id != current_user.id %}
+            <button class="btn btn-sm btn-outline-secondary btn-toggle" type="button" data-id="{{ user.id }}" title="{{ 'Disable' if user.is_active else 'Enable' }}">
+              <i class="icon-{{ 'lock' if user.is_active else 'lock-open' }}"></i></button>
+            <form method="post" action="{{ url_for('admin.delete_user_form', user_id=user.id) }}" class="d-inline js-confirm"
+                  data-confirm="Delete {{ user.username }}? This cannot be undone.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete {{ user.username }}"><i class="icon-trash-2"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---------- Edit modals ---------- #}
+{% for user in users %}
+<div class="modal fade" id="edit-{{ user.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="{{ url_for('admin.edit_user', user_id=user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title">Edit {{ user.username }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6"><label class="form-label" for="u{{ user.id }}-name">Username</label>
+            <input class="form-control" id="u{{ user.id }}-name" name="username" value="{{ user.username }}" required autocomplete="off"></div>
+          <div class="col-md-6"><label class="form-label" for="u{{ user.id }}-pw">New password</label>
+            <input class="form-control" id="u{{ user.id }}-pw" name="password" type="password" minlength="8" placeholder="Leave empty to keep" autocomplete="new-password"></div>
+          <div class="col-12"><label class="form-label" for="u{{ user.id }}-role">Role</label>
+            {{ role_select('u' ~ user.id ~ '-role', user.role, disabled=(user.id == current_user.id)) }}
+            {% if user.id == current_user.id %}<div class="form-text">You can't change your own role.</div>{% endif %}</div>
+        </div>
+        <span class="form-label d-block mb-2">Access</span>
+        {{ perm_fields('u' ~ user.id, user) }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">{{ t('save_changes') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{# ---------- Add modal ---------- #}
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="{{ url_for('admin.add_user_form') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title">Add person</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6"><label class="form-label" for="new-name">Username</label>
+            <input class="form-control" id="new-name" name="username" required autocomplete="off"></div>
+          <div class="col-md-6"><label class="form-label" for="new-pw">Password</label>
+            <input class="form-control" id="new-pw" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+          <div class="col-12"><label class="form-label" for="new-role">Role</label>{{ role_select('new-role', 'admin') }}</div>
+        </div>
+        <span class="form-label d-block mb-2">Access</span>
+        {{ perm_fields('new') }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .alp-perm { padding: 12px 14px 12px 2.4em; border: 1px solid var(--alp-sand); border-radius: var(--alp-radius); background: var(--alp-white); height: 100%; }
+  [dir="rtl"] .alp-perm { padding: 12px 2.4em 12px 14px; }
+  .alp-perm label { display: block; cursor: pointer; }
+  .alp-perm strong { display: block; font-weight: 500; font-size: 14px; }
+  .alp-perm span { font-size: 12.5px; color: var(--alp-taupe-text); }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var DEFAULTS = {{ ROLE_DEFAULTS|tojson }};
+  // Choosing a role pre-fills a sensible permission set (can still be adjusted).
+  document.querySelectorAll('.alp-role-select').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var body = sel.closest('.modal-body');
+      var set = sel.value === 'super_admin' ? null : (DEFAULTS[sel.value] || []);
+      body.querySelectorAll('.alp-perm input').forEach(function (cb) {
+        cb.checked = set === null ? true : set.indexOf(cb.name) !== -1;
+        cb.disabled = set === null;
+      });
+    });
+  });
+  document.querySelectorAll('form.js-confirm').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (f.dataset.confirmed) return;
+      e.preventDefault();
+      Alp.confirm(f.dataset.confirm, { danger: true, ok: 'Delete' }).then(function (yes) {
+        if (yes) { f.dataset.confirmed = '1'; f.submit(); }
+      });
+    });
+  });
+  document.querySelectorAll('.btn-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      fetch('/admin/api/user/' + btn.dataset.id + '/toggle', { method: 'POST' }).then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.success) { Alp.toast(d.message, 'danger'); return; }
+          var pill = document.getElementById('status-' + btn.dataset.id);
+          pill.className = 'alp-pill ' + (d.is_active ? 'alp-pill--active' : 'alp-pill--inactive');
+          pill.textContent = d.is_active ? 'Active' : 'Disabled';
+          btn.firstElementChild.className = d.is_active ? 'icon-lock' : 'icon-lock-open';
+          Alp.toast(d.is_active ? 'Account enabled.' : 'Account disabled.', 'success');
+        });
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in · {{ site_name }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3A2E25">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/cormorant-garamond-latin-300-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/icons.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/alpago.css') }}?v={{ asset_v }}">
+  <script src="{{ url_for('static', filename='js/alp.js') }}?v={{ asset_v }}"></script>
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; }
+    .login { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(380px, .92fr); min-height: 100vh; }
+
+    /* Visual side — replace .login__art background with a venue photo when available:
+       background: var(--alp-espresso) url('/static/img/login.webp') center/cover; */
+    .login__art {
+      position: relative; overflow: hidden; background: var(--alp-espresso); color: var(--alp-ivory);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 44px 48px;
+    }
+    .login__art svg.court { position: absolute; inset: 50% auto auto 50%; width: min(78%, 560px); height: auto;
+      transform: translate(-50%, -50%); opacity: .9; }
+    [dir="rtl"] .login__art svg.court { transform: translate(50%, -50%); inset: 50% 50% auto auto; }
+    .login__art .court .ln { fill: none; stroke: var(--alp-kummel); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .login__art .court .glass { fill: none; stroke: rgba(247,243,236,.16); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .login__art .court .ln { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 2.2s var(--alp-ease) .2s forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { .login__art .court .ln { animation: none; stroke-dashoffset: 0; } }
+    .login__brand, .login__quote { position: relative; z-index: 1; }
+    .login__brand .alp-wordmark { font-size: 22px; }
+    .login__brand small { display: block; margin-top: 10px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--alp-kummel); }
+    .login__quote { max-width: 30ch; font-family: var(--alp-font-display); font-weight: 300; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.25; }
+    .login__quote span { display: block; margin-top: 16px; font-family: var(--alp-font-body); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--alp-ivory-muted); }
+
+    .login__form { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(28px, 6vw, 96px); background: var(--alp-ivory); }
+    .login__form-inner { width: 100%; max-width: 380px; margin: 0 auto; }
+    .login__form h1 { font-size: clamp(36px, 3.6vw, 48px); font-weight: 300; margin: 16px 0 10px; }
+    .login__form p.lead { color: var(--alp-taupe-text); margin: 0 0 40px; }
+    .login__row { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 32px; font-size: 14px; }
+    .login__row label { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; color: var(--alp-taupe-text); }
+    .login__row input { width: 16px; height: 16px; accent-color: var(--alp-espresso); }
+    .pw-toggle { position: absolute; inset-inline-end: 0; top: 18px; background: none; border: 0; color: var(--alp-taupe); padding: 6px; font-size: 17px; }
+    .pw-toggle:hover { color: var(--alp-espresso); }
+    .login__langs { display: flex; gap: 16px; margin-top: 48px; font-size: 12px; }
+    .login__langs a { color: var(--alp-taupe-text); text-decoration: none; }
+    .login__langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
+    .login__foot { margin-top: 24px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe); }
+    .login__error { margin: -16px 0 28px; padding: 12px 14px; border-inline-start: 2px solid var(--alp-danger); background: var(--alp-danger-tint); color: var(--alp-danger-ink); font-size: 14px; }
+
+    @media (max-width: 899.98px) {
+      .login { grid-template-columns: 1fr; }
+      .login__art { min-height: 220px; padding: 28px 24px; }
+      .login__art svg.court { width: 70%; opacity: .55; }
+      .login__quote { display: none; }
+      .login__form { padding: 40px 24px 48px; }
+    }
+  </style>
+</head>
+<body>
+<div class="login">
+  <aside class="login__art" aria-hidden="true">
+    <div class="login__brand">
+      {% include 'partials/wordmark.html' %}
+      <small>Venue admin · POS</small>
+    </div>
+    <svg class="court" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid meet">
+      <rect class="glass" x="4" y="4" width="192" height="92"/>
+      <rect class="ln" x="10" y="10" width="180" height="80"/>
+      <line class="ln" x1="100" y1="6" x2="100" y2="94"/>
+      <line class="ln" x1="40" y1="10" x2="40" y2="90"/>
+      <line class="ln" x1="160" y1="10" x2="160" y2="90"/>
+      <line class="ln" x1="40" y1="50" x2="160" y2="50"/>
+    </svg>
+    <p class="login__quote">The quiet work behind every good match.<span>Duhok · Kurdistan</span></p>
+  </aside>
+
+  <main class="login__form">
+    <div class="login__form-inner alp-fade">
+      <span class="alp-eyebrow">Staff access</span>
+      <h1>Welcome back.</h1>
+      <p class="lead">Sign in to manage bookings, courts and the point of sale.</p>
+
+      {% with messages = get_flashed_messages(with_categories=True) %}
+        {% for category, message in messages %}
+          {% if category == 'danger' %}<div class="login__error" role="alert">{{ message }}</div>
+          {% else %}<span data-alp-flash="{{ category }}" hidden>{{ message }}</span>{% endif %}
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="alp-field">
+          <input id="username" name="username" type="text" placeholder=" " autocomplete="username"
+                 autocapitalize="none" spellcheck="false" required value="{{ username or '' }}" autofocus>
+          <label for="username">Username</label>
+        </div>
+        <div class="alp-field">
+          <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required>
+          <label for="password">Password</label>
+          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"
+                  onclick="var i=document.getElementById('password'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.firstElementChild.className=s?'icon-eye-off':'icon-eye';">
+            <i class="icon-eye"></i>
+          </button>
+        </div>
+        <div class="login__row">
+          <label><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
+        </div>
+        <button class="alp-btn alp-btn--block alp-btn--lg" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      </form>
+
+      <nav class="login__langs" aria-label="Language">
+        {% for code in languages %}
+          <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_full_names[code] }}</a>
+        {% endfor %}
+      </nav>
+      <p class="login__foot">Developed by Coda Agency</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

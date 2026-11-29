@@ -1,0 +1,353 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}{{ t('bookings') }}{% endblock %}
+{% block page_title %}{{ t('bookings') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+    <div>
+        <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
+        <h1>{{ t('all_bookings') }}</h1>
+        <p>{% if current_lang == 'ku' %}هەمی حجزێن ماڵپەڕ و POS{% elif current_lang == 'ar' %}كل حجوزات الموقع{% else %}Every booking from the website{% if modules.tapane %} and Tapane{% endif %}. Filter by day, court or status.{% endif %}</p>
+    </div>
+    {% if modules.tapane %}
+    <div class="alp-page-head__actions">
+        <a class="btn btn-outline-primary" href="{{ url_for('admin.sync_tapane_bookings') }}"><i class="icon-refresh-cw"></i> Sync Tapane</a>
+    </div>
+    {% endif %}
+</header>
+<div class="table-card">
+    <!-- Filters -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2">
+            <label class="form-label">
+                {% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}
+            </label>
+            <select id="filter-status" class="form-select">
+                <option value="all" {% if not current_status or current_status == 'all' %}selected{% endif %}>{{ t('all') }}</option>
+                <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>{{ t('pending') }}</option>
+                <option value="pending_cancel" {% if current_status == 'pending_cancel' %}selected{% endif %}>
+                    {% if current_lang == 'ku' %}داواکاری هەڵوەشاندنەوە{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+                </option>
+                <option value="confirmed" {% if current_status == 'confirmed' %}selected{% endif %}>{{ t('confirmed') }}</option>
+                <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{{ t('completed') }}</option>
+                <option value="cancelled" {% if current_status == 'cancelled' %}selected{% endif %}>{{ t('cancelled') }}</option>
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">{{ t('select_stadium') }}</label>
+            <select id="filter-stadium" class="form-select">
+                <option value="all" {% if not current_stadium or current_stadium == 'all' %}selected{% endif %}>{{ t('all') }}</option>
+                {% for stadium in stadiums %}
+                    <option value="{{ stadium.id }}" {% if current_stadium is not none and current_stadium|string == stadium.id|string %}selected{% endif %}>
+                        {{ stadium.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">
+                {% if current_lang == 'ku' %}سەرچاوە{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}
+            </label>
+            <select id="filter-source" class="form-select">
+                <option value="all" {% if not current_source or current_source == 'all' %}selected{% endif %}>{{ t('all') }}</option>
+                <option value="website" {% if current_source == 'website' %}selected{% endif %}>
+                    {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                </option>
+                <option value="tapane" {% if current_source == 'tapane' %}selected{% endif %}>Tapane</option>
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">{{ t('select_date') }}</label>
+            <input type="date" id="filter-date" class="form-control" value="{{ current_date or '' }}">
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">{{ t('search') }}</label>
+            <input type="text" id="filter-search" class="form-control"
+                   value="{{ current_q or '' }}"
+                   placeholder="{% if current_lang == 'ku' %}ناو یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
+        </div>
+    </div>
+
+    <!-- Bookings Table -->
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>{{ t('customer_name') }}</th>
+                    <th>{{ t('customer_phone') }}</th>
+                    <th>{{ t('select_stadium') }}</th>
+                    <th>{{ t('select_date') }}</th>
+                    <th>{{ t('select_time') }}</th>
+                    <th>{% if current_lang == 'ku' %}سەرچاوە{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}</th>
+                    <th>{{ t('total') }}</th>
+                    <th>{% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{{ t('actions') }}</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% if bookings %}
+                    {% for booking in bookings %}
+                    <tr>
+                        <td>{{ booking.id }}</td>
+                        <td>{{ booking.customer_name }}</td>
+                        <td>{{ booking.customer_phone }}</td>
+                        <td>{{ booking.stadium.name if booking.stadium else '-' }}</td>
+
+                        <!-- ✅ display_date بدلاً من date -->
+                        <td>{{ booking.display_date }}</td>
+
+                        <td>
+                            {% if booking.start_time and booking.end_time %}
+                                {{ booking.start_time.strftime('%H:%M') }} - {{ booking.end_time.strftime('%H:%M') }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if booking.source == 'tapane' %}
+                                <span class="badge bg-dark">Tapane</span>
+                            {% elif booking.source == 'website' %}
+                                <span class="badge bg-primary">
+                                    {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ booking.source or '-' }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ "{:,.0f}".format(booking.final_price or 0) }} {{ t('iqd') }}</td>
+
+                        <td>
+                            {% if booking.status == 'pending' %}
+                                <span class="badge badge-pending">{{ t('pending') }}</span>
+                            {% elif booking.status == 'pending_cancel' %}
+                                <span class="badge bg-warning text-dark">
+                                    {% if current_lang == 'ku' %}داواکاری هەڵوەشاندنەوە{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+                                </span>
+                            {% elif booking.status == 'confirmed' %}
+                                <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
+                            {% elif booking.status == 'cancelled' %}
+                                <span class="badge badge-cancelled">{{ t('cancelled') }}</span>
+                            {% elif booking.status == 'completed' %}
+                                <span class="badge badge-completed">{{ t('completed') }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ booking.status or '-' }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('admin.booking_detail', booking_id=booking.id) }}"
+                                   class="btn btn-outline-primary" title="{{ t('view') }}">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+
+                                {% if booking.status == 'pending' %}
+                                <button type="button" class="btn btn-outline-success"
+                                        onclick="approveBooking({{ booking.id }}, this); return false;"
+                                        title="{{ t('confirm') }}">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger"
+                                        onclick="cancelBooking({{ booking.id }}, this); return false;"
+                                        title="{{ t('cancel') }}">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                {% endif %}
+
+                                {% if booking.status == 'confirmed' %}
+                                <button type="button" class="btn btn-outline-danger"
+                                        onclick="cancelBooking({{ booking.id }}, this); return false;"
+                                        title="{{ t('cancel') }}">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                {% endif %}
+
+                                {% if booking.status == 'pending_cancel' %}
+                                <button type="button" class="btn btn-outline-danger"
+                                        onclick="approveCancelRequest({{ booking.id }}, this); return false;"
+                                        title="{% if current_lang == 'ku' %}پەسەندکردنی هەڵوەشاندنەوە{% elif current_lang == 'ar' %}قبول الإلغاء{% else %}Approve Cancel{% endif %}">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-success"
+                                        onclick="rejectCancelRequest({{ booking.id }}, this); return false;"
+                                        title="{% if current_lang == 'ku' %}ڕەتکردنەوەی هەڵوەشاندنەوە{% elif current_lang == 'ar' %}رفض الإلغاء{% else %}Reject Cancel{% endif %}">
+                                    <i class="fas fa-undo"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="10" class="text-center py-4 text-muted">{{ t('no_bookings') }}</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function applyFilters() {
+    const status = document.getElementById('filter-status').value || 'all';
+    const stadium = document.getElementById('filter-stadium').value || 'all';
+    const source = document.getElementById('filter-source').value || 'all';
+    const d = document.getElementById('filter-date').value || '';
+    const q = document.getElementById('filter-search').value.trim();
+
+    const params = new URLSearchParams();
+    params.set('status', status);
+    params.set('stadium', stadium);
+    params.set('source', source);
+    if (d) params.set('date', d);
+    if (q) params.set('q', q);
+
+    window.location.href = `/admin/bookings?` + params.toString();
+}
+
+async function syncTapaneBookings(btn) {
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Syncing...';
+
+    try {
+        const date = document.getElementById('filter-date').value || '';
+        const stadium = document.getElementById('filter-stadium').value || 'all';
+        const status = document.getElementById('filter-status').value || 'all';
+        const q = document.getElementById('filter-search').value.trim();
+
+        const params = new URLSearchParams();
+        if (date) params.set('date', date);
+        if (stadium && stadium !== 'all') params.set('field_id', stadium);
+
+        const res = await fetch(`/admin/tapane/sync-bookings?${params.toString()}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error((data && data.message) || 'Tapane sync failed');
+
+        const reloadParams = new URLSearchParams();
+        reloadParams.set('source', 'tapane');
+        if (status) reloadParams.set('status', status);
+        if (stadium) reloadParams.set('stadium', stadium);
+        if (date) reloadParams.set('date', date);
+        if (q) reloadParams.set('q', q);
+
+        alert(data.message || 'Tapane sync completed');
+        window.location.href = `/admin/bookings?` + reloadParams.toString();
+    } catch (err) {
+        alert(err.message || 'Connection error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+document.getElementById('filter-status').addEventListener('change', applyFilters);
+document.getElementById('filter-stadium').addEventListener('change', applyFilters);
+document.getElementById('filter-source').addEventListener('change', applyFilters);
+document.getElementById('filter-date').addEventListener('change', applyFilters);
+
+document.getElementById('filter-search').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyFilters();
+});
+
+let searchTimer;
+document.getElementById('filter-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyFilters, 500);
+});
+
+async function approveBooking(id, btn) {
+    btn.disabled = true;
+    const oldHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    try {
+        const res = await fetch(`/admin/api/booking/${id}/approve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.message) || 'Approve failed');
+        location.reload();
+    } catch (err) {
+        alert(err.message || 'Connection error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+async function cancelBooking(id, btn) {
+    btn.disabled = true;
+    const oldHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    try {
+        const res = await fetch(`/admin/api/booking/${id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'cancelled' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.message) || 'Cancel failed');
+        location.reload();
+    } catch (err) {
+        alert(err.message || 'Connection error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+async function approveCancelRequest(id, btn) {
+    btn.disabled = true;
+    const oldHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    try {
+        const res = await fetch(`/admin/api/booking/${id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'cancelled' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.message) || 'Approve cancel failed');
+        location.reload();
+    } catch (err) {
+        alert(err.message || 'Connection error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+async function rejectCancelRequest(id, btn) {
+    btn.disabled = true;
+    const oldHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    try {
+        const res = await fetch(`/admin/api/booking/${id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'confirmed' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.message) || 'Reject cancel failed');
+        location.reload();
+    } catch (err) {
+        alert(err.message || 'Connection error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+</script>
+{% endblock %}

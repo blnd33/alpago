@@ -1,0 +1,200 @@
+{% extends 'pos/base_pos.html' %}
+{% block title %}{{ t('pos_floor') }}{% endblock %}
+
+{% macro tile_status(busy) -%}
+  <span class="pos-status {{ 'status-occupied' if busy else 'status-available' }}">{{ t('occupied') if busy else t('available') }}</span>
+{%- endmacro %}
+
+{% block content %}
+{% set busy_courts = stadium_sessions|length %}
+{% set busy_tables = table_sessions|length %}
+<header class="pos-section">
+  <div>
+    <span class="alp-eyebrow">{{ t('live_floor') }}</span>
+    <h2>{{ t('pos_floor') }}</h2>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <span class="alp-pill {{ 'alp-pill--dark' if busy_courts }}">{{ busy_courts }}/{{ stadiums|length }} {{ t('courts') }} {{ t('in_use_count') }}</span>
+    <span class="alp-pill">{{ busy_tables }}/{{ tables|length }} {{ t('tables') }}</span>
+    <a href="{{ url_for('pos.quick_sale') }}" class="btn btn-primary"><i class="icon-zap"></i> {{ t('quick_sale') }}</a>
+  </div>
+</header>
+
+<!-- Barcode price check -->
+<form class="barcode-scanner d-flex flex-wrap gap-3 align-items-end" id="barcodeForm" autocomplete="off">
+  <div class="flex-grow-1" style="min-width: 240px">
+    <label class="form-label" for="barcode-input"><i class="icon-scan-barcode"></i> {{ t('barcode_lookup') }}</label>
+    <input type="text" id="barcode-input" class="form-control barcode-input" inputmode="numeric" placeholder="0000000000000" dir="ltr">
+  </div>
+  <button class="btn btn-outline-primary" type="submit"><i class="icon-search"></i> {{ t('lookup') }}</button>
+  <p class="w-100 small alp-muted mb-0">{{ t('barcode_hint') }}</p>
+</form>
+
+<!-- Courts -->
+<div class="row g-3 mb-5">
+  {% for stadium in stadiums %}
+    {% set session = stadium_sessions.get(stadium.id) %}
+    {% set busy = session is not none %}
+    {% set live = stadium_live.get(stadium.id) %}
+    <div class="col-md-6 col-xl-4">
+      <article class="pos-tile {{ 'is-busy' if busy }}">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+          <div>
+            <span class="alp-label">{{ t('court') }} {{ loop.index }}</span>
+            <h3 class="pos-tile__name">{{ stadium.name }}</h3>
+            <div class="pos-tile__meta alp-num">{{ (stadium.price_per_hour or (settings.price_per_hour if settings else 0))|iqd }} {{ t('per_hour') }}</div>
+          </div>
+          {{ tile_status(busy) }}
+        </div>
+        {% if busy and live %}
+          <div class="pos-tile__live">
+            <div><span>{{ t('play_time') }}</span><br><strong data-start="{{ session.start_time.isoformat() if session.start_time }}">{{ live.minutes }}</strong> <span>{{ t('min_short') }}</span></div>
+            <div class="text-end"><span>{{ t('amount') }}</span><br><strong>{{ live.price|iqd(unit=False) }}</strong> <span>IQD</span></div>
+          </div>
+          {% if session.customer_name %}<div class="pos-tile__meta">{{ session.customer_name }}</div>{% endif %}
+        {% endif %}
+        <div class="pos-tile__actions">
+          {% if busy %}
+            <a href="{{ url_for('pos.session_detail', session_id=session.id) }}" class="btn btn-primary"><i class="icon-arrow-right"></i> {{ t('open_session') }}</a>
+          {% else %}
+            <button class="btn btn-outline-primary" type="button" data-start-court="{{ stadium.id }}" data-name="{{ stadium.name }}"><i class="icon-play"></i> {{ t('start_session') }}</button>
+          {% endif %}
+        </div>
+      </article>
+    </div>
+  {% else %}
+    <div class="col-12"><div class="alp-card alp-empty"><i class="icon-land-plot"></i>{{ t('no_courts') }}</div></div>
+  {% endfor %}
+</div>
+
+<!-- Tables -->
+<header class="pos-section"><h2>{{ t('tables') }}</h2></header>
+<div class="row g-3 mb-5">
+  {% for table in tables %}
+    {% set session = table_sessions.get(table.id) %}
+    {% set busy = session is not none %}
+    <div class="col-6 col-md-4 col-xl-2">
+      <article class="pos-tile pos-tile--compact {{ 'is-busy' if busy }}">
+        <h3 class="pos-tile__name">{{ table.name }}</h3>
+        <div class="my-2">{{ tile_status(busy) }}</div>
+        <div class="pos-tile__actions pt-2">
+          {% if busy %}
+            <a href="{{ url_for('pos.session_detail', session_id=session.id) }}" class="btn btn-sm btn-primary">{{ t('open_session') }}</a>
+          {% else %}
+            <form action="{{ url_for('pos.start_session') }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="session_type" value="table">
+              <input type="hidden" name="location_id" value="{{ table.id }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary"><i class="icon-play"></i> {{ t('start') }}</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Gaming (module) -->
+{% if modules.gaming and gaming_stations %}
+<header class="pos-section"><h2>{{ t('gaming') }}</h2><span class="alp-pill">{{ gaming_sessions|length }}/{{ gaming_stations|length }} {{ t('in_use_count') }}</span></header>
+<div class="row g-3 mb-5">
+  {% for station in gaming_stations %}
+    {% set gsess = gaming_sessions.get(station.id) %}
+    {% set busy = gsess is not none %}
+    {% set live = gaming_live.get(station.id) %}
+    <div class="col-6 col-md-4 col-xl-2">
+      <article class="pos-tile pos-tile--compact {{ 'is-busy' if busy }}">
+        <span class="alp-label">{{ station.get_type_label() }}</span>
+        <h3 class="pos-tile__name">{{ station.name }}</h3>
+        <div class="my-2">{{ tile_status(busy) }}</div>
+        {% if busy and live %}<div class="pos-tile__meta alp-num">{{ live.minutes }} {{ t('min_short') }} · {{ live.price|iqd }}</div>{% endif %}
+        <div class="pos-tile__actions pt-2">
+          {% if busy %}
+            <a href="{{ url_for('pos.session_detail', session_id=gsess.id) }}" class="btn btn-sm btn-primary">{{ t('open_session') }}</a>
+          {% else %}
+            <button class="btn btn-sm btn-outline-primary" type="button" data-start-gaming="{{ station.id }}" data-name="{{ station.name }}"><i class="icon-play"></i> {{ t('start') }}</button>
+          {% endif %}
+        </div>
+      </article>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Start session modal (courts + gaming) -->
+<div class="modal fade" id="startModal" tabindex="-1" aria-labelledby="startModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" action="{{ url_for('pos.start_session') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="session_type" id="session_type" value="stadium">
+      <input type="hidden" name="location_id" id="location_id">
+      <div class="modal-header">
+        <h2 class="modal-title" id="startModalTitle">{{ t('start_court_title') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="alp-serif fs-3 mb-1" id="startModalName"></p>
+        <p class="small alp-muted">{{ t('start_court_hint') }}</p>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="pos-cust-name">{{ t('customer_name_opt') }}</label>
+            <input type="text" name="customer_name" id="pos-cust-name" class="form-control" autocomplete="off">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="pos-cust-phone">{{ t('phone_opt') }}</label>
+            <input type="tel" name="customer_phone" id="pos-cust-phone" class="form-control" dir="ltr" autocomplete="off">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ t('cancel') }}</button>
+        <button type="submit" class="btn btn-primary"><i class="icon-play"></i> {{ t('start_session') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var modalEl = document.getElementById('startModal'), modal = new bootstrap.Modal(modalEl);
+  function open(type, id, name) {
+    document.getElementById('session_type').value = type;
+    document.getElementById('location_id').value = id;
+    document.getElementById('startModalName').textContent = name;
+    modalEl.querySelector('form').reset();
+    document.getElementById('session_type').value = type;
+    document.getElementById('location_id').value = id;
+    modal.show();
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-start-court]'), g = e.target.closest('[data-start-gaming]');
+    if (c) open('stadium', c.dataset.startCourt, c.dataset.name);
+    if (g) open('gaming', g.dataset.startGaming, g.dataset.name);
+  });
+
+  // Barcode price check
+  var input = document.getElementById('barcode-input');
+  document.getElementById('barcodeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = input.value.trim();
+    if (!code) { input.focus(); return; }
+    fetch('{{ url_for('pos.scan_barcode') }}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ barcode: code }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) {
+          var p = d.product, name = p['name_{{ current_lang }}'] || p.name_en || p.name_ku || p.name;
+          Alp.toast(name + ' — ' + Alp.iqd(p.price), 'success');
+          input.value = '';
+        } else Alp.toast(d.message || 'Product not found', 'warning');
+        input.focus();
+      })
+      .catch(function () { Alp.toast('Scan failed', 'danger'); });
+  });
+
+  // Refresh the floor every minute so timers and prices stay current
+  setInterval(function () { if (!document.hidden && !document.querySelector('.modal.show') && document.activeElement !== input) location.reload(); }, 60000);
+})();
+</script>
+{% endblock %}

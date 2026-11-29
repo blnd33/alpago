@@ -1,0 +1,570 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('invoices') }}{% endblock %}
+
+{% macro tr(en, ar, ku) %}{% if current_lang == 'ar' %}{{ ar }}{% elif current_lang == 'ku' %}{{ ku }}{% else %}{{ en }}{% endif %}{% endmacro %}
+
+
+{% block extra_css %}
+<style>
+  :root {
+    --ph: var(--alp-espresso);
+    --ph-light: var(--alp-ivory-deep);
+    --ph-mid: var(--alp-cream);
+    --green: var(--alp-success);
+    --red: var(--alp-danger);
+    --blue: var(--alp-espresso);
+    --purple: var(--alp-espresso);
+    --gold: var(--alp-warning);
+    --border: var(--alp-sand);
+    --radius: var(--alp-radius);
+    --shadow: none;
+  }
+
+  .inv-header {
+    background: var(--alp-espresso);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    box-shadow: none;
+  }
+  .inv-header-left { display: flex; align-items: center; gap: 14px; }
+  .inv-header-icon {
+    width: 50px; height: 50px; border-radius: var(--alp-radius);
+    background: var(--ph-light);
+    border: 1px solid rgba(181, 157, 122, 0.30);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: var(--ph);
+  }
+  .inv-header-title { font-size: 19px; font-weight: 500; color: white; margin-bottom: 2px; }
+  .inv-header-sub   { font-size: 12px; color: rgba(255,255,255,0.55); }
+
+  .stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 18px; }
+  .stat-box {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 15px 16px; box-shadow: none;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .stat-ico {
+    width: 42px; height: 42px; border-radius: var(--alp-radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; flex-shrink: 0;
+  }
+  .si-orange { background: var(--ph-light);       color: var(--ph); }
+  .si-green  { background: rgba(110, 127, 92, 0.10);  color: var(--green); }
+  .si-red    { background: rgba(154, 74, 60, 0.10);  color: var(--red); }
+  .si-blue   { background: rgba(58, 46, 37, 0.10); color: var(--blue); }
+  .si-purple { background: rgba(58, 46, 37, 0.10); color: var(--purple); }
+  .stat-lbl { font-size: 11px; color: var(--alp-taupe-text); margin-bottom: 3px; font-weight: 500; }
+  .stat-val { font-size: 17px; font-weight: 500; color: var(--alp-espresso); font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; }
+  .stat-val small { font-size: 10px; font-weight: 400; color: var(--alp-taupe); }
+
+  .filter-card {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border); padding: 16px 20px;
+    margin-bottom: 16px; box-shadow: none;
+  }
+  .filter-title {
+    font-size: 11.5px; font-weight: 500; color: var(--alp-taupe);
+    text-transform: uppercase; letter-spacing: 0.7px;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+  }
+  .filter-title i { color: var(--ph); }
+  .filter-rows { display: flex; flex-direction: column; gap: 12px; }
+  .filter-row  { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-row-label { font-size: 12px; font-weight: 500; color: var(--alp-taupe-text); min-width: 95px; flex-shrink: 0; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 14px; border-radius: var(--alp-radius-pill);
+    border: 1.5px solid var(--border); background: var(--alp-ivory-deep);
+    font-size: 12px; font-weight: 500; color: var(--alp-taupe-text);
+    text-decoration: none; transition: all var(--alp-dur-fast) var(--alp-ease);
+    display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap; cursor: pointer;
+  }
+  .pill:hover { border-color: var(--ph); color: var(--ph); background: var(--ph-light); }
+  .pill.active { background: var(--ph); border-color: var(--ph); color: white; }
+  .filter-divider { height: 1px; background: var(--border); margin: 2px 0; }
+
+  .search-wrap { flex: 1; position: relative; min-width: 200px; }
+  .search-wrap i {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    {% if is_rtl %}right{% else %}left{% endif %}: 13px;
+    color: var(--alp-taupe); font-size: 13px;
+  }
+  .search-input {
+    width: 100%;
+    padding: 8px {% if is_rtl %}36px 8px 14px{% else %}14px 8px 36px{% endif %};
+    border: 1.5px solid var(--border); border-radius: var(--alp-radius-pill);
+    font-size: 13px; outline: none; background: var(--alp-ivory-deep);
+    transition: all var(--alp-dur-fast) var(--alp-ease); font-family: inherit;
+  }
+  .search-input:focus { border-color: var(--ph); background: white; }
+  .btn-search {
+    padding: 8px 18px; background: var(--ph); color: white;
+    border: none; border-radius: var(--alp-radius-pill); font-size: 12.5px;
+    font-weight: 500; cursor: pointer; font-family: inherit;
+  }
+  .btn-search:hover { background: var(--alp-kummel); }
+  .btn-clear {
+    padding: 8px 13px; background: var(--alp-ivory-deep); color: var(--alp-taupe-text);
+    border: 1.5px solid var(--border); border-radius: var(--alp-radius-pill);
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn-clear:hover { border-color: var(--red); color: var(--red); }
+
+  .custom-date-box {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 11px 14px; background: var(--ph-light);
+    border: 1.5px dashed rgba(181, 157, 122, 0.35);
+    border-radius: var(--alp-radius); margin-top: 4px;
+  }
+  .date-label { font-size: 12px; font-weight: 500; color: var(--ph); }
+  .date-input {
+    padding: 6px 11px; border: 1.5px solid var(--border);
+    border-radius: var(--alp-radius); font-size: 12.5px; outline: none; background: white;
+  }
+  .date-input:focus { border-color: var(--ph); }
+  .btn-apply {
+    padding: 6px 15px; background: var(--green); color: white;
+    border: none; border-radius: var(--alp-radius); font-size: 12.5px;
+    font-weight: 500; cursor: pointer; font-family: inherit;
+  }
+
+  .table-card {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border); box-shadow: none; overflow: hidden;
+  }
+  .table-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; gap: 8px;
+  }
+  .table-card-title { font-size: 14px; font-weight: 500; color: var(--alp-espresso); display: flex; align-items: center; gap: 8px; }
+  .table-card-title i { color: var(--ph); }
+  .count-chip {
+    background: var(--ph-light); color: var(--ph);
+    border: 1px solid var(--ph-mid); padding: 3px 12px;
+    border-radius: var(--alp-radius); font-size: 12px; font-weight: 500;
+  }
+
+  .table-scroll { overflow-x: auto; }
+  table.inv { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1080px; }
+  table.inv thead th {
+    background: var(--alp-ivory-deep); color: var(--alp-taupe-text);
+    padding: 11px 14px; font-size: 11px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    white-space: nowrap; text-align: {% if is_rtl %}right{% else %}left{% endif %};
+    border-bottom: 2px solid var(--border);
+  }
+  table.inv tbody tr { border-bottom: 1px solid var(--alp-ivory-deep); transition: background 0.12s; }
+  table.inv tbody tr:last-child { border-bottom: none; }
+  table.inv tbody tr:hover { background: var(--alp-ivory-deep); }
+  table.inv tbody tr.has-return { background: rgba(154, 74, 60, 0.035); }
+  table.inv td { padding: 11px 14px; vertical-align: middle; color: var(--alp-espresso); }
+
+  .cell-id    { font-size: 11.5px; font-weight: 500; color: var(--alp-taupe); }
+  .cell-date  { font-weight: 500; white-space: nowrap; }
+  .cell-time  { font-size: 12px; color: var(--alp-taupe-text); white-space: nowrap; }
+  .cell-muted { color: var(--alp-taupe); font-size: 12px; }
+  .cell-mono  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+  .bdg {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: var(--alp-radius);
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .bdg.stadium  { background: rgba(181, 157, 122, 0.10); color: var(--ph);    border: 1px solid rgba(181, 157, 122, 0.25); }
+  .bdg.table-s  { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.takeaway { background: rgba(181, 157, 122, 0.10); color: var(--gold);  border: 1px solid rgba(181, 157, 122, 0.25); }
+  .bdg.cash { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.card { background: rgba(58, 46, 37, 0.10); color: var(--blue);  border: 1px solid rgba(58, 46, 37, 0.25); }
+  .bdg.debt { background: rgba(154, 74, 60, 0.10);  color: var(--red);   border: 1px solid rgba(154, 74, 60, 0.25); }
+  .bdg.ret  { background: rgba(154, 74, 60, 0.10);  color: var(--red);   border: 1px solid rgba(154, 74, 60, 0.25); }
+  .bdg.exc  { background: rgba(58, 46, 37, 0.10); color: var(--purple);border: 1px solid rgba(58, 46, 37, 0.25); }
+  .bdg.ok   { background: rgba(110, 127, 92, 0.08);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.20); }
+
+  .amount-main { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:14px; color:var(--ph); }
+  .amount-old  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-size:12px; color:var(--alp-taupe); text-decoration: line-through; }
+  .amount-red  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:12.5px; color:var(--red); }
+  .amount-pur  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:12.5px; color:var(--purple); }
+
+  .btn-open {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px;
+    background: var(--ph); color: white;
+    border: 1px solid var(--ph); border-radius: var(--alp-radius);
+    font-size: 11.5px; font-weight: 500;
+    text-decoration: none; transition: all var(--alp-dur-fast) var(--alp-ease);
+  }
+  .btn-open:hover { background: var(--alp-kummel); color: white; }
+  .btn-print-sm {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; background: var(--ph-light); color: var(--ph);
+    border: 1px solid var(--ph-mid); border-radius: var(--alp-radius);
+    font-size: 11.5px; font-weight: 500; text-decoration: none;
+  }
+  .btn-print-sm:hover { background: var(--ph); color: white; }
+
+  .table-footer {
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 8px; padding: 13px 20px;
+    border-top: 2px solid var(--border);
+    background: var(--alp-ivory-deep); flex-wrap: wrap;
+  }
+  .fc {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 16px; border-radius: var(--alp-radius-pill);
+    font-size: 12.5px; font-weight: 500;
+    border: 1.5px solid var(--border); background: white;
+  }
+  .fc-label { color: var(--alp-taupe-text); font-weight: 500; }
+  .fc.gross { border-color: var(--border); }
+  .fc.ret   { border-color: rgba(154, 74, 60, 0.25); background: rgba(154, 74, 60, 0.05); }
+  .fc.exc   { border-color: rgba(58, 46, 37, 0.25); background: rgba(58, 46, 37, 0.05); }
+  .fc.net   { border-color: rgba(110, 127, 92, 0.25); background: rgba(110, 127, 92, 0.07); }
+  .fc.ret .fc-val { color: var(--red); }
+  .fc.exc .fc-val { color: var(--purple); }
+  .fc.net .fc-val { color: var(--green); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--alp-taupe-text); }
+  .empty-icon {
+    width: 68px; height: 68px; border-radius: var(--alp-radius);
+    background: var(--ph-light); color: var(--ph);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 28px; margin-bottom: 12px;
+  }
+  .empty-state h5 { font-size: 15px; font-weight: 500; color: var(--alp-espresso); margin-bottom: 5px; }
+
+  @media (max-width: 1200px) { .stats-row { grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 700px)  { .stats-row { grid-template-columns: repeat(2,1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1500px;">
+
+  <!-- Header -->
+  <div class="inv-header">
+    <div class="inv-header-left">
+      <div class="inv-header-icon"><i class="fas fa-file-invoice-dollar"></i></div>
+      <div>
+        <div class="inv-header-title">{{ tr('Invoices','الفواتير','پسووڵەکان') }}</div>
+        <div class="inv-header-sub">
+          {{ tr('Open any invoice to return or exchange items — totals and reports update automatically',
+                'افتح أي فاتورة لإرجاع أو استبدال المنتجات — المجاميع والتقارير تتحدّث تلقائياً',
+                'هەر پسووڵەیەک بکەرەوە بۆ گەڕاندنەوە یان ئاڵوگۆڕ — کۆکان خۆکار نوێ دەبنەوە') }}
+        </div>
+      </div>
+    </div>
+    <a href="{{ url_for('pos.index') }}" class="btn btn-sm btn-outline-light">
+      <i class="fas fa-cash-register me-1"></i> POS
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-ico si-orange"><i class="fas fa-receipt"></i></div>
+      <div>
+        <div class="stat-lbl">{{ tr('Invoices','عدد الفواتير','ژمارەی پسووڵە') }}</div>
+        <div class="stat-val">{{ count }}</div>
+      </div>
+    </div>
+
+    <div class="stat-box">
+      <div class="stat-ico si-blue"><i class="fas fa-sack-dollar"></i></div>
+      <div>
+        <div class="stat-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆی سەرەتایی') }}</div>
+        <div class="stat-val">{{ '{:,.0f}'.format(gross_total) }} <small>IQD</small></div>
+      </div>
+    </div>
+
+    <div class="stat-box">
+      <div class="stat-ico si-red"><i class="fas fa-rotate-left"></i></div>
+      <div>
+        <div class="stat-lbl">{{ tr('Refunded','قيمة الإرجاع','گەڕاندنەوە') }}</div>
+        <div class="stat-val" style="color:var(--red);">-{{ '{:,.0f}'.format(refunded_total) }} <small>IQD</small></div>
+      </div>
+    </div>
+
+    <div class="stat-box">
+      <div class="stat-ico si-purple"><i class="fas fa-right-left"></i></div>
+      <div>
+        <div class="stat-lbl">{{ tr('Exchanged in','قيمة الاستبدال','ئاڵوگۆڕ') }}</div>
+        <div class="stat-val" style="color:var(--purple);">+{{ '{:,.0f}'.format(exchange_total) }} <small>IQD</small></div>
+      </div>
+    </div>
+
+    <div class="stat-box">
+      <div class="stat-ico si-green"><i class="fas fa-circle-check"></i></div>
+      <div>
+        <div class="stat-lbl">{{ tr('Net total','الصافي النهائي','کۆی پاک') }}</div>
+        <div class="stat-val" style="color:var(--green);">{{ '{:,.0f}'.format(net_total) }} <small>IQD</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <form method="GET" action="{{ url_for('admin.invoices') }}" id="filterForm">
+    <input type="hidden" name="period"       id="h_period"       value="{{ period }}">
+    <input type="hidden" name="session_type" value="{{ session_type }}">
+    <input type="hidden" name="payment"      value="{{ payment }}">
+    <input type="hidden" name="returned"     value="{{ returned }}">
+
+    <div class="filter-card">
+      <div class="filter-title"><i class="fas fa-filter"></i> {{ tr('Filters','خيارات التصفية','پاڵاوتن') }}</div>
+      <div class="filter-rows">
+
+        <!-- Period -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-calendar me-1"></i> {{ tr('Period','الفترة','ماوە') }}</div>
+          <div class="pills">
+            {% for p, icon, en, ar, ku in [
+              ('today',     'fas fa-sun',           'Today',     'اليوم',  'ئەمڕۆ'),
+              ('yesterday', 'fas fa-moon',          'Yesterday', 'أمس',    'دوێنێ'),
+              ('week',      'fas fa-calendar-week', '7 days',    '7 أيام', '٧ ڕۆژ'),
+              ('month',     'fas fa-calendar',      'Month',     'الشهر',  'مانگ'),
+              ('all',       'fas fa-infinity',      'All',       'الكل',   'هەموو'),
+              ('custom',    'fas fa-sliders',       'Custom',    'مخصص',  'دڵخواز')
+            ] %}
+            <a href="{% if p != 'custom' %}{{ url_for('admin.invoices', period=p, session_type=session_type, payment=payment, returned=returned, search=search) }}{% else %}#{% endif %}"
+               class="pill {{ 'active' if period == p }}"
+               {% if p == 'custom' %}onclick="toggleCustom(event)"{% endif %}>
+              <i class="{{ icon }}"></i> {{ tr(en, ar, ku) }}
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Custom date range -->
+        <div id="customDateBox" style="{{ '' if period == 'custom' else 'display:none;' }}">
+          <div class="custom-date-box">
+            <span class="date-label">{{ tr('From','من','لە') }}:</span>
+            <input type="date" name="date_from" class="date-input" value="{{ date_from or '' }}">
+            <span class="date-label">{{ tr('To','إلى','بۆ') }}:</span>
+            <input type="date" name="date_to" class="date-input" value="{{ date_to or '' }}">
+            <button type="submit" class="btn-apply" onclick="document.getElementById('h_period').value='custom'">
+              <i class="fas fa-check me-1"></i> {{ tr('Apply','تطبيق','جێبەجێکردن') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-divider"></div>
+
+        <!-- Type -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-layer-group me-1"></i> {{ tr('Type','النوع','جۆر') }}</div>
+          <div class="pills">
+            {% for v, en, ar, ku in [
+              ('all','All','الكل','هەموو'),
+              ('stadium','Court','ملعب','یاریگا'),
+              ('table','Table','طاولة','مێز'),
+              ('takeaway','Quick sale','بيع سريع','فرۆشتنی خێرا')
+            ] %}
+            <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=v, payment=payment, returned=returned, search=search) }}"
+               class="pill {{ 'active' if session_type == v }}">{{ tr(en, ar, ku) }}</a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Payment -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-wallet me-1"></i> {{ tr('Payment','الدفع','پارەدان') }}</div>
+          <div class="pills">
+            {% for v, en, ar, ku in [
+              ('all','All','الكل','هەموو'),
+              ('cash','Cash','نقدي','نەقد'),
+              ('card','Card','بطاقة','کارت'),
+              ('debt','Debt','دين','قەرز')
+            ] %}
+            <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=v, returned=returned, search=search) }}"
+               class="pill {{ 'active' if payment == v }}">{{ tr(en, ar, ku) }}</a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Returns -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-rotate-left me-1"></i> {{ tr('Returns','الإرجاع','گەڕاندنەوە') }}</div>
+          <div class="pills">
+            {% for v, en, ar, ku in [
+              ('all','All','الكل','هەموو'),
+              ('yes','With returns','فيها إرجاع','گەڕاندنەوەی هەیە'),
+              ('no','No returns','بدون إرجاع','بێ گەڕاندنەوە')
+            ] %}
+            <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=payment, returned=v, search=search) }}"
+               class="pill {{ 'active' if returned == v }}">{{ tr(en, ar, ku) }}</a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="filter-divider"></div>
+
+        <!-- Search -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-magnifying-glass me-1"></i> {{ tr('Search','بحث','گەڕان') }}</div>
+          <div class="search-wrap">
+            <i class="fas fa-search"></i>
+            <input type="text" name="search" class="search-input"
+                   placeholder="{{ tr('Invoice number, customer name or phone…','رقم الفاتورة أو اسم أو هاتف الزبون…','ژمارەی پسووڵە، ناو یان تەلەفۆن…') }}"
+                   value="{{ search }}">
+          </div>
+          <button type="submit" class="btn-search">
+            <i class="fas fa-search me-1"></i> {{ tr('Search','بحث','گەڕان') }}
+          </button>
+          {% if search %}
+          <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=payment, returned=returned) }}"
+             class="btn-clear"><i class="fas fa-xmark"></i> {{ tr('Clear','مسح','سڕینەوە') }}</a>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+  </form>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-card-header">
+      <div class="table-card-title">
+        <i class="fas fa-list-ul"></i> {{ tr('Invoice list','قائمة الفواتير','لیستی پسووڵەکان') }}
+        <span class="count-chip">{{ count }}</span>
+      </div>
+      {% if returned_count %}
+      <span class="bdg ret">
+        <i class="fas fa-rotate-left"></i>
+        {{ returned_count }} {{ tr('with returns','فاتورة فيها إرجاع','پسووڵە گەڕاندراوە') }}
+      </span>
+      {% endif %}
+    </div>
+
+    {% if sessions %}
+    <div class="table-scroll">
+      <table class="inv">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ tr('Date','التاريخ','بەروار') }}</th>
+            <th>{{ tr('Time','الوقت','کات') }}</th>
+            <th>{{ tr('Type','النوع','جۆر') }}</th>
+            <th>{{ tr('Location','الموقع','شوێن') }}</th>
+            <th>{{ tr('Customer','الزبون','کڕیار') }}</th>
+            <th>{{ tr('Payment','الدفع','پارەدان') }}</th>
+            <th>{{ tr('Items','المنتجات','بەرهەم') }}</th>
+            <th>{{ tr('Original','الأصلي','سەرەتایی') }}</th>
+            <th>{{ tr('Returned','المُرجع','گەڕێندراوە') }}</th>
+            <th>{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}</th>
+            <th>{{ tr('Net','الصافي','پاک') }}</th>
+            <th>{{ tr('Actions','الإجراءات','کردارەکان') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sessions %}
+          {% set refunded = s.get_refunded_total() %}
+          {% set exchanged = s.get_exchange_total() %}
+          {% set net = s.get_net_total() %}
+          <tr class="{{ 'has-return' if s.has_returns }}">
+            <td><span class="cell-id">#{{ '%05d' % s.id }}</span></td>
+            <td><span class="cell-date">{{ s.created_at.strftime('%Y-%m-%d') }}</span></td>
+            <td><span class="cell-time">{{ s.created_at.strftime('%H:%M') }}</span></td>
+            <td>
+              {% if s.session_type == 'stadium' %}
+                <span class="bdg stadium"><i class="fas fa-table-tennis-paddle-ball"></i> {{ tr('Court','ملعب','یاریگا') }}</span>
+              {% elif s.session_type == 'table' %}
+                <span class="bdg table-s"><i class="fas fa-utensils"></i> {{ tr('Table','طاولة','مێز') }}</span>
+              {% else %}
+                <span class="bdg takeaway"><i class="fas fa-bolt"></i> {{ tr('Quick','سريع','خێرا') }}</span>
+              {% endif %}
+            </td>
+            <td style="font-weight: 500; white-space:nowrap;">{{ s.get_location_name() }}</td>
+            <td style="font-weight: 500;">{{ s.customer_name or '—' }}</td>
+            <td>
+              {% if s.payment_method == 'cash' %}
+                <span class="bdg cash"><i class="fas fa-money-bill-wave"></i> {{ tr('Cash','نقدي','نەقد') }}</span>
+              {% elif s.payment_method == 'card' %}
+                <span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
+              {% elif s.payment_method == 'debt' %}
+                <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td><span class="cell-mono">{{ s.get_all_items()|length }}</span></td>
+            <td>
+              {% if s.has_returns %}
+                <span class="amount-old">{{ '{:,.0f}'.format(s.total_amount or 0) }}</span>
+              {% else %}
+                <span class="cell-mono">{{ '{:,.0f}'.format(s.total_amount or 0) }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if refunded > 0 %}
+                <span class="amount-red">-{{ '{:,.0f}'.format(refunded) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if exchanged > 0 %}
+                <span class="amount-pur">+{{ '{:,.0f}'.format(exchanged) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              <span class="amount-main">{{ '{:,.0f}'.format(net) }}</span>
+              <small class="cell-muted"> IQD</small>
+            </td>
+            <td style="white-space:nowrap;">
+              <a href="{{ url_for('admin.invoice_detail', session_id=s.id) }}" class="btn-open">
+                <i class="fas fa-folder-open"></i> {{ tr('Open','فتح','کردنەوە') }}
+              </a>
+              <a href="{{ url_for('pos.receipt', session_id=s.id, back='invoices') }}"
+                 class="btn-print-sm" target="_blank">
+                <i class="fas fa-receipt"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-footer">
+      <div class="fc gross">
+        <span class="fc-label">{{ tr('Original','الأصلي','سەرەتایی') }}:</span>
+        <span class="fc-val cell-mono">{{ '{:,.0f}'.format(gross_total) }} IQD</span>
+      </div>
+      <div class="fc ret">
+        <span class="fc-label">{{ tr('Returned','المُرجع','گەڕێندراوە') }}:</span>
+        <span class="fc-val cell-mono">-{{ '{:,.0f}'.format(refunded_total) }} IQD</span>
+      </div>
+      <div class="fc exc">
+        <span class="fc-label">{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}:</span>
+        <span class="fc-val cell-mono">+{{ '{:,.0f}'.format(exchange_total) }} IQD</span>
+      </div>
+      <div class="fc net">
+        <span class="fc-label">{{ tr('Net','الصافي','پاک') }}:</span>
+        <span class="fc-val cell-mono">{{ '{:,.0f}'.format(net_total) }} IQD</span>
+      </div>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+      <h5>{{ tr('No invoices found','لا توجد فواتير','هیچ پسووڵەیەک نەدۆزرایەوە') }}</h5>
+      <p>{{ tr('Try a different period or filter.','جرّب تغيير الفترة أو التصفية.','ماوەیەکی تر تاقی بکەرەوە.') }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+function toggleCustom(e) {
+  e.preventDefault();
+  const box = document.getElementById('customDateBox');
+  const showing = box.style.display !== 'none';
+  box.style.display = showing ? 'none' : 'block';
+  if (!showing) document.getElementById('h_period').value = 'custom';
+}
+</script>
+{% endblock %}

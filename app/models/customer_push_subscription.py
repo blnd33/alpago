@@ -1,0 +1,24 @@
+from app import db
+from datetime import datetime
+
+
+class CustomerPushSubscription(db.Model):
+    __tablename__ = 'customer_push_subscription'
+
+    id = db.Column(db.Integer, primary_key=True)
+    endpoint = db.Column(db.Text, unique=True, nullable=False)
+    p256dh = db.Column(db.Text, nullable=False)
+    auth = db.Column(db.String(64), nullable=False)
+
+    # one of these two will be set
+    booking_id = db.Column(db.Integer, db.ForeignKey('booking.id'), nullable=True)
+    gaming_booking_id = db.Column(db.Integer, db.ForeignKey('gaming_booking.id'), nullable=True)
+
+    reminder_1h_sent = db.Column(db.Boolean, default=False, nullable=False)
+    reminder_15m_sent = db.Column(db.Boolean, default=False, nullable=False)
+
+    customer_name = db.Column(db.String(100), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    booking = db.relationship('Booking', backref='push_subscriptions', foreign_keys=[booking_id])
+    gaming_booking = db.relationship('GamingBooking', backref='push_subscriptions', foreign_keys=[gaming_booking_id])

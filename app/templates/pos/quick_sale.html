@@ -1,0 +1,959 @@
+{% extends 'pos/base_pos.html' %}
+
+{% block title %}{{ t('quick_sale') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ─── Search & Barcode ─── */
+  .search-card {
+    background: var(--bg-card);
+    border-radius: var(--alp-radius);
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border);
+  }
+
+  /* ─── Category Tabs ─── */
+  .category-tabs {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.4rem 0 0.6rem;
+    margin-bottom: 1rem;
+    scrollbar-width: none;
+  }
+  .category-tabs::-webkit-scrollbar { display: none; }
+
+  /* ─── Product Grid ─── */
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .product-item { display: block; }
+
+  .product-card {
+    background: var(--bg-card);
+    border-radius: var(--alp-radius);
+    padding: 1rem 0.8rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--alp-dur-fast) var(--alp-ease);
+    border: 1.5px solid var(--border);
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .product-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--primary-glow);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    border-radius: var(--alp-radius);
+  }
+
+  .product-card:hover {
+    transform: none;
+    border-color: var(--primary);
+    box-shadow: none;
+  }
+
+  .product-card:hover::before { opacity: 1; }
+
+  .product-card:active { transform: none; }
+
+  .product-img-wrap {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 0.6rem;
+    border-radius: var(--alp-radius);
+    overflow: hidden;
+    background: var(--bg-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .product-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .product-card h6 {
+    font-size: 0.85rem;
+    margin: 0.3rem 0 0.2rem;
+    color: var(--text-primary);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .product-card .price {
+    color: var(--primary);
+    font-weight: 500;
+    font-size: 0.95rem;
+  }
+
+  /* Added-to-cart flash animation */
+  @keyframes addFlash {
+    0%   { box-shadow: none; }
+    50%  { box-shadow: none; }
+    100% { box-shadow: none; }
+  }
+  .product-card.flash {
+    animation: addFlash 0.4s ease-out;
+  }
+
+  /* ─── Cart ─── */
+  .cart-container {
+    position: sticky;
+    top: 80px;
+  }
+
+  .cart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cart-title {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .cart-badge {
+    background: var(--primary);
+    color: white;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--alp-radius);
+    min-width: 28px;
+    text-align: center;
+  }
+
+  .cart-items {
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-bottom: 0.75rem;
+    padding-inline-end: 2px;
+  }
+
+  .cart-item {
+    background: var(--bg-surface);
+    border-radius: var(--alp-radius);
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--border);
+    transition: border-color 0.15s;
+  }
+
+  .cart-item:hover { border-color: var(--border-strong); }
+
+  .cart-item-name {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 0.1rem;
+  }
+
+  .cart-item-unit {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .cart-item-subtotal {
+    font-weight: 500;
+    color: var(--primary);
+    font-size: 0.9rem;
+  }
+
+  .cart-empty {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+  }
+
+  .cart-empty i { font-size: 2.5rem; opacity: 0.3; margin-bottom: 0.75rem; }
+  .cart-empty p { margin: 0; font-size: 0.88rem; }
+
+  /* ─── Discount ─── */
+  .discount-section {
+    margin-bottom: 0.75rem;
+  }
+
+  .discount-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+
+  .discount-type-toggle {
+    display: flex;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--alp-radius);
+    overflow: hidden;
+    align-self: flex-end;
+  }
+
+  .discount-type-toggle button {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    background: var(--bg-surface);
+    border: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .discount-type-toggle button.active {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  /* ─── Total Bar ─── */
+  .total-bar {
+    background: var(--bg-surface);
+    border-radius: var(--alp-radius);
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.9rem;
+    border: 1px solid var(--border-strong);
+  }
+
+  .total-breakdown {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .total-breakdown.discount-line {
+    color: var(--success, var(--alp-success));
+    font-weight: 500;
+  }
+
+  .total-final-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--border);
+    margin-top: 0.15rem;
+  }
+
+  .total-label { color: var(--text-secondary); font-weight: 500; font-size: 0.92rem; }
+
+  .total-amount {
+    font-size: 1.55rem;
+    font-weight: 500;
+    color: var(--primary);
+    font-feature-settings: 'tnum';
+  }
+
+  /* ─── Checkout Buttons ─── */
+  .checkout-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* ─── Debt Modal dark overrides ─── */
+  .debt-total-box {
+    background: var(--bg-surface);
+    border: 1px solid rgba(154, 74, 60, 0.3);
+    border-radius: var(--alp-radius);
+    padding: 0.9rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* ─── Qty Control ─── */
+  .qty-control {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--bg-input);
+    border-radius: var(--alp-radius);
+    padding: 0.2rem 0.4rem;
+  }
+
+  .qty-display {
+    min-width: 28px;
+    text-align: center;
+    font-weight: 500;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 991px) {
+    .product-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .cart-container { position: static; }
+    .cart-items { max-height: 35vh; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header mb-3">
+  <div class="d-flex justify-content-between align-items-center">
+    <h2 style="color: var(--text-primary);">
+      <i class="fas fa-bolt me-2" style="color: var(--primary);"></i>
+      {{ L('بيع سريع') }}
+    </h2>
+    <a href="{{ url_for('pos.index') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-arrow-right me-2"></i>{{ L('رجوع') }}
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+
+  <!-- ══ Products Column ══ -->
+  <div class="col-lg-8">
+
+    <!-- Search & Barcode -->
+    <div class="search-card">
+      <div class="row g-2">
+        <div class="col-md-6">
+          <div style="position: relative;">
+            <i class="fas fa-barcode" style="
+              position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%);
+              color: var(--primary); font-size: 1.1rem; pointer-events: none;"></i>
+            <input type="text"
+                   id="barcodeInput"
+                   class="form-control barcode-input"
+                   style="padding-inline-start: 2.5rem;"
+                   placeholder="{{ L('امسح الباركود...') }}"
+                   autofocus>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div style="position: relative;">
+            <i class="fas fa-search" style="
+              position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%);
+              color: var(--text-muted); pointer-events: none;"></i>
+            <input type="text"
+                   id="searchInput"
+                   class="form-control"
+                   style="padding-inline-start: 2.5rem;"
+                   placeholder="{{ L('بحث بالاسم...') }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Tabs -->
+    <div class="category-tabs">
+      <button type="button" class="category-tab active" data-category="all">
+        <i class="fas fa-th me-1"></i>{{ L('الكل') }}
+      </button>
+      {% for category in categories %}
+        <button type="button" class="category-tab" data-category="{{ category.id }}">
+          {{ category.name_ku }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <!-- Products Grid -->
+    <div class="product-grid" id="productsGrid">
+      {% for product in products %}
+      <div class="product-item"
+           data-category="{{ product.category_id }}"
+           data-name="{{ product.name_ku|lower }}"
+           data-barcode="{{ product.barcode or '' }}">
+        <div class="product-card"
+             onclick='addToCart({{ product.id }}, {{ product.name_ku|tojson }}, {{ product.price }}, {{ (product.image or "")|tojson }}, this)'>
+
+          <div class="product-img-wrap">
+            {% if product.image %}
+              <img src="{{ url_for('static', filename='images/products/' + product.image) }}" alt="{{ product.name_ku }}" loading="lazy">
+            {% else %}
+              <i class="fas fa-box" style="font-size: 1.8rem; color: var(--text-muted);"></i>
+            {% endif %}
+          </div>
+
+          <h6>{{ product.name_ku }}</h6>
+          <div class="price">{{ '{:,.0f}'.format(product.price) }} IQD</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- No results message -->
+    <div id="noResults" style="display:none;" class="text-center py-5">
+      <i class="fas fa-search fa-2x mb-3" style="opacity:0.3;"></i>
+      <p style="color: var(--text-muted);">{{ L('لا توجد منتجات مطابقة') }}</p>
+    </div>
+
+  </div>
+
+  <!-- ══ Cart Column ══ -->
+  <div class="col-lg-4">
+    <div class="stat-card cart-container">
+
+      <div class="cart-header">
+        <div class="cart-title">
+          <i class="fas fa-shopping-basket" style="color: var(--primary);"></i>
+          {{ L('السلة') }}
+        </div>
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <span class="cart-badge" id="itemsCount">0</span>
+          <button type="button"
+                  class="btn btn-outline-danger btn-sm py-1 px-2"
+                  onclick="clearCart()"
+                  id="clearBtn"
+                  disabled
+                  title="{{ L('إفراغ السلة') }}">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cart Items -->
+      <div class="cart-items" id="cartItems">
+        <div class="cart-empty">
+          <i class="fas fa-shopping-basket d-block"></i>
+          <p>{{ L('السلة فارغة') }}</p>
+          <small style="color: var(--text-muted); font-size: 0.78rem;">{{ L('امسح الباركود أو اختر منتج') }}</small>
+        </div>
+      </div>
+
+      <!-- Discount Input -->
+      <div class="discount-section">
+        <label class="form-label mb-1" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">
+          <i class="fas fa-tag me-1" style="color: var(--primary);"></i>{{ L('خصم') }}
+        </label>
+        <div class="discount-row">
+          <div style="flex:1;">
+            <input type="number"
+                   id="discountValue"
+                   class="form-control"
+                   min="0"
+                   placeholder="0"
+                   oninput="updateCartUI()">
+          </div>
+          <div class="discount-type-toggle">
+            <button type="button" id="btnPct"   class="active" onclick="setDiscountType('pct')">%</button>
+            <button type="button" id="btnFixed" onclick="setDiscountType('fixed')">IQD</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Total -->
+      <div class="total-bar">
+        <div class="total-breakdown" id="subtotalRow" style="display:none;">
+          <span>{{ L('المجموع الفرعي') }}</span>
+          <span id="subtotalDisplay">0 IQD</span>
+        </div>
+        <div class="total-breakdown discount-line" id="discountRow" style="display:none;">
+          <span id="discountLabel">{{ L('خصم') }}</span>
+          <span id="discountDisplay">− 0 IQD</span>
+        </div>
+        <div class="total-final-row">
+          <span class="total-label">{{ L('الإجمالي') }}</span>
+          <span class="total-amount" id="totalAmount">0 IQD</span>
+        </div>
+      </div>
+
+      <!-- Checkout Buttons -->
+      <div class="checkout-grid">
+        <button type="button" class="btn btn-success btn-lg" onclick="checkout('cash')" id="cashBtn" disabled>
+          <i class="fas fa-money-bill-wave d-block mb-1" style="font-size:1.2rem;"></i>
+          <span style="font-size:0.85rem;">{{ L('نقدي') }}</span>
+        </button>
+        <button type="button" class="btn btn-info btn-lg" onclick="checkout('card')" id="cardBtn" disabled>
+          <i class="fas fa-credit-card d-block mb-1" style="font-size:1.2rem;"></i>
+          <span style="font-size:0.85rem;">{{ L('بطاقة') }}</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-danger w-100" onclick="openDebtModal()" id="debtBtn" disabled>
+        <i class="fas fa-user-clock me-2"></i>{{ L('تسجيل كدين') }}
+      </button>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══ Debt Modal ══ -->
+<div class="modal fade" id="debtModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background: var(--alp-danger); border-bottom: none; border-radius: var(--alp-radius);">
+        <h5 class="modal-title" style="color: white;">
+          <i class="fas fa-user-clock me-2"></i>{{ L('تسجيل دين') }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body" style="padding: 1.25rem;">
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1rem;">
+          {{ L('سيتم حفظ السلة الحالية كـ') }} <strong style="color: var(--danger);">{{ L('دين') }}</strong> {{ L('بدون دفع فوري.') }}
+        </p>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('اسم الشخص') }} <span style="color: var(--danger);">*</span></label>
+          <input type="text" id="debtName" class="form-control" placeholder="{{ L('مثال: أحمد محمد') }}">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('رقم الهاتف') }} <span style="color: var(--text-muted); font-size: 0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <input type="text" id="debtPhone" class="form-control" placeholder="07xx xxx xxxx">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ L('ملاحظة') }} <span style="color: var(--text-muted); font-size: 0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <textarea id="debtNote" class="form-control" rows="2" placeholder="{{ L('ملاحظات إضافية...') }}"></textarea>
+        </div>
+
+        <div class="debt-total-box">
+          <span style="font-weight: 500; color: var(--text-secondary);">{{ L('إجمالي الدين') }}</span>
+          <span style="font-weight: 500; color: var(--danger); font-size: 1.2rem;" id="debtTotalText">0 IQD</span>
+        </div>
+
+        <div id="debtError" class="mt-2" style="display:none; color: var(--danger); font-size: 0.88rem;"></div>
+      </div>
+
+      <div class="modal-footer" style="border-top: 1px solid var(--border);">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ L('إلغاء') }}</button>
+        <button type="button" class="btn btn-danger" onclick="submitDebt()" id="debtSaveBtn">
+          <i class="fas fa-save me-2"></i>{{ L('حفظ الدين') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cart = [];
+let discountType = 'pct';
+let lastScanned = "";
+let lastScanAt = 0;
+let activeCategory = sessionStorage.getItem('quick_sale_active_category') || 'all';
+
+// ── Helpers ──────────────────────────────────────────────
+function formatNumber(num) {
+  return (Number(num || 0)).toLocaleString('en-US');
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replaceAll("&","&amp;").replaceAll("<","&lt;")
+    .replaceAll(">","&gt;").replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+function saveCategory() { sessionStorage.setItem('quick_sale_active_category', activeCategory); }
+
+function restoreCategory() {
+  document.querySelectorAll('.category-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.category === activeCategory);
+  });
+}
+
+function getScrollY() { return window.scrollY || window.pageYOffset || 0; }
+
+function restoreScroll(y) {
+  requestAnimationFrame(() => {
+    window.scrollTo(0, y);
+    setTimeout(() => window.scrollTo(0, y), 60);
+  });
+}
+
+function focusBarcode() {
+  const el = document.getElementById('barcodeInput');
+  if (el) el.focus({ preventScroll: true });
+}
+
+// ── Discount ─────────────────────────────────────────────
+function setDiscountType(type) {
+  discountType = type;
+  document.getElementById('btnPct').classList.toggle('active', type === 'pct');
+  document.getElementById('btnFixed').classList.toggle('active', type === 'fixed');
+  updateCartUI();
+}
+
+function getDiscountAmount(subtotal) {
+  const val = parseFloat(document.getElementById('discountValue')?.value) || 0;
+  if (val <= 0) return 0;
+  if (discountType === 'pct') {
+    return Math.min(subtotal, Math.round(subtotal * val / 100));
+  }
+  return Math.min(subtotal, Math.round(val));
+}
+
+function getCartTotal() {
+  const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  return subtotal - getDiscountAmount(subtotal);
+}
+
+// ── Filters ──────────────────────────────────────────────
+function applyFilters() {
+  const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  let visible = 0;
+
+  document.querySelectorAll('.product-item').forEach(item => {
+    const catMatch = activeCategory === 'all' || item.dataset.category === activeCategory;
+    const searchMatch = !search
+      || (item.dataset.name || '').includes(search)
+      || (item.dataset.barcode || '').includes(search);
+    const show = catMatch && searchMatch;
+    item.style.display = show ? 'block' : 'none';
+    if (show) visible++;
+  });
+
+  const noResults = document.getElementById('noResults');
+  if (noResults) noResults.style.display = visible === 0 ? 'block' : 'none';
+}
+
+// ── Cart UI ───────────────────────────────────────────────
+function updateCartUI() {
+  const cartItems    = document.getElementById('cartItems');
+  const totalAmount  = document.getElementById('totalAmount');
+  const cashBtn      = document.getElementById('cashBtn');
+  const cardBtn      = document.getElementById('cardBtn');
+  const clearBtn     = document.getElementById('clearBtn');
+  const debtBtn      = document.getElementById('debtBtn');
+  const itemsCount   = document.getElementById('itemsCount');
+  const subtotalRow  = document.getElementById('subtotalRow');
+  const discountRow  = document.getElementById('discountRow');
+  const hasItems     = cart.length > 0;
+
+  [cashBtn, cardBtn, clearBtn, debtBtn].forEach(b => { if (b) b.disabled = !hasItems; });
+
+  if (!hasItems) {
+    cartItems.innerHTML = `
+      <div class="cart-empty">
+        <i class="fas fa-shopping-basket d-block"></i>
+        <p>{{ L('السلة فارغة') }}</p>
+        <small style="color: var(--text-muted); font-size: 0.78rem;">{{ L('امسح الباركود أو اختر منتج') }}</small>
+      </div>`;
+    totalAmount.textContent = '0 IQD';
+    itemsCount.textContent = '0';
+    if (subtotalRow) subtotalRow.style.display = 'none';
+    if (discountRow) discountRow.style.display = 'none';
+    return;
+  }
+
+  let html = '';
+  let subtotal = 0;
+  let totalQty = 0;
+
+  cart.forEach((item, index) => {
+    const lineTotal = item.price * item.quantity;
+    subtotal += lineTotal;
+    totalQty += item.quantity;
+
+    html += `
+      <div class="cart-item">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div style="flex:1; min-width:0; margin-inline-end: 0.5rem;">
+            <div class="cart-item-name">${escapeHtml(item.name)}</div>
+            <div class="cart-item-unit">${formatNumber(item.price)} × ${item.quantity}</div>
+          </div>
+          <button type="button"
+                  class="btn btn-sm btn-outline-danger py-0 px-2"
+                  style="flex-shrink:0; font-size: 0.78rem;"
+                  onclick="removeItem(${index})">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="qty-control">
+            <button type="button" class="qty-btn" onclick="updateQty(${index}, ${item.quantity - 1})">−</button>
+            <span class="qty-display">${item.quantity}</span>
+            <button type="button" class="qty-btn" onclick="updateQty(${index}, ${item.quantity + 1})">+</button>
+          </div>
+          <span class="cart-item-subtotal">${formatNumber(lineTotal)} IQD</span>
+        </div>
+      </div>`;
+  });
+
+  cartItems.innerHTML = html;
+  itemsCount.textContent = String(totalQty);
+
+  // Discount calculation
+  const discountAmt = getDiscountAmount(subtotal);
+  const finalTotal  = subtotal - discountAmt;
+
+  if (discountAmt > 0) {
+    const discVal = parseFloat(document.getElementById('discountValue')?.value) || 0;
+    subtotalRow.style.display = 'flex';
+    document.getElementById('subtotalDisplay').textContent = formatNumber(subtotal) + ' IQD';
+    discountRow.style.display = 'flex';
+    document.getElementById('discountLabel').textContent =
+      discountType === 'pct' ? {{ L('خصم')|tojson }} + ' ' + discVal + '%' : {{ L('خصم ثابت')|tojson }};
+    document.getElementById('discountDisplay').textContent = '− ' + formatNumber(discountAmt) + ' IQD';
+  } else {
+    subtotalRow.style.display = 'none';
+    discountRow.style.display = 'none';
+  }
+
+  totalAmount.textContent = formatNumber(finalTotal) + ' IQD';
+}
+
+// ── Cart Actions ──────────────────────────────────────────
+function addToCart(productId, name, price, image, cardEl) {
+  const scrollY = getScrollY();
+  const existing = cart.find(i => i.product_id === productId);
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({ product_id: productId, name, price: Number(price || 0), quantity: 1, image: image || '' });
+  }
+
+  if (cardEl) {
+    cardEl.classList.remove('flash');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('flash');
+  }
+
+  updateCartUI();
+  applyFilters();
+  restoreScroll(scrollY);
+  focusBarcode();
+}
+
+function updateQty(index, newQty) {
+  const scrollY = getScrollY();
+  newQty = Number(newQty || 0);
+  if (newQty <= 0) cart.splice(index, 1);
+  else cart[index].quantity = newQty;
+  updateCartUI();
+  restoreScroll(scrollY);
+}
+
+function removeItem(index) {
+  const scrollY = getScrollY();
+  cart.splice(index, 1);
+  updateCartUI();
+  restoreScroll(scrollY);
+}
+
+async function clearCart() {
+  if (!(await Alp.confirm('{% if current_lang == 'en' %}Clear the cart?{% else %}إفراغ السلة؟{% endif %}', { danger: true }))) return;
+  const scrollY = getScrollY();
+  cart = [];
+  document.getElementById('discountValue').value = '';
+  updateCartUI();
+  restoreScroll(scrollY);
+}
+
+// ── Checkout ──────────────────────────────────────────────
+function checkout(method) {
+  if (!cart.length) return;
+  const debtBtn = document.getElementById('debtBtn');
+  if (debtBtn) debtBtn.disabled = true;
+
+  const btn = document.getElementById(method === 'cash' ? 'cashBtn' : 'cardBtn');
+  const origHTML = btn ? btn.innerHTML : '';
+  if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+  const discountValue = parseFloat(document.getElementById('discountValue')?.value) || 0;
+
+  fetch('/pos/quick-sale/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: cart.map(i => ({ product_id: i.product_id, quantity: i.quantity })),
+      payment_method: method,
+      discount_type: discountType,
+      discount_value: discountValue
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      window.location.href = `/pos/receipt/${data.session_id}`;
+    } else {
+      alert(data.message || {{ L('حدث خطأ')|tojson }});
+      if (btn) btn.innerHTML = origHTML;
+      if (debtBtn) debtBtn.disabled = false;
+    }
+  })
+  .catch(() => {
+    alert({{ L('فشل الاتصال بالسيرفر')|tojson }});
+    if (btn) btn.innerHTML = origHTML;
+    if (debtBtn) debtBtn.disabled = false;
+  });
+}
+
+// ── Debt ──────────────────────────────────────────────────
+function openDebtModal() {
+  if (!cart.length) return;
+  document.getElementById('debtTotalText').textContent = formatNumber(getCartTotal()) + ' IQD';
+  document.getElementById('debtError').style.display = 'none';
+  ['debtName', 'debtPhone', 'debtNote'].forEach(id => { document.getElementById(id).value = ''; });
+  new bootstrap.Modal(document.getElementById('debtModal')).show();
+  setTimeout(() => document.getElementById('debtName').focus(), 250);
+}
+
+function submitDebt() {
+  if (!cart.length) return;
+  const name  = document.getElementById('debtName').value.trim();
+  const phone = document.getElementById('debtPhone').value.trim();
+  const note  = document.getElementById('debtNote').value.trim();
+  const err   = document.getElementById('debtError');
+
+  err.style.display = 'none';
+  if (!name) {
+    err.textContent = {{ L('الرجاء كتابة اسم الشخص')|tojson }};
+    err.style.display = 'block';
+    document.getElementById('debtName').focus();
+    return;
+  }
+
+  const btn = document.getElementById('debtSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = {{ L('<i class="fas fa-spinner fa-spin me-2"></i>جاري الحفظ...')|tojson }};
+
+  const discountValue = parseFloat(document.getElementById('discountValue')?.value) || 0;
+
+  fetch('/pos/quick-sale/debt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name, phone, note,
+      items: cart.map(i => ({ product_id: i.product_id, quantity: i.quantity })),
+      discount_type: discountType,
+      discount_value: discountValue
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false;
+    btn.innerHTML = {{ L('<i class="fas fa-save me-2"></i>حفظ الدين')|tojson }};
+    if (!data.success) {
+      err.textContent = data.message || {{ L('حدث خطأ')|tojson }};
+      err.style.display = 'block';
+      return;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('debtModal'))?.hide();
+    cart = [];
+    document.getElementById('discountValue').value = '';
+    updateCartUI();
+    showToast({{ L('تم تسجيل الدين بنجاح ✅')|tojson }}, 'success');
+  })
+  .catch(() => {
+    btn.disabled = false;
+    btn.innerHTML = {{ L('<i class="fas fa-save me-2"></i>حفظ الدين')|tojson }};
+    err.textContent = {{ L('فشل الاتصال بالسيرفر')|tojson }};
+    err.style.display = 'block';
+  });
+}
+
+// ── Toast Notification ────────────────────────────────────
+function showToast(msg, type) { Alp.toast(String(msg), type === 'error' ? 'danger' : (type || 'success')); }
+function _legacyShowToast(message, type = 'success') {
+  const existing = document.getElementById('posToast');
+  if (existing) existing.remove();
+
+  const colors = { success: 'var(--success)', danger: 'var(--danger)', warning: 'var(--warning)' };
+  const icons  = { success: 'check-circle', danger: 'exclamation-circle', warning: 'exclamation-triangle' };
+
+  const toast = document.createElement('div');
+  toast.id = 'posToast';
+  toast.style.cssText = `
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    background: var(--bg-card); border: 1px solid ${colors[type]};
+    color: var(--text-primary); padding: 0.8rem 1.5rem; border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 9999;
+    font-weight: 600; font-family: 'Cairo', sans-serif;
+    display: flex; align-items: center; gap: 0.6rem;
+    animation: slideUp 0.3s ease;
+  `;
+  toast.innerHTML = `<i class="fas fa-${icons[type]}" style="color: ${colors[type]};"></i> ${message}`;
+
+  if (!document.getElementById('toastStyle')) {
+    const style = document.createElement('style');
+    style.id = 'toastStyle';
+    style.textContent = `@keyframes slideUp { from { opacity:0; transform: translateX(-50%) translateY(20px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }`;
+    document.head.appendChild(style);
+  }
+
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ── Barcode Scanner ───────────────────────────────────────
+const barcodeInput = document.getElementById('barcodeInput');
+if (barcodeInput) {
+  barcodeInput.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const barcode = this.value.trim();
+    if (!barcode) return;
+
+    const now = Date.now();
+    if (barcode === lastScanned && (now - lastScanAt) < 300) { this.value = ''; return; }
+    lastScanned = barcode;
+    lastScanAt = now;
+
+    const scrollY = getScrollY();
+    this.value = '';
+
+    fetch('/pos/scan-barcode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barcode })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        addToCart(data.product.id, data.product.name_ku, data.product.price, data.product.image, null);
+        restoreScroll(scrollY);
+        focusBarcode();
+      } else {
+        showToast({{ L('المنتج غير موجود!')|tojson }}, 'danger');
+      }
+    })
+    .catch(() => showToast({{ L('فشل الاتصال بالسيرفر')|tojson }}, 'danger'));
+  });
+}
+
+// ── Search ────────────────────────────────────────────────
+document.getElementById('searchInput')?.addEventListener('input', applyFilters);
+
+// ── Category Tabs ─────────────────────────────────────────
+document.querySelectorAll('.category-tab').forEach(tab => {
+  tab.addEventListener('click', function() {
+    activeCategory = this.dataset.category;
+    saveCategory();
+    restoreCategory();
+    applyFilters();
+    focusBarcode();
+  });
+});
+
+// ── Init ──────────────────────────────────────────────────
+restoreCategory();
+applyFilters();
+updateCartUI();
+</script>
+{% endblock %}

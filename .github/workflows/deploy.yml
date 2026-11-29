@@ -1,0 +1,43 @@
+name: Deploy Alpago
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Build a throwaway database (migrations + seed)
+        env:
+          ENABLE_SCHEDULER: "false"
+          SEED_ADMIN_PASSWORD: ci-only-not-a-secret
+        run: python -c "import run; run._prepare_database()"
+      - name: Smoke test
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/smoke_admin.py
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: bash /srv/alpago/deploy/deploy.sh

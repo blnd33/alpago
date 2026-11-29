@@ -1,0 +1,21 @@
+{
+  "name": "Alpago Admin",
+  "short_name": "Alpago Admin",
+  "description": "Alpago venue admin panel and POS",
+  "id": "/admin/",
+  "start_url": "/admin/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F3EC",
+  "theme_color": "#3A2E25",
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pending bookings", "url": "/admin/pending-bookings" },
+    { "name": "POS", "url": "/pos/" }
+  ]
+}

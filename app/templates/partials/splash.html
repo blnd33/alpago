@@ -1,0 +1,29 @@
+{# Splash screen: first open per session, skippable, reduced-motion safe.
+   Inline script hides it before paint for returning visitors (no flash). #}
+<div class="alp-splash" id="alpSplash" role="presentation" aria-hidden="true">
+  <div class="alp-splash__mark">Alpago</div>
+  <div class="alp-splash__line"></div>
+  <div class="alp-splash__tag">{{ (settings.tagline if settings and settings.tagline else 'Padel, privately.') }}</div>
+  <button type="button" class="alp-splash__skip" tabindex="-1">Tap to enter</button>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('alpSplash');
+  var seen = false;
+  try { seen = sessionStorage.getItem('alp-splash') === '1'; } catch (e) {}
+  if (seen) { el.remove(); return; }
+  try { sessionStorage.setItem('alp-splash', '1'); } catch (e) {}
+  document.documentElement.style.overflow = 'hidden';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var done = false;
+  function finish() {
+    if (done) return; done = true;
+    el.classList.add('is-done');
+    document.documentElement.style.overflow = '';
+    setTimeout(function () { el.remove(); }, 800);
+  }
+  el.addEventListener('click', finish);
+  document.addEventListener('keydown', finish, { once: true });
+  setTimeout(finish, reduce ? 900 : 2400);
+})();
+</script>

@@ -1,0 +1,179 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('categories') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_sales') }}</span>
+    <h1>{{ t('categories') }}</h1>
+    <p>Group products for the POS and the online store. Names are shown in the customer's language.</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" id="btnAddCategory" type="button"><i class="icon-plus"></i> {{ t('add') }}</button>
+  </div>
+</header>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>English</th>
+          <th lang="ar">العربية</th>
+          <th lang="ku">کوردی</th>
+          <th>Shown on</th>
+          <th class="text-end">{{ t('products') }}</th>
+          <th class="text-end">{{ t('actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <td class="alp-muted">{{ loop.index }}</td>
+          <td>{{ c.name_en or '—' }}</td>
+          <td dir="rtl" lang="ar">{{ c.name_ar or '—' }}</td>
+          <td dir="rtl" lang="ku">{{ c.name_ku }}</td>
+          <td>
+            <span class="alp-pill {{ 'alp-pill--success' if c.show_on_website else '' }}">Website</span>
+            <span class="alp-pill {{ 'alp-pill--success' if c.show_on_pos else '' }}">POS</span>
+          </td>
+          <td class="text-end alp-num">{{ c.products|length }}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-secondary btn-edit" type="button"
+                    data-id="{{ c.id }}" data-name-ku="{{ c.name_ku }}" data-name-ar="{{ c.name_ar or '' }}"
+                    data-name-en="{{ c.name_en or '' }}" data-desc-ku="{{ c.description_ku or '' }}"
+                    data-desc-ar="{{ c.description_ar or '' }}" data-desc-en="{{ c.description_en or '' }}"
+                    data-show-website="{{ 1 if c.show_on_website else 0 }}" data-show-pos="{{ 1 if c.show_on_pos else 0 }}"
+                    aria-label="Edit {{ c.name_en or c.name_ku }}"><i class="icon-pen-line"></i></button>
+            <button class="btn btn-sm btn-outline-danger btn-delete" type="button" data-id="{{ c.id }}"
+                    data-name="{{ c.name_en or c.name_ku }}" aria-label="Delete"><i class="icon-trash-2"></i></button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="alp-empty"><i class="icon-tags"></i>No categories yet. Add the first one.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="modalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Add category</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="categoryForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="category-id" value="">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="name-en">Name · English</label>
+              <input id="name-en" class="form-control" dir="ltr">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="name-ar">الاسم · العربية</label>
+              <input id="name-ar" class="form-control" dir="rtl" lang="ar">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="name-ku">ناڤ · کوردی *</label>
+              <input id="name-ku" class="form-control" dir="rtl" lang="ku" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="desc-en">Description</label>
+              <textarea id="desc-en" class="form-control" rows="2" dir="ltr"></textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="desc-ar">الوصف</label>
+              <textarea id="desc-ar" class="form-control" rows="2" dir="rtl" lang="ar"></textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="desc-ku">وەسف</label>
+              <textarea id="desc-ku" class="form-control" rows="2" dir="rtl" lang="ku"></textarea>
+            </div>
+            <div class="col-12">
+              <span class="form-label d-block">Shown on</span>
+              <div class="d-flex gap-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="show-website" checked>
+                  <label class="form-check-label" for="show-website">Website store</label>
+                </div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="show-pos" checked>
+                  <label class="form-check-label" for="show-pos">Point of sale</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">{{ t('save_changes') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var modal = new bootstrap.Modal(document.getElementById('categoryModal'));
+  var form = document.getElementById('categoryForm');
+  var $ = function (id) { return document.getElementById(id); };
+  var fields = { id: $('category-id'), nameKu: $('name-ku'), nameAr: $('name-ar'), nameEn: $('name-en'),
+                 descKu: $('desc-ku'), descAr: $('desc-ar'), descEn: $('desc-en'), web: $('show-website'), pos: $('show-pos') };
+
+  $('btnAddCategory').addEventListener('click', function () {
+    form.reset(); fields.id.value = ''; fields.web.checked = true; fields.pos.checked = true;
+    $('modalTitle').textContent = 'Add category';
+    modal.show();
+  });
+
+  document.querySelectorAll('.btn-edit').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var d = btn.dataset;
+      form.reset();
+      fields.id.value = d.id; fields.nameKu.value = d.nameKu; fields.nameAr.value = d.nameAr; fields.nameEn.value = d.nameEn;
+      fields.descKu.value = d.descKu; fields.descAr.value = d.descAr; fields.descEn.value = d.descEn;
+      fields.web.checked = d.showWebsite === '1'; fields.pos.checked = d.showPos === '1';
+      $('modalTitle').textContent = 'Edit category';
+      modal.show();
+    });
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!fields.nameKu.value.trim()) { fields.nameKu.classList.add('is-invalid'); fields.nameKu.focus(); return; }
+    var id = fields.id.value.trim();
+    fetch(id ? '/admin/api/category/' + id : '/admin/api/category', {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name_ku: fields.nameKu.value.trim(), name_ar: fields.nameAr.value.trim(), name_en: fields.nameEn.value.trim(),
+        description_ku: fields.descKu.value.trim(), description_ar: fields.descAr.value.trim(), description_en: fields.descEn.value.trim(),
+        show_on_website: fields.web.checked, show_on_pos: fields.pos.checked
+      })
+    }).then(function (res) { return res.json().then(function (d) { return { ok: res.ok, d: d }; }); })
+      .then(function (r) {
+        if (r.ok && r.d.success !== false) { alert('Category saved.'); location.reload(); }
+        else Alp.toast(r.d.message || 'Save failed', 'danger');
+      }).catch(function (err) { Alp.toast('Save failed: ' + err.message, 'danger'); });
+  });
+
+  document.querySelectorAll('.btn-delete').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      Alp.confirm('Delete the category “' + btn.dataset.name + '”?', { danger: true, ok: 'Delete' }).then(function (yes) {
+        if (!yes) return;
+        fetch('/admin/api/category/' + btn.dataset.id, { method: 'DELETE' })
+          .then(function (res) { return res.json(); })
+          .then(function (d) { if (d.success) { alert('Category deleted.'); location.reload(); } else Alp.toast(d.message || 'Delete failed', 'danger'); });
+      });
+    });
+  });
+});
+</script>
+{% endblock %}

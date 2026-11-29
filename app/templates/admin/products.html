@@ -1,0 +1,739 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('products') }}{% endblock %}
+
+
+{% block extra_css %}
+<style>
+  .stat-card { border-radius: var(--alp-radius); transition: transform 0.2s; }
+  .stat-card:hover { transform: none; }
+  .filter-btn { background: var(--alp-ivory-deep); border: 1px solid var(--alp-sand); color: var(--alp-taupe-text); }
+  .filter-btn:hover, .filter-btn.active { background: var(--alp-kummel); border-color: var(--alp-kummel); color: #fff; }
+  .table th { font-weight: 500; color: var(--alp-espresso); }
+  .nav-tabs .nav-link { color: var(--alp-taupe-text); }
+  .nav-tabs .nav-link.active { color: var(--alp-kummel); font-weight: 500; }
+  .visibility-box { background: var(--alp-ivory-deep); border-radius: var(--alp-radius); padding: 15px; border: 1px solid var(--alp-sand); }
+  .visibility-box .form-check { margin-bottom: 0; }
+  .img-ph { width:50px;height:50px;object-fit:cover; }
+  .stock-badge { font-size: 12px; padding: 6px 10px; border-radius: var(--alp-radius-pill); font-weight: 500; }
+  .barcode-input-group .input-group-text { background: var(--alp-ivory-deep); border-color: var(--alp-kummel); color: var(--alp-kummel); }
+  .barcode-input-group input:focus { border-color: var(--alp-kummel); box-shadow: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 mb-0">
+        <i class="fas fa-box me-2 text-primary"></i>
+        {% if current_lang == 'ku' %}بەڕێوەبردنی بەرهەمەکان{% elif current_lang == 'ar' %}إدارة المنتجات{% else %}Product Management{% endif %}
+      </h1>
+      <p class="text-muted mb-0">
+        {% if current_lang == 'ku' %}زیادکردن و دەستکاری و سڕینەوەی بەرهەمەکان{% elif current_lang == 'ar' %}إضافة وتعديل وحذف المنتجات{% else %}Add, edit and delete products{% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin.print_barcodes') }}" class="btn btn-outline-secondary btn-lg">
+        <i class="fas fa-barcode me-2"></i>
+        {% if current_lang == 'ku' %}چاپی باڕکۆد{% elif current_lang == 'ar' %}طباعة الباركود{% else %}Print Barcodes{% endif %}
+      </a>
+      <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#addProductModal">
+        <i class="fas fa-plus me-2"></i>
+        {% if current_lang == 'ku' %}زیادکردنی بەرهەم{% elif current_lang == 'ar' %}إضافة منتج{% else %}Add Product{% endif %}
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body text-center">
+          <i class="fas fa-box fa-2x mb-2" style="color: var(--alp-kummel);"></i>
+          <h6 class="text-muted mb-0">{% if current_lang == 'ku' %}کۆی بەرهەمەکان{% elif current_lang == 'ar' %}إجمالي المنتجات{% else %}Total Products{% endif %}</h6>
+          <h3>{{ products|length }}</h3>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body text-center">
+          <i class="fas fa-check-circle fa-2x mb-2 text-success"></i>
+          <h6 class="text-muted mb-0">{% if current_lang == 'ku' %}چالاک{% elif current_lang == 'ar' %}مفعل{% else %}Active{% endif %}</h6>
+          <h3>{{ products|selectattr('is_active')|list|length }}</h3>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body text-center">
+          <i class="fas fa-tags fa-2x mb-2 text-primary"></i>
+          <h6 class="text-muted mb-0">{% if current_lang == 'ku' %}پۆلەکان{% elif current_lang == 'ar' %}التصنيفات{% else %}Categories{% endif %}</h6>
+          <h3>{{ categories|length }}</h3>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body text-center">
+          <i class="fas fa-exclamation-triangle fa-2x mb-2 text-warning"></i>
+          <h6 class="text-muted mb-0">{% if current_lang == 'ku' %}کەم لە ئەنبار{% elif current_lang == 'ar' %}مخزون منخفض{% else %}Low Stock{% endif %}</h6>
+          <h3>{{ products|selectattr('stock', 'lt', 5)|list|length }}</h3>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-2">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="text-muted">{% if current_lang == 'ku' %}فلتەر:{% elif current_lang == 'ar' %}تصفية:{% else %}Filter:{% endif %}</span>
+        <button class="btn btn-sm filter-btn active" type="button" data-filter="all">
+          {% if current_lang == 'ku' %}هەموو{% elif current_lang == 'ar' %}الكل{% else %}All{% endif %}
+        </button>
+        {% for category in categories %}
+          <button class="btn btn-sm filter-btn" type="button" data-filter="{{ category.id }}">{{ category.get_name(current_lang) }}</button>
+        {% endfor %}
+        <input type="text" class="form-control form-control-sm ms-auto"
+               placeholder="{% if current_lang == 'ku' %}گەڕان...{% elif current_lang == 'ar' %}بحث...{% else %}Search...{% endif %}"
+               id="searchProduct" style="width: 200px;">
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="productsTable">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>{% if current_lang == 'ku' %}وێنە{% elif current_lang == 'ar' %}الصورة{% else %}Image{% endif %}</th>
+              <th>{{ L('کوردی') }}</th>
+              <th>{% if current_lang == 'ku' %}پۆل{% elif current_lang == 'ar' %}التصنيف{% else %}Category{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}سعر التكلفة{% elif current_lang == 'ar' %}سعر التكلفة{% else %}Cost Price{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}سعر البيع{% elif current_lang == 'ar' %}سعر البيع{% else %}Selling Price{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}الربح{% elif current_lang == 'ar' %}الربح{% else %}Profit{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}ئەنبار{% elif current_lang == 'ar' %}المخزون{% else %}Stock{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}باڕکۆد{% elif current_lang == 'ar' %}الباركود{% else %}Barcode{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}شوێن{% elif current_lang == 'ar' %}الظهور{% else %}Visibility{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}بار{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+              <th>{% if current_lang == 'ku' %}کردارەکان{% elif current_lang == 'ar' %}إجراءات{% else %}Actions{% endif %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in products %}
+            <tr data-category="{{ product.category_id or '' }}">
+              <td>{{ product.id }}</td>
+              <td>
+                {% if product.image %}
+                  <img src="{{ url_for('static', filename='images/products/' + product.image) }}" class="rounded img-ph">
+                {% else %}
+                  <div class="rounded d-flex align-items-center justify-content-center" style="width:50px;height:50px;background:var(--alp-kummel);">
+                    <i class="fas fa-box text-white"></i>
+                  </div>
+                {% endif %}
+              </td>
+              <td>{{ product.name_ku or '-' }}</td>
+              <td>
+                {% if product.category %}
+                  <span class="badge bg-secondary">{{ product.category.get_name(current_lang) }}</span>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td><strong>{{ "{:,.0f}".format(product.cost_price or 0) }}</strong> {{ t('iqd') }}</td>
+              <td><strong style="color:var(--alp-kummel);">{{ "{:,.0f}".format(product.price) }}</strong> {{ t('iqd') }}</td>
+              <td>
+                <strong class="{% if (product.price or 0) - (product.cost_price or 0) >= 0 %}text-success{% else %}text-danger{% endif %}">
+                  {{ "{:,.0f}".format((product.price or 0) - (product.cost_price or 0)) }}
+                </strong> {{ t('iqd') }}
+              </td>
+              <td>
+                {% set s = product.stock if product.stock is not none else 0 %}
+                {% if product.stock is none %}
+                  <span class="stock-badge bg-secondary text-white">∞</span>
+                {% else %}
+                  {% if s <= 0 %}
+                    <span class="stock-badge bg-danger text-white">{{ s }}</span>
+                  {% elif s < 5 %}
+                    <span class="stock-badge bg-warning text-dark">{{ s }}</span>
+                  {% else %}
+                    <span class="stock-badge bg-success text-white">{{ s }}</span>
+                  {% endif %}
+                {% endif %}
+              </td>
+              <td>
+                {% if product.barcode %}
+                  <code class="bg-light text-dark px-2 py-1 rounded" style="font-size: 11px;">{{ product.barcode }}</code>
+                  <button class="btn btn-sm btn-link p-0 ms-1" type="button"
+                          onclick="copyBarcode('{{ product.barcode }}')" title="Copy">
+                    <i class="fas fa-copy text-muted"></i>
+                  </button>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if product.show_in_website %}
+                  <span class="badge bg-info" title="{% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}">🌐</span>
+                {% endif %}
+                {% if product.show_in_pos %}
+                  <span class="badge bg-dark" title="POS">💻</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if product.is_active %}
+                  <span class="badge bg-success">{% if current_lang == 'ku' %}چالاک{% elif current_lang == 'ar' %}مفعل{% else %}Active{% endif %}</span>
+                {% else %}
+                  <span class="badge bg-secondary">{% if current_lang == 'ku' %}ناچالاک{% elif current_lang == 'ar' %}معطل{% else %}Inactive{% endif %}</span>
+                {% endif %}
+              </td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary edit-product" type="button"
+                        data-id="{{ product.id }}"
+                        data-name="{{ product.name_ku or product.name_ar or product.name_en or ('#' ~ product.id) }}"
+                        data-name-ku="{{ product.name_ku or '' }}"
+                        data-name-ar="{{ product.name_ar or '' }}"
+                        data-name-en="{{ product.name_en or '' }}"
+                        data-desc-ku="{{ product.description_ku or '' }}"
+                        data-desc-ar="{{ product.description_ar or '' }}"
+                        data-desc-en="{{ product.description_en or '' }}"
+                        data-category-id="{{ product.category_id or '' }}"
+                        data-cost-price="{{ product.cost_price or 0 }}"
+                        data-price="{{ product.price }}"
+                        data-stock="{{ product.stock }}"
+                        data-is-active="{{ 'true' if product.is_active else 'false' }}"
+                        data-show-in-website="{{ 'true' if product.show_in_website else 'false' }}"
+                        data-show-in-pos="{{ 'true' if product.show_in_pos else 'false' }}"
+                        data-barcode="{{ product.barcode or '' }}">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-warning toggle-product" type="button" data-id="{{ product.id }}">
+                  <i class="fas fa-power-off"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger delete-product" type="button"
+                        data-id="{{ product.id }}"
+                        data-name="{{ product.name_ku or product.name_ar or product.name_en or ('#' ~ product.id) }}">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="12" class="text-center py-5">
+                <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                <p class="text-muted">{% if current_lang == 'ku' %}هیچ بەرهەمێک نییە{% elif current_lang == 'ar' %}لا توجد منتجات{% else %}No products found{% endif %}</p>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADD PRODUCT MODAL ===== -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-plus-circle me-2"></i>
+          {% if current_lang == 'ku' %}زیادکردنی بەرهەمی نوێ{% elif current_lang == 'ar' %}إضافة منتج جديد{% else %}Add New Product{% endif %}
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="addProductForm" enctype="multipart/form-data">
+        <div class="modal-body">
+          <div class="row mb-3">
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}پۆل{% elif current_lang == 'ar' %}التصنيف{% else %}Category{% endif %} <span class="text-danger">*</span></label>
+              <select class="form-select" name="category_id" id="addCategoryId" required>
+                <option value="">-- {% if current_lang == 'ku' %}پۆل هەڵبژێرە{% elif current_lang == 'ar' %}اختر التصنيف{% else %}Select Category{% endif %} --</option>
+                {% for category in categories %}
+                  <option value="{{ category.id }}">{{ category.get_name(current_lang) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}سعر التكلفة{% elif current_lang == 'ar' %}سعر التكلفة{% else %}Cost Price{% endif %} ({{ t('iqd') }})</label>
+              <input type="number" class="form-control" name="cost_price" min="0" value="0" placeholder="200">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}سعر البيع{% elif current_lang == 'ar' %}سعر البيع{% else %}Selling Price{% endif %} ({{ t('iqd') }}) <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" name="price" required min="0" placeholder="250">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}ئەنبار{% elif current_lang == 'ar' %}المخزون{% else %}Stock{% endif %}</label>
+              <input type="number" class="form-control" name="stock" value="0" min="0">
+            </div>
+          </div>
+
+          <!-- ✅ حقل باركود الشركة في الأعلى - ADD -->
+          <div class="mb-3 p-3 rounded" style="background:var(--alp-ivory-deep); border:1px solid var(--alp-kummel);">
+            <label class="form-label fw-bold mb-1">
+              <i class="fas fa-barcode me-1" style="color:var(--alp-kummel);"></i>
+              {% if current_lang == 'ku' %}باڕکۆدی کۆمپانیا{% elif current_lang == 'ar' %}باركود الشركة{% else %}Company Barcode{% endif %}
+            </label>
+            <div class="input-group barcode-input-group">
+              <input type="text"
+                     class="form-control form-control-lg"
+                     name="barcode"
+                     id="addBarcodeInput"
+                     placeholder="{% if current_lang == 'ku' %}باڕکۆد بمسح یان بنووسە... (ئارەزوومەندانە){% elif current_lang == 'ar' %}امسح الباركود أو اكتبه... (اختياري){% else %}Scan or type barcode... (optional){% endif %}"
+                     autocomplete="off">
+              <span class="input-group-text fs-5">
+                <i class="fas fa-barcode"></i>
+              </span>
+            </div>
+            <small class="text-muted mt-1 d-block">
+              <i class="fas fa-info-circle me-1"></i>
+              {% if current_lang == 'ku' %}ئەگەر بەتاڵ بێت، باڕکۆدی ئۆتۆماتیکی دروست دەکرێت{% elif current_lang == 'ar' %}إذا تركته فارغاً سيتم توليد باركود تلقائياً{% else %}If empty, a barcode will be auto-generated{% endif %}
+            </small>
+          </div>
+
+          <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#add-tab-ku" type="button"> {{ L('کوردی *') }}</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#add-tab-ar" type="button"> {{ L('العربية') }}</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#add-tab-en" type="button"> English</button></li>
+          </ul>
+
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="add-tab-ku">
+              <div class="mb-3">
+                <label class="form-label">{{ L('ناوی بەرهەم (کوردی)') }} <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="name_ku" dir="rtl" required placeholder="ناوی بەرهەمەکە بە کوردی">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">{{ L('وەسف (کوردی)') }}</label>
+                <textarea class="form-control" name="description_ku" rows="2" dir="rtl" placeholder="وەسفی بەرهەمەکە بە کوردی"></textarea>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="add-tab-ar">
+              <div class="mb-3">
+                <label class="form-label">{{ L('اسم المنتج (العربية)') }}</label>
+                <input type="text" class="form-control" name="name_ar" dir="rtl" placeholder="اسم المنتج بالعربية">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">{{ L('الوصف (العربية)') }}</label>
+                <textarea class="form-control" name="description_ar" rows="2" dir="rtl" placeholder="وصف المنتج بالعربية"></textarea>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="add-tab-en">
+              <div class="mb-3">
+                <label class="form-label">Product Name (English)</label>
+                <input type="text" class="form-control" name="name_en" dir="ltr" placeholder="Product name in English">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Description (English)</label>
+                <textarea class="form-control" name="description_en" rows="2" dir="ltr" placeholder="Product description in English"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="row mt-3">
+            <div class="col-md-8">
+              <label class="form-label">{% if current_lang == 'ku' %}وێنەی بەرهەم{% elif current_lang == 'ar' %}صورة المنتج{% else %}Product Image{% endif %}</label>
+              <input type="file" class="form-control" name="image" accept="image/*">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+              <div class="form-check form-switch">
+                <input type="checkbox" class="form-check-input" name="is_active" id="addIsActive" checked>
+                <label class="form-check-label" for="addIsActive">{% if current_lang == 'ku' %}چالاک{% elif current_lang == 'ar' %}مفعل{% else %}Active{% endif %}</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="visibility-box mt-3">
+            <label class="form-label fw-bold mb-2">
+              <i class="fas fa-eye me-1"></i>
+              {% if current_lang == 'ku' %}شوێنی پیشاندان{% elif current_lang == 'ar' %}مكان الظهور{% else %}Visibility{% endif %}
+            </label>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="addShowInWebsite" name="show_in_website" checked>
+                  <label class="form-check-label" for="addShowInWebsite">
+                    🌐 {% if current_lang == 'ku' %}ماڵپەڕ (بۆ کڕیاران){% elif current_lang == 'ar' %}الموقع (للزبائن){% else %}Website (for customers){% endif %}
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="addShowInPos" name="show_in_pos" checked>
+                  <label class="form-check-label" for="addShowInPos">
+                    💻 {% if current_lang == 'ku' %}POS (بۆ کارمەندان){% elif current_lang == 'ar' %}POS (للموظفين){% else %}POS (for staff){% endif %}
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-info mt-3 mb-0">
+            <i class="fas fa-info-circle me-2"></i>
+            {% if current_lang == 'ku' %}تەنها کوردی پێویستە، زمانەکانی تر ئارەزوومەندانەن
+            {% elif current_lang == 'ar' %}الكردية مطلوبة فقط، اللغات الأخرى اختيارية
+            {% else %}Only Kurdish is required, other languages are optional{% endif %}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('cancel') }}</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>{{ t('save') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EDIT PRODUCT MODAL ===== -->
+<div class="modal fade" id="editProductModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title">
+          <i class="fas fa-edit me-2"></i>
+          {% if current_lang == 'ku' %}دەستکاری بەرهەم{% elif current_lang == 'ar' %}تعديل المنتج{% else %}Edit Product{% endif %}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="editProductForm" enctype="multipart/form-data">
+        <input type="hidden" name="product_id" id="editProductId">
+        <div class="modal-body">
+          <div class="row mb-3">
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}پۆل{% elif current_lang == 'ar' %}التصنيف{% else %}Category{% endif %} <span class="text-danger">*</span></label>
+              <select class="form-select" name="category_id" id="editCategoryId" required>
+                <option value="">-- {% if current_lang == 'ku' %}پۆل هەڵبژێرە{% elif current_lang == 'ar' %}اختر التصنيف{% else %}Select Category{% endif %} --</option>
+                {% for category in categories %}
+                  <option value="{{ category.id }}">{{ category.get_name(current_lang) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}سعر التكلفة{% elif current_lang == 'ar' %}سعر التكلفة{% else %}Cost Price{% endif %}</label>
+              <input type="number" class="form-control" name="cost_price" id="editCostPrice" min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}سعر البيع{% elif current_lang == 'ar' %}سعر البيع{% else %}Selling Price{% endif %} <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" name="price" id="editPrice" required min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">{% if current_lang == 'ku' %}ئەنبار{% elif current_lang == 'ar' %}المخزون{% else %}Stock{% endif %}</label>
+              <input type="number" class="form-control" name="stock" id="editStock" min="0">
+            </div>
+          </div>
+
+          <!-- ✅ حقل باركود الشركة - EDIT -->
+          <div class="mb-3 p-3 rounded" style="background:var(--alp-ivory-deep); border:1px solid var(--alp-kummel);">
+            <label class="form-label fw-bold mb-1">
+              <i class="fas fa-barcode me-1" style="color:var(--alp-kummel);"></i>
+              {% if current_lang == 'ku' %}باڕکۆد{% elif current_lang == 'ar' %}الباركود{% else %}Barcode{% endif %}
+            </label>
+            <div class="input-group barcode-input-group">
+              <input type="text"
+                     class="form-control form-control-lg"
+                     name="barcode"
+                     id="editBarcodeInput"
+                     placeholder="{% if current_lang == 'ku' %}باڕکۆد بمسح یان بنووسە...{% elif current_lang == 'ar' %}امسح الباركود أو اكتبه...{% else %}Scan or type barcode...{% endif %}"
+                     autocomplete="off">
+              <span class="input-group-text fs-5">
+                <i class="fas fa-barcode"></i>
+              </span>
+            </div>
+            <small class="text-muted mt-1 d-block">
+              <i class="fas fa-info-circle me-1"></i>
+              {% if current_lang == 'ku' %}باڕکۆدی کۆمپانیا بنووسە یان بمسح{% elif current_lang == 'ar' %}اكتب أو امسح باركود الشركة الأصلي{% else %}Type or scan the original company barcode{% endif %}
+            </small>
+          </div>
+
+          <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#edit-tab-ku" type="button"> {{ L('کوردی *') }}</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#edit-tab-ar" type="button"> {{ L('العربية') }}</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#edit-tab-en" type="button"> English</button></li>
+          </ul>
+
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="edit-tab-ku">
+              <div class="mb-3">
+                <label class="form-label">{{ L('ناوی بەرهەم (کوردی)') }} <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="name_ku" id="editNameKu" dir="rtl" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">{{ L('وەسف (کوردی)') }}</label>
+                <textarea class="form-control" name="description_ku" id="editDescKu" rows="2" dir="rtl"></textarea>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="edit-tab-ar">
+              <div class="mb-3">
+                <label class="form-label">{{ L('اسم المنتج (العربية)') }}</label>
+                <input type="text" class="form-control" name="name_ar" id="editNameAr" dir="rtl">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">{{ L('الوصف (العربية)') }}</label>
+                <textarea class="form-control" name="description_ar" id="editDescAr" rows="2" dir="rtl"></textarea>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="edit-tab-en">
+              <div class="mb-3">
+                <label class="form-label">Product Name (English)</label>
+                <input type="text" class="form-control" name="name_en" id="editNameEn" dir="ltr">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Description (English)</label>
+                <textarea class="form-control" name="description_en" id="editDescEn" rows="2" dir="ltr"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="row mt-3">
+            <div class="col-md-8">
+              <label class="form-label">{% if current_lang == 'ku' %}وێنەی نوێ (ئارەزوومەندانە){% elif current_lang == 'ar' %}صورة جديدة (اختياري){% else %}New Image (optional){% endif %}</label>
+              <input type="file" class="form-control" name="image" accept="image/*">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+              <div class="form-check form-switch">
+                <input type="checkbox" class="form-check-input" name="is_active" id="editIsActive">
+                <label class="form-check-label" for="editIsActive">{% if current_lang == 'ku' %}چالاک{% elif current_lang == 'ar' %}مفعل{% else %}Active{% endif %}</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="visibility-box mt-3">
+            <label class="form-label fw-bold mb-2">
+              <i class="fas fa-eye me-1"></i>
+              {% if current_lang == 'ku' %}شوێنی پیشاندان{% elif current_lang == 'ar' %}مكان الظهور{% else %}Visibility{% endif %}
+            </label>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="editShowInWebsite" name="show_in_website">
+                  <label class="form-check-label" for="editShowInWebsite">
+                    🌐 {% if current_lang == 'ku' %}ماڵپەڕ (بۆ کڕیاران){% elif current_lang == 'ar' %}الموقع (للزبائن){% else %}Website (for customers){% endif %}
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="editShowInPos" name="show_in_pos">
+                  <label class="form-check-label" for="editShowInPos">
+                    💻 {% if current_lang == 'ku' %}POS (بۆ کارمەندان){% elif current_lang == 'ar' %}POS (للموظفين){% else %}POS (for staff){% endif %}
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('cancel') }}</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>{{ t('save') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+  function dsBool(v) {
+    if (v === true || v === false) return v;
+    const s = (v ?? "").toString().trim().toLowerCase();
+    return (s === "true" || s === "1" || s === "yes" || s === "on");
+  }
+
+  window.copyBarcode = function(barcode) {
+    if (!barcode) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(barcode).then(() => {
+        alert('{% if current_lang == "ku" %}باڕکۆد کۆپی کرا{% elif current_lang == "ar" %}تم نسخ الباركود{% else %}Barcode copied{% endif %}');
+      }).catch(() => fallbackCopy(barcode));
+    } else {
+      fallbackCopy(barcode);
+    }
+  };
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    alert('{% if current_lang == "ku" %}باڕکۆد کۆپی کرا{% elif current_lang == "ar" %}تم نسخ الباركود{% else %}Barcode copied{% endif %}');
+  }
+
+  // ===== FILTER & SEARCH =====
+  // ===== FILTER & SEARCH =====
+  const searchInput = document.getElementById('searchProduct');
+
+  // ✅ استرجاع الفلتر والبحث بعد reload
+  const savedFilter = sessionStorage.getItem('productFilter') || 'all';
+  const savedSearch = sessionStorage.getItem('productSearch') || '';
+
+  if (searchInput) searchInput.value = savedSearch;
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    if (btn.dataset.filter === savedFilter) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      sessionStorage.setItem('productFilter', this.dataset.filter);
+      applyFilterAndSearch();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function() {
+      sessionStorage.setItem('productSearch', this.value);
+      applyFilterAndSearch();
+    });
+  }
+
+  function applyFilterAndSearch() {
+    const activeBtn = document.querySelector('.filter-btn.active');
+    const filter = activeBtn ? activeBtn.dataset.filter : 'all';
+    const q = (searchInput ? searchInput.value : '').toLowerCase();
+    document.querySelectorAll('#productsTable tbody tr[data-category]').forEach(row => {
+      const matchFilter = (filter === 'all' || row.dataset.category === filter);
+      const matchSearch = (!q || row.textContent.toLowerCase().includes(q));
+      row.style.display = (matchFilter && matchSearch) ? '' : 'none';
+    });
+  }
+
+  // ✅ تطبيق الفلتر المحفوظ عند التحميل
+  applyFilterAndSearch();
+
+  // ===== ADD PRODUCT =====
+  // ✅ فوكس تلقائي على حقل الباركود عند فتح المودال
+  document.getElementById('addProductModal').addEventListener('shown.bs.modal', function() {
+    document.getElementById('addBarcodeInput').focus();
+  });
+
+  const addForm = document.getElementById('addProductForm');
+  if (addForm) {
+    addForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const categorySelect = document.getElementById('addCategoryId');
+      if (!categorySelect.value) {
+        categorySelect.classList.add('is-invalid');
+        alert('{% if current_lang == "ku" %}تکایە پۆلێک هەڵبژێرە{% elif current_lang == "ar" %}الرجاء اختيار التصنيف{% else %}Please select a category{% endif %}');
+        return;
+      }
+      categorySelect.classList.remove('is-invalid');
+
+      const formData = new FormData(addForm);
+      formData.set('is_active', document.getElementById('addIsActive').checked ? '1' : '0');
+      formData.set('show_in_website', document.getElementById('addShowInWebsite').checked ? '1' : '0');
+      formData.set('show_in_pos', document.getElementById('addShowInPos').checked ? '1' : '0');
+
+      const btn = addForm.querySelector('button[type="submit"]');
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>...';
+
+      fetch('/admin/api/product', { method: 'POST', body: formData, credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(data => {
+          if (data.success) location.reload();
+          else {
+            alert('{% if current_lang == "ku" %}هەڵە{% elif current_lang == "ar" %}خطأ{% else %}Error{% endif %}: ' + (data.message || 'Error'));
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+          }
+        })
+        .catch(() => {
+          alert('{% if current_lang == "ku" %}هەڵەی پەیوەندی{% elif current_lang == "ar" %}خطأ في الاتصال{% else %}Connection error{% endif %}');
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+        });
+    });
+  }
+
+  // ===== EDIT PRODUCT =====
+  document.querySelectorAll('.edit-product').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.getElementById('editProductId').value = this.dataset.id || '';
+      document.getElementById('editNameKu').value = this.dataset.nameKu || '';
+      document.getElementById('editNameAr').value = this.dataset.nameAr || '';
+      document.getElementById('editNameEn').value = this.dataset.nameEn || '';
+      document.getElementById('editDescKu').value = this.dataset.descKu || '';
+      document.getElementById('editDescAr').value = this.dataset.descAr || '';
+      document.getElementById('editDescEn').value = this.dataset.descEn || '';
+      document.getElementById('editCategoryId').value = this.dataset.categoryId || '';
+      document.getElementById('editCostPrice').value = this.dataset.costPrice || 0;
+      document.getElementById('editPrice').value = this.dataset.price || 0;
+      document.getElementById('editStock').value = this.dataset.stock || 0;
+      document.getElementById('editIsActive').checked = dsBool(this.dataset.isActive);
+      document.getElementById('editShowInWebsite').checked = dsBool(this.dataset.showInWebsite);
+      document.getElementById('editShowInPos').checked = dsBool(this.dataset.showInPos);
+      // ✅ تحميل الباركود الحالي
+      document.getElementById('editBarcodeInput').value = this.dataset.barcode || '';
+
+      new bootstrap.Modal(document.getElementById('editProductModal')).show();
+    });
+  });
+
+  const editForm = document.getElementById('editProductForm');
+  if (editForm) {
+    editForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const productId = document.getElementById('editProductId').value;
+      const formData = new FormData(editForm);
+      formData.set('is_active', document.getElementById('editIsActive').checked ? '1' : '0');
+      formData.set('show_in_website', document.getElementById('editShowInWebsite').checked ? '1' : '0');
+      formData.set('show_in_pos', document.getElementById('editShowInPos').checked ? '1' : '0');
+
+      fetch(`/admin/api/product/${productId}`, { method: 'POST', body: formData, credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(data => {
+          if (data.success) location.reload();
+          else alert('{% if current_lang == "ku" %}هەڵە{% elif current_lang == "ar" %}خطأ{% else %}Error{% endif %}: ' + (data.message || 'Error'));
+        })
+        .catch(() => alert('{% if current_lang == "ku" %}هەڵەی پەیوەندی{% elif current_lang == "ar" %}خطأ في الاتصال{% else %}Connection error{% endif %}'));
+    });
+  }
+
+  // ===== TOGGLE =====
+  document.querySelectorAll('.toggle-product').forEach(btn => {
+    btn.addEventListener('click', function() {
+      fetch(`/admin/api/product/${this.dataset.id}/toggle`, { method: 'POST', credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(data => { if (data.success) location.reload(); else alert(data.message || 'Error'); })
+        .catch(() => alert('{% if current_lang == "ku" %}هەڵەی پەیوەندی{% elif current_lang == "ar" %}خطأ في الاتصال{% else %}Connection error{% endif %}'));
+    });
+  });
+
+  // ===== DELETE =====
+  document.querySelectorAll('.delete-product').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const name = this.dataset.name || ('#' + this.dataset.id);
+      const msg = `{% if current_lang == "ku" %}سڕینەوەی{% elif current_lang == "ar" %}حذف{% else %}Delete{% endif %} "${name}"?`;
+      if (!(await Alp.confirm(msg, { danger: true }))) return;
+      const id = this.dataset.id;
+      fetch(`/admin/api/product/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+        .then(async r => {
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && (data.success === true || Object.keys(data).length === 0)) {
+            location.reload();
+            return;
+          }
+          return fetch(`/admin/api/product/${id}?_method=DELETE`, { method: 'POST', credentials: 'same-origin' })
+            .then(r2 => r2.json())
+            .then(d2 => { if (d2.success) location.reload(); else alert(d2.message || 'Delete failed'); });
+        })
+        .catch(() => alert('{% if current_lang == "ku" %}هەڵەی پەیوەندی{% elif current_lang == "ar" %}خطأ في الاتصال{% else %}Connection error{% endif %}'));
+    });
+  });
+
+});
+</script>
+{% endblock %}

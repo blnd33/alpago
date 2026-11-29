@@ -1,0 +1,242 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('gaming_stations') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.station-card {
+    background: #fff;
+    border-radius: var(--alp-radius);
+    padding: 1.2rem;
+    box-shadow: none;
+    transition: transform 0.2s;
+    border-top: 4px solid var(--alp-espresso);
+}
+.station-card:hover { transform: none; }
+.station-card.ps { border-top-color: var(--alp-espresso); }
+.station-card.wheel { border-top-color: var(--alp-warning-ink); }
+.type-badge { font-size: 0.72rem; padding: 3px 8px; border-radius: var(--alp-radius); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-gamepad me-2" style="color:var(--alp-espresso);"></i>
+        {% if current_lang == 'ku' %}مەکینەکانی یاری
+        {% elif current_lang == 'ar' %}محطات الألعاب
+        {% else %}Gaming Stations{% endif %}
+    </h3>
+    <button class="btn" style="background:var(--alp-espresso);color:white;" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="fas fa-plus me-2"></i>
+        {% if current_lang == 'ar' %}إضافة محطة{% else %}Add Station{% endif %}
+    </button>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=True) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ 'danger' if cat == 'error' else cat }} alert-dismissible fade show">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    {% set pc_count = stations | selectattr('station_type','equalto','PC') | list | length %}
+    {% set ps_count = stations | selectattr('station_type','equalto','PlayStation') | list | length %}
+    {% set wheel_count = stations | selectattr('station_type','equalto','Wheel') | list | length %}
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex align-items-center">
+                <div class="icon me-3" style="background:rgba(58, 46, 37, 0.1);color:var(--alp-espresso);"><i class="fas fa-desktop"></i></div>
+                <div><div class="fw-bold fs-4">{{ pc_count }}</div><small class="text-muted">PCs</small></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex align-items-center">
+                <div class="icon me-3" style="background:rgba(58, 46, 37, 0.1);color:var(--alp-espresso);"><i class="fas fa-gamepad"></i></div>
+                <div><div class="fw-bold fs-4">{{ ps_count }}</div><small class="text-muted">PlayStations</small></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex align-items-center">
+                <div class="icon me-3" style="background:rgba(181, 157, 122, 0.1);color:var(--alp-warning-ink);"><i class="fas fa-car"></i></div>
+                <div><div class="fw-bold fs-4">{{ wheel_count }}</div><small class="text-muted">Wheel Games</small></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stations Grid -->
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>{% if current_lang == 'ar' %}الاسم{% else %}Name{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}النوع{% else %}Type{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}السعر/ساعة{% else %}Price/Hour{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الإجراءات{% else %}Actions{% endif %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in stations %}
+                <tr>
+                    <td>{{ s.id }}</td>
+                    <td class="fw-bold">
+                        <i class="{{ s.get_type_icon() }} me-2" style="color:{% if s.station_type=='PC' %}var(--alp-espresso){% elif s.station_type=='PlayStation' %}var(--alp-espresso){% else %}var(--alp-warning-ink){% endif %};"></i>
+                        {{ s.name }}
+                    </td>
+                    <td>
+                        <span class="badge type-badge" style="background:{% if s.station_type=='PC' %}rgba(58, 46, 37, 0.15);color:var(--alp-espresso){% elif s.station_type=='PlayStation' %}rgba(58, 46, 37, 0.15);color:var(--alp-espresso){% else %}rgba(181, 157, 122, 0.15);color:var(--alp-warning-ink){% endif %};">
+                            {{ s.get_type_label() }}
+                        </span>
+                    </td>
+                    <td>{{ "{:,.0f}".format(s.price_per_hour or 0) }} IQD</td>
+                    <td>
+                        {% if s.is_active %}
+                            <span class="badge bg-success">{% if current_lang == 'ar' %}فعّال{% else %}Active{% endif %}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{% if current_lang == 'ar' %}معطّل{% else %}Inactive{% endif %}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <button class="btn btn-sm btn-outline-primary"
+                                    onclick="openEditModal({{ s.id }}, '{{ s.name }}', '{{ s.station_type }}', {{ s.price_per_hour or 0 }}, {{ 'true' if s.is_active else 'false' }})">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('admin.toggle_gaming_station', station_id=s.id) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-sm {{ 'btn-outline-warning' if s.is_active else 'btn-outline-success' }}"
+                                        title="{{ L('تعطيل') if s.is_active else L('تفعيل') }}">
+                                    <i class="fas {{ 'fa-toggle-off' if s.is_active else 'fa-toggle-on' }}"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('admin.delete_gaming_station', station_id=s.id) }}"
+                                  data-alp-confirm="{% if current_lang == 'ar' %}هل تريد حذف هذه المحطة؟{% else %}Delete this station?{% endif %}" data-alp-danger style="display:inline;">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">
+                    {% if current_lang == 'ar' %}لا توجد محطات بعد{% else %}No stations yet{% endif %}
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background:var(--alp-espresso);color:white;border-radius: var(--alp-radius);">
+                <h5 class="modal-title"><i class="fas fa-plus me-2"></i>
+                    {% if current_lang == 'ar' %}إضافة محطة{% else %}Add Station{% endif %}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.add_gaming_station') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}الاسم{% else %}Name{% endif %}</label>
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. PC 15">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}النوع{% else %}Type{% endif %}</label>
+                        <select name="station_type" class="form-select" required>
+                            <option value="PC">PC</option>
+                            <option value="PlayStation">PlayStation</option>
+                            <option value="Wheel">Wheel Game</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}السعر بالساعة (IQD){% else %}Price per Hour (IQD){% endif %}</label>
+                        <input type="number" name="price_per_hour" class="form-control" value="5000" min="0" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                    </button>
+                    <button type="submit" class="btn" style="background:var(--alp-espresso);color:white;">
+                        <i class="fas fa-save me-2"></i>{% if current_lang == 'ar' %}حفظ{% else %}Save{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background:var(--alp-espresso);color:white;border-radius: var(--alp-radius);">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>
+                    {% if current_lang == 'ar' %}تعديل المحطة{% else %}Edit Station{% endif %}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}الاسم{% else %}Name{% endif %}</label>
+                        <input type="text" name="name" id="editName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}النوع{% else %}Type{% endif %}</label>
+                        <select name="station_type" id="editType" class="form-select" required>
+                            <option value="PC">PC</option>
+                            <option value="PlayStation">PlayStation</option>
+                            <option value="Wheel">Wheel Game</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{% if current_lang == 'ar' %}السعر بالساعة (IQD){% else %}Price per Hour (IQD){% endif %}</label>
+                        <input type="number" name="price_per_hour" id="editPrice" class="form-control" min="0" required>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="is_active" id="editActive" class="form-check-input" value="1">
+                        <label class="form-check-label" for="editActive">
+                            {% if current_lang == 'ar' %}فعّال{% else %}Active{% endif %}
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                    </button>
+                    <button type="submit" class="btn" style="background:var(--alp-espresso);color:white;">
+                        <i class="fas fa-save me-2"></i>{% if current_lang == 'ar' %}حفظ{% else %}Save{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openEditModal(id, name, type, price, isActive) {
+    document.getElementById('editForm').action = `/admin/gaming-stations/${id}/edit`;
+    document.getElementById('editName').value = name;
+    document.getElementById('editType').value = type;
+    document.getElementById('editPrice').value = price;
+    document.getElementById('editActive').checked = isActive;
+    new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+</script>
+{% endblock %}

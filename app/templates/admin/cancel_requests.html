@@ -1,0 +1,386 @@
+{% extends "admin/base_admin.html" %}
+
+{% block page_title %}{{ t('cancel_requests') }}{% endblock %}
+
+
+{% block extra_css %}
+<style>
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .page-header h2 {
+        font-size: 1.25rem;
+        font-weight: 500;
+        margin: 0;
+        color: var(--alp-ink);
+    }
+    .page-header p {
+        font-size: 0.78rem;
+        color: var(--alp-taupe-text);
+        margin: 2px 0 0 0;
+    }
+    .header-right { display: flex; gap: 8px; align-items: center; }
+
+    .cancel-card {
+        background: #fff;
+        border-radius: var(--alp-radius);
+        margin-bottom: 8px;
+        box-shadow: none;
+        border: 1px solid var(--alp-ivory-deep);
+        border-inline-end: 4px solid var(--alp-kummel);
+        overflow: hidden;
+        transition: all var(--alp-dur-fast) var(--alp-ease);
+    }
+    .cancel-card:hover {
+        box-shadow: none;
+        transform: none;
+    }
+
+    .card-row {
+        display: flex;
+        align-items: center;
+        padding: 10px 14px;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .col-customer { min-width: 160px; flex: 1.5; }
+    .c-name {
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: var(--alp-ink);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 2px;
+    }
+    .c-phone { font-size: 0.82rem; font-weight: 500; color: var(--primary-color, var(--alp-kummel)); }
+    .c-phone a { color: inherit; text-decoration: none; }
+    .c-time { font-size: 0.7rem; color: var(--alp-taupe); margin-top: 2px; }
+    .c-note {
+        font-size: 0.72rem;
+        color: var(--alp-warning-ink);
+        background: var(--alp-ivory-deep);
+        border-inline-end: 2px solid var(--alp-warning);
+        padding: 2px 7px;
+        border-radius: var(--alp-radius);
+        margin-top: 4px;
+        max-width: 220px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .col-info { display: flex; gap: 6px; flex-wrap: wrap; flex: 2; }
+    .chip {
+        background: var(--alp-ivory);
+        border-radius: var(--alp-radius);
+        padding: 4px 10px;
+        font-size: 0.78rem;
+        color: var(--alp-ink);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+    }
+    .chip i { color: var(--alp-taupe); font-size: 0.72rem; }
+    .chip.price { color: var(--alp-success); font-weight: 500; }
+    .chip.price i { color: var(--alp-success); }
+    .chip .disc {
+        background: var(--alp-success); color: #fff;
+        font-size: 0.6rem; padding: 1px 4px;
+        border-radius: var(--alp-radius); font-weight: 500;
+    }
+    .chip.source-tapane { background: var(--alp-warning-tint); color: var(--alp-warning-ink); }
+    .chip.source-website { background: var(--alp-espresso); color: var(--alp-espresso); }
+
+    .col-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+    .btn-xs {
+        border: none; border-radius: var(--alp-radius);
+        padding: 7px 12px; font-size: 0.78rem;
+        font-weight: 500; cursor: pointer;
+        display: flex; align-items: center; gap: 5px;
+        transition: all var(--alp-dur-fast) var(--alp-ease); text-decoration: none; white-space: nowrap;
+    }
+    .btn-xs:hover { transform: none; }
+    .bx-call   { background: var(--alp-ivory-deep); color: var(--alp-espresso); }
+    .bx-call:hover { background: var(--alp-espresso); color: #fff; }
+    .bx-approve { background: var(--alp-danger); color: #fff; box-shadow: none; }
+    .bx-approve:hover { background: var(--alp-danger); }
+    .bx-reject  { background: var(--alp-success); color: #fff; box-shadow: none; }
+    .bx-reject:hover { background: var(--alp-success-ink); }
+    .bx-details { background: var(--alp-ivory); color: var(--alp-espresso); border: 1px solid var(--alp-sand); }
+    .bx-details:hover { background: var(--alp-sand); }
+
+    .tapane-badge {
+        display: inline-flex; align-items: center; gap: 4px;
+        background: var(--alp-warning-tint); color: var(--alp-warning-ink);
+        border-radius: var(--alp-radius); padding: 2px 7px;
+        font-size: 0.68rem; font-weight: 500;
+        margin-top: 3px;
+    }
+
+    .empty-state {
+        text-align: center; padding: 60px 20px;
+        background: #fff; border-radius: var(--alp-radius);
+        box-shadow: none;
+    }
+    .empty-state i { font-size: 3rem; color: var(--alp-success); }
+    .empty-state h5 { margin-top: 14px; font-weight: 500; color: var(--alp-ink); }
+    .empty-state p { color: var(--alp-taupe-text); font-size: 0.85rem; }
+
+    /* Toast */
+    .toast-msg {
+        position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 9999;
+        padding: 12px 20px; border-radius: var(--alp-radius);
+        font-size: 0.88rem; font-weight: 500;
+        box-shadow: none;
+        animation: slideIn 0.3s ease;
+    }
+    .toast-success { background: var(--alp-success); color: #fff; }
+    .toast-error   { background: var(--alp-danger); color: #fff; }
+    .toast-info    { background: var(--alp-taupe); color: #fff; }
+    @keyframes slideIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="page-header">
+        <div>
+            <h2>
+                <i class="fas fa-times-circle text-danger me-2"></i>
+                {% if current_lang == 'ku' %}داواکارییەکانی هەڵوەشاندنەوە
+                {% elif current_lang == 'ar' %}طلبات الإلغاء
+                {% else %}Cancel Requests{% endif %}
+                {% if bookings %}
+                <span class="badge bg-danger ms-1" style="font-size:0.75rem;">{{ bookings|length }}</span>
+                {% endif %}
+            </h2>
+            <p>
+                {% if current_lang == 'ar' %}قرر قبول أو رفض كل طلب إلغاء{% if modules.tapane %} — سيتم إرسال القرار لـ Tapane تلقائياً{% endif %}
+                {% elif current_lang == 'ku' %}هەر داواکارییەک پەسەند یان ڕەت بکەرەوە{% if modules.tapane %} — بۆ Tapane دەنێردرێت{% endif %}
+                {% else %}Approve or reject each cancellation request{% if modules.tapane %}. Decisions sync to Tapane automatically{% endif %}.{% endif %}
+            </p>
+        </div>
+        <div class="header-right">
+            <a href="{{ url_for('admin.pending_bookings') }}" class="btn btn-outline-warning btn-sm">
+                <i class="fas fa-clock me-1"></i>
+                {% if current_lang == 'ar' %}الحجوزات المعلقة{% elif current_lang == 'ku' %}چاوەڕوانەکان{% else %}Pending Bookings{% endif %}
+            </a>
+        </div>
+    </div>
+
+    {% if bookings %}
+    <div class="bookings-list">
+        {% for booking in bookings %}
+        <div class="cancel-card" id="cancel-card-{{ booking.id }}">
+            <div class="card-row">
+
+                <div class="col-customer">
+                    <div class="c-name">
+                        <i class="fas fa-user text-secondary" style="font-size:0.75rem;"></i>
+                        {{ booking.customer_name }}
+                    </div>
+                    <div class="c-phone">
+                        <a href="tel:{{ booking.customer_phone }}">
+                            <i class="fas fa-phone me-1" style="font-size:0.7rem;"></i>{{ booking.customer_phone }}
+                        </a>
+                    </div>
+                    <div class="c-time">
+                        <i class="fas fa-clock me-1"></i>
+                        {{ booking.created_at.strftime('%Y-%m-%d %H:%M') if booking.created_at else '' }}
+                    </div>
+                    <!-- ✅ مصدر الحجز -->
+                    {% if booking.source == 'tapane' %}
+                    <div class="tapane-badge">
+                        <i class="fas fa-sync-alt"></i> Tapane
+                    </div>
+                    {% elif booking.source == 'website' %}
+                    <div class="tapane-badge" style="background:var(--alp-espresso);color:var(--alp-espresso);">
+                        <i class="fas fa-globe"></i> Website
+                    </div>
+                    {% endif %}
+                    {% if booking.notes %}
+                    <div class="c-note" title="{{ booking.notes }}">
+                        <i class="fas fa-sticky-note me-1"></i>{{ booking.notes }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-info">
+                    <div class="chip">
+                        <i class="fas fa-futbol"></i>
+                        {{ booking.stadium.name if booking.stadium else '-' }}
+                    </div>
+                    <div class="chip">
+                        <i class="fas fa-calendar"></i>
+                        {{ booking.display_date_str or '-' }}
+                    </div>
+                    <div class="chip">
+                        <i class="fas fa-clock"></i>
+                        {{ booking.start_time.strftime('%H:%M') if booking.start_time else '--' }}
+                        –
+                        {{ booking.end_time.strftime('%H:%M') if booking.end_time else '--' }}
+                    </div>
+                    <div class="chip price">
+                        <i class="fas fa-tag"></i>
+                        {% if booking.discount_percentage and booking.discount_percentage > 0 %}
+                            <span class="disc">-{{ booking.discount_percentage }}%</span>
+                        {% endif %}
+                        {{ "{:,.0f}".format(booking.final_price or 0) }} IQD
+                    </div>
+                </div>
+
+                <div class="col-actions">
+                    <a href="tel:{{ booking.customer_phone }}" class="btn-xs bx-call">
+                        <i class="fas fa-phone"></i>
+                        {% if current_lang == 'ar' %}اتصال{% elif current_lang == 'ku' %}پەیوەندی{% else %}Call{% endif %}
+                    </a>
+
+                    <!-- ✅ قبول الإلغاء → يلغي الحجز ويُرسل لـ Tapane -->
+                    <button class="btn-xs bx-approve"
+                            onclick="approveCancelRequest({{ booking.id }}, '{{ booking.customer_name }}', this)">
+                        <i class="fas fa-check"></i>
+                        {% if current_lang == 'ar' %}قبول الإلغاء{% elif current_lang == 'ku' %}پەسەند{% else %}Approve{% endif %}
+                    </button>
+
+                    <!-- ✅ رفض الإلغاء → يعيد الحجز لـ confirmed ويُرسل لـ Tapane -->
+                    <button class="btn-xs bx-reject"
+                            onclick="rejectCancelRequest({{ booking.id }}, '{{ booking.customer_name }}', this)">
+                        <i class="fas fa-undo"></i>
+                        {% if current_lang == 'ar' %}رفض الإلغاء{% elif current_lang == 'ku' %}ڕەت{% else %}Reject{% endif %}
+                    </button>
+
+                    <a href="{{ url_for('admin.booking_detail', booking_id=booking.id) }}" class="btn-xs bx-details">
+                        <i class="fas fa-eye"></i>
+                    </a>
+                </div>
+
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-check-circle"></i>
+        <h5>{% if current_lang == 'ar' %}لا توجد طلبات إلغاء{% elif current_lang == 'ku' %}هیچ داواکارییەکی هەڵوەشاندنەوە نییە{% else %}No Cancel Requests{% endif %}</h5>
+        <p>{% if current_lang == 'ar' %}جميع الحجوزات بخير ✅{% elif current_lang == 'ku' %}هەموو حجوزەکان باشن ✅{% else %}All bookings are fine ✅{% endif %}</p>
+        <a href="{{ url_for('admin.manage_bookings') }}" class="btn btn-outline-primary btn-sm mt-1">
+            <i class="fas fa-list me-1"></i>
+            {% if current_lang == 'ar' %}عرض كل الحجوزات{% else %}View All Bookings{% endif %}
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showToast(msg, type) { Alp.toast(String(msg), type === 'error' ? 'danger' : (type || 'success')); }
+function _legacyShowToast(msg, type = 'success') {
+    const t = document.createElement('div');
+    t.className = `toast-msg toast-${type}`;
+    t.innerHTML = `<i class="fas fa-${type === 'success' ? 'check' : type === 'error' ? 'times' : 'info'}-circle me-2"></i>${msg}`;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+}
+
+function removeCancelCard(bookingId) {
+    const card = document.getElementById(`cancel-card-${bookingId}`);
+    if (card) {
+        card.style.transition = 'all 0.3s ease';
+        card.style.opacity = '0';
+        card.style.transform = 'translateX(20px)';
+        setTimeout(() => {
+            card.remove();
+            // إذا لا يوجد cards، reload لإظهار empty state
+            if (!document.querySelector('.cancel-card')) {
+                setTimeout(() => location.reload(), 500);
+            }
+        }, 300);
+    }
+}
+
+// ✅ قبول الإلغاء — يستخدم route المخصص الذي يُرسل لـ Tapane
+async function approveCancelRequest(bookingId, customerName, btn) {
+    const confirmMsg = `{% if current_lang == 'ar' %}قبول إلغاء حجز{% else %}Approve cancel for{% endif %} "${customerName}"?\n{% if current_lang == 'ar' %}سيتم إلغاء الحجز.{% else %}The booking will be cancelled.{% endif %}`;
+    if (!(await Alp.confirm(confirmMsg))) return;
+
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    try {
+        const res = await fetch(`/admin/api/booking/${bookingId}/approve-cancel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin'
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Failed');
+        }
+
+        const tapaneMsg = data.tapane_synced
+            ? ' ✅ Tapane synced'
+            : (data.tapane_error ? ` ⚠️ Tapane: ${data.tapane_error}` : '');
+
+        showToast((data.message || '{% if current_lang == "ar" %}تم قبول الإلغاء{% else %}Cancel approved{% endif %}') + tapaneMsg, 'success');
+        removeCancelCard(bookingId);
+
+    } catch (err) {
+        showToast(err.message || '{% if current_lang == "ar" %}حدث خطأ{% else %}Error{% endif %}', 'error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+// ✅ رفض الإلغاء — يعيد الحجز لـ confirmed ويُرسل لـ Tapane
+async function rejectCancelRequest(bookingId, customerName, btn) {
+    const confirmMsg = `{% if current_lang == 'ar' %}رفض إلغاء حجز{% else %}Reject cancel for{% endif %} "${customerName}"?\n{% if current_lang == 'ar' %}سيبقى الحجز مؤكداً.{% else %}The booking stays confirmed.{% endif %}`;
+    if (!(await Alp.confirm(confirmMsg))) return;
+
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    try {
+        const res = await fetch(`/admin/api/booking/${bookingId}/reject-cancel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin'
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Failed');
+        }
+
+        const tapaneMsg = data.tapane_synced
+            ? ' ✅ Tapane synced'
+            : (data.tapane_error ? ` ⚠️ Tapane: ${data.tapane_error}` : '');
+
+        showToast((data.message || '{% if current_lang == "ar" %}تم رفض الإلغاء{% else %}Cancel rejected{% endif %}') + tapaneMsg, 'info');
+        removeCancelCard(bookingId);
+
+    } catch (err) {
+        showToast(err.message || '{% if current_lang == "ar" %}حدث خطأ{% else %}Error{% endif %}', 'error');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+// Auto-refresh كل 30 ثانية
+setInterval(() => location.reload(), 30000);
+</script>
+{% endblock %}

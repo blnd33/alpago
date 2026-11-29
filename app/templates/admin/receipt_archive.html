@@ -1,0 +1,511 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block page_title %}{{ t('receipt_archive') }}{% endblock %}
+
+
+{% block extra_css %}
+<style>
+  :root {
+    --ph: var(--alp-espresso);
+    --ph-light: var(--alp-ivory-deep);
+    --ph-mid: var(--alp-cream);
+    --green: var(--alp-success);
+    --red: var(--alp-danger);
+    --blue: var(--alp-espresso);
+    --gold: var(--alp-warning);
+    --border: var(--alp-sand);
+    --radius: var(--alp-radius);
+    --shadow: none;
+  }
+
+  /* ── HEADER ── */
+  .arch-header {
+    background: var(--alp-espresso);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    box-shadow: none;
+  }
+  .arch-header-left { display: flex; align-items: center; gap: 14px; }
+  .arch-header-icon {
+    width: 50px; height: 50px; border-radius: var(--alp-radius);
+    background: var(--ph-light);
+    border: 1px solid rgba(181, 157, 122, 0.30);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: var(--ph);
+  }
+  .arch-header-title { font-size: 19px; font-weight: 500; color: white; margin-bottom: 2px; }
+  .arch-header-sub   { font-size: 12px; color: rgba(255,255,255,0.55); }
+
+  /* ── STATS ── */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(4,1fr);
+    gap: 12px; margin-bottom: 18px;
+  }
+  .stat-card {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 16px 18px; box-shadow: none;
+    display: flex; align-items: center; gap: 12px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .stat-card:hover { transform: none; box-shadow: none; }
+  .stat-icon {
+    width: 44px; height: 44px; border-radius: var(--alp-radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .si-orange { background: var(--ph-light);            color: var(--ph); }
+  .si-green  { background: rgba(110, 127, 92, 0.10);       color: var(--green); }
+  .si-red    { background: rgba(154, 74, 60, 0.10);       color: var(--red); }
+  .si-blue   { background: rgba(58, 46, 37, 0.10);      color: var(--blue); }
+  .stat-label { font-size: 11px; color: var(--alp-taupe-text); margin-bottom: 3px; font-weight: 500; }
+  .stat-value {
+    font-size: 19px; font-weight: 500; color: var(--alp-espresso);
+    font-family: var(--alp-font-body); font-variant-numeric: tabular-nums;
+  }
+  .stat-value small { font-size: 10px; font-weight: 400; color: var(--alp-taupe); }
+
+  /* ── FILTERS ── */
+  .filter-card {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border); padding: 16px 20px;
+    margin-bottom: 16px; box-shadow: none;
+  }
+  .filter-title {
+    font-size: 11.5px; font-weight: 500; color: var(--alp-taupe);
+    text-transform: uppercase; letter-spacing: 0.7px;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+  }
+  .filter-title i { color: var(--ph); }
+  .filter-rows { display: flex; flex-direction: column; gap: 12px; }
+  .filter-row  { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-row-label {
+    font-size: 12px; font-weight: 500; color: var(--alp-taupe-text);
+    min-width: 80px; flex-shrink: 0;
+  }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 14px; border-radius: var(--alp-radius-pill);
+    border: 1.5px solid var(--border); background: var(--alp-ivory-deep);
+    font-size: 12px; font-weight: 500; color: var(--alp-taupe-text);
+    text-decoration: none; transition: all var(--alp-dur-fast) var(--alp-ease);
+    display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap; cursor: pointer;
+  }
+  .pill:hover { border-color: var(--ph); color: var(--ph); background: var(--ph-light); }
+  .pill.active { background: var(--ph); border-color: var(--ph); color: white; }
+  .filter-divider { height: 1px; background: var(--border); margin: 2px 0; }
+
+  .search-wrap { flex: 1; position: relative; min-width: 200px; }
+  .search-wrap i { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-start: 13px; color: var(--alp-taupe); font-size: 13px; }
+  .search-input {
+    width: 100%; padding: 8px 36px 8px 14px;
+    border: 1.5px solid var(--border); border-radius: var(--alp-radius-pill);
+    font-size: 13px; outline: none; background: var(--alp-ivory-deep);
+    transition: all var(--alp-dur-fast) var(--alp-ease); font-family: inherit;
+  }
+  .search-input:focus { border-color: var(--ph); background: white; }
+  .btn-search {
+    padding: 8px 18px; background: var(--ph); color: white;
+    border: none; border-radius: var(--alp-radius-pill); font-size: 12.5px;
+    font-weight: 500; cursor: pointer; transition: background 0.18s;
+    font-family: inherit;
+  }
+  .btn-search:hover { background: var(--alp-kummel); }
+  .btn-clear {
+    padding: 8px 13px; background: var(--alp-ivory-deep); color: var(--alp-taupe-text);
+    border: 1.5px solid var(--border); border-radius: var(--alp-radius-pill);
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    transition: all var(--alp-dur-fast) var(--alp-ease);
+  }
+  .btn-clear:hover { border-color: var(--red); color: var(--red); }
+
+  .custom-date-box {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 11px 14px; background: var(--ph-light);
+    border: 1.5px dashed rgba(181, 157, 122, 0.35);
+    border-radius: var(--alp-radius); margin-top: 4px;
+  }
+  .date-label { font-size: 12px; font-weight: 500; color: var(--ph); }
+  .date-input {
+    padding: 6px 11px; border: 1.5px solid var(--border);
+    border-radius: var(--alp-radius); font-size: 12.5px; outline: none;
+    background: white; transition: border-color 0.2s;
+  }
+  .date-input:focus { border-color: var(--ph); }
+  .btn-apply {
+    padding: 6px 15px; background: var(--green); color: white;
+    border: none; border-radius: var(--alp-radius); font-size: 12.5px;
+    font-weight: 500; cursor: pointer; font-family: inherit;
+  }
+
+  /* ── TABLE ── */
+  .table-card {
+    background: white; border-radius: var(--radius);
+    border: 1px solid var(--border); box-shadow: none; overflow: hidden;
+  }
+  .table-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; gap: 8px;
+  }
+  .table-card-title {
+    font-size: 14px; font-weight: 500; color: var(--alp-espresso);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .table-card-title i { color: var(--ph); }
+  .count-chip {
+    background: var(--ph-light); color: var(--ph);
+    border: 1px solid var(--ph-mid); padding: 3px 12px;
+    border-radius: var(--alp-radius); font-size: 12px; font-weight: 500;
+  }
+
+  .table-scroll { overflow-x: auto; }
+  table.arch {
+    width: 100%; border-collapse: collapse; font-size: 13px; min-width: 960px;
+  }
+  table.arch thead th {
+    background: var(--alp-ivory-deep); color: var(--alp-taupe-text);
+    padding: 11px 14px; font-size: 11px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    white-space: nowrap; text-align: start;
+    border-bottom: 2px solid var(--border);
+  }
+  table.arch tbody tr { border-bottom: 1px solid var(--alp-ivory-deep); transition: background 0.12s; }
+  table.arch tbody tr:last-child { border-bottom: none; }
+  table.arch tbody tr:hover { background: var(--alp-ivory-deep); }
+  table.arch td { padding: 11px 14px; vertical-align: middle; color: var(--alp-espresso); }
+
+  .cell-id    { font-size: 11.5px; font-weight: 500; color: var(--alp-taupe); }
+  .cell-date  { font-weight: 500; white-space: nowrap; }
+  .cell-time  { font-size: 12px; color: var(--alp-taupe-text); white-space: nowrap; }
+  .cell-muted { color: var(--alp-taupe); font-size: 12px; }
+  .cell-mono  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+  .bdg {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: var(--alp-radius);
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .bdg.stadium  { background: rgba(181, 157, 122, 0.10); color: var(--ph);    border: 1px solid rgba(181, 157, 122, 0.25); }
+  .bdg.table-s  { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.takeaway { background: rgba(181, 157, 122, 0.10); color: var(--gold);  border: 1px solid rgba(181, 157, 122, 0.25); }
+  .bdg.cash { background: rgba(110, 127, 92, 0.10);  color: var(--green); border: 1px solid rgba(110, 127, 92, 0.25); }
+  .bdg.card { background: rgba(58, 46, 37, 0.10); color: var(--blue);  border: 1px solid rgba(58, 46, 37, 0.25); }
+  .bdg.debt { background: rgba(154, 74, 60, 0.10);  color: var(--red);   border: 1px solid rgba(154, 74, 60, 0.25); }
+
+  .amount-main { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:14px; color:var(--ph); }
+  .amount-disc { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:12.5px; color:var(--red); }
+  .amount-grn  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-weight: 500; font-size:12.5px; color:var(--green); }
+  .duration-v  { font-family: var(--alp-font-body); font-variant-numeric: tabular-nums; font-size:12px; color:var(--blue); font-weight: 500; }
+
+  .btn-view {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px;
+    background: var(--ph-light); color: var(--ph);
+    border: 1px solid var(--ph-mid); border-radius: var(--alp-radius);
+    font-size: 11.5px; font-weight: 500;
+    text-decoration: none; transition: all var(--alp-dur-fast) var(--alp-ease);
+  }
+  .btn-view:hover { background: var(--ph); color: white; }
+
+  /* footer totals */
+  .table-footer {
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 8px; padding: 13px 20px;
+    border-top: 2px solid var(--border);
+    background: var(--alp-ivory-deep); flex-wrap: wrap;
+  }
+  .fc {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 16px; border-radius: var(--alp-radius-pill);
+    font-size: 12.5px; font-weight: 500;
+    border: 1.5px solid var(--border); background: white;
+  }
+  .fc-label { color: var(--alp-taupe-text); font-weight: 500; }
+  .fc.total { border-color: var(--ph-mid); background: var(--ph-light); }
+  .fc.disc  { border-color: rgba(154, 74, 60, 0.25); background: rgba(154, 74, 60, 0.05); }
+  .fc.net   { border-color: rgba(110, 127, 92, 0.25); background: rgba(110, 127, 92, 0.07); }
+  .fc.total .fc-val { color: var(--ph); }
+  .fc.disc  .fc-val { color: var(--red); }
+  .fc.net   .fc-val { color: var(--green); }
+
+  /* empty */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--alp-taupe-text); }
+  .empty-icon {
+    width: 68px; height: 68px; border-radius: var(--alp-radius);
+    background: var(--ph-light); color: var(--ph);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 28px; margin-bottom: 12px;
+  }
+  .empty-state h5 { font-size: 15px; font-weight: 500; color: var(--alp-espresso); margin-bottom: 5px; }
+  .empty-state p  { font-size: 13px; }
+
+  @media (max-width: 1024px) { .stats-row { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 600px)  { .stats-row { grid-template-columns: 1fr 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1400px;">
+
+  <!-- Header -->
+  <div class="arch-header">
+    <div class="arch-header-left">
+      <div class="arch-header-icon"><i class="fas fa-archive"></i></div>
+      <div>
+        <div class="arch-header-title">{{ L('أرشيف الفواتير') }}</div>
+        <div class="arch-header-sub">{{ L('سجل كامل لجميع الجلسات والمدفوعات') }}</div>
+      </div>
+    </div>
+    <a href="{{ url_for('pos.index') }}" class="btn btn-sm btn-outline-light">
+      <i class="fas fa-cash-register me-1"></i> {{ L('الذهاب للـ POS') }}
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon si-orange"><i class="fas fa-receipt"></i></div>
+      <div>
+        <div class="stat-label">{{ L('عدد الفواتير') }}</div>
+        <div class="stat-value">{{ count }} <small>{{ L('فاتورة') }}</small></div>
+      </div>
+    </div>
+    </div>
+
+  <!-- Filters -->
+  <form method="GET" action="{{ url_for('admin.receipt_archive') }}" id="filterForm">
+    <input type="hidden" name="period"       id="h_period"       value="{{ period }}">
+    <input type="hidden" name="session_type" id="h_session_type" value="{{ session_type }}">
+    <input type="hidden" name="payment"      id="h_payment"      value="{{ payment }}">
+
+    <div class="filter-card">
+      <div class="filter-title"><i class="fas fa-filter"></i> {{ L('خيارات التصفية') }}</div>
+      <div class="filter-rows">
+
+        <!-- Period -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-calendar me-1"></i> {{ L('الفترة') }}</div>
+          <div class="pills">
+            {% for p, icon, label in [
+              ('today',     'fas fa-sun',           L('اليوم')),
+              ('yesterday', 'fas fa-moon',          L('أمس')),
+              ('week',      'fas fa-calendar-week', L('7 أيام')),
+              ('month',     'fas fa-calendar',      L('الشهر')),
+              ('all',       'fas fa-infinity',      L('الكل')),
+              ('custom',    'fas fa-sliders',       L('مخصص'))
+            ] %}
+            <a href="{% if p != 'custom' %}{{ url_for('admin.receipt_archive', period=p, session_type=session_type, payment=payment, search=search) }}{% else %}#{% endif %}"
+               class="pill {{ 'active' if period == p }}"
+               {% if p == 'custom' %}onclick="toggleCustom(event)"{% endif %}>
+              <i class="{{ icon }}"></i> {{ label }}
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Custom date -->
+        <div id="customDateBox" style="{{ '' if period == 'custom' else 'display:none;' }}">
+          <div class="custom-date-box">
+            <span class="date-label">{{ L('من:') }}</span>
+            <input type="date" name="date_from" class="date-input" value="{{ date_from or '' }}">
+            <span class="date-label">{{ L('إلى:') }}</span>
+            <input type="date" name="date_to"   class="date-input" value="{{ date_to or '' }}">
+            <button type="submit" class="btn-apply"
+                    onclick="document.getElementById('h_period').value='custom'">
+              <i class="fas fa-check me-1"></i> {{ L('تطبيق') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-divider"></div>
+
+        <!-- Session type -->
+
+
+        <!-- Search -->
+        <div class="filter-row">
+          <div class="filter-row-label"><i class="fas fa-magnifying-glass me-1"></i> {{ L('بحث') }}</div>
+          <div class="search-wrap">
+            <i class="fas fa-search"></i>
+            <input type="text" name="search" class="search-input"
+                   placeholder="{{ L('اسم أو رقم هاتف الزبون...') }}"
+                   value="{{ search }}">
+          </div>
+          <button type="submit" class="btn-search">
+            <i class="fas fa-search me-1"></i> {{ L('بحث') }}
+          </button>
+          {% if search %}
+          <a href="{{ url_for('admin.receipt_archive', period=period, session_type=session_type, payment=payment) }}"
+             class="btn-clear">
+            <i class="fas fa-xmark"></i> {{ L('مسح') }}
+          </a>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+  </form>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-card-header">
+      <div class="table-card-title">
+        <i class="fas fa-list-ul"></i> {{ L('سجل الفواتير') }}
+        <span class="count-chip">{{ count }} نتيجة</span>
+      </div>
+    </div>
+
+    {% if sessions %}
+    <div class="table-scroll">
+      <table class="arch">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ L('التاريخ') }}</th>
+            <th>{{ L('الوقت') }}</th>
+            <th>{{ L('النوع') }}</th>
+            <th>{{ L('الموقع') }}</th>
+            <th>{{ L('الزبون') }}</th>
+            <th>{{ L('الهاتف') }}</th>
+            <th>{{ L('مدة اللعب') }}</th>
+            <th>{{ L('سعر اللعب') }}</th>
+            <th>{{ L('المنتجات') }}</th>
+            <th>{{ L('الخصم') }}</th>
+            <th>{{ L('الدفع') }}</th>
+            <th>{{ L('المُرجع') }}</th>
+            <th>{{ L('الصافي') }}</th>
+            <th>{{ L('الفاتورة') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sessions %}
+          {% set disc = (s.auto_discount or 0) + (s.manual_discount or 0) %}
+          {% set orders_total = s.get_orders_total() %}
+          <tr>
+            <td><span class="cell-id">#{{ '%05d' % s.id }}</span></td>
+            <td><span class="cell-date">{{ s.created_at.strftime('%Y-%m-%d') }}</span></td>
+            <td><span class="cell-time">{{ s.created_at.strftime('%H:%M') }}</span></td>
+            <td>
+              {% if s.session_type == 'stadium' %}
+                <span class="bdg stadium"><i class="fas fa-table-tennis-paddle-ball"></i> {{ L('ملعب') }}</span>
+              {% elif s.session_type == 'table' %}
+                <span class="bdg table-s"><i class="fas fa-utensils"></i> {{ L('طاولة') }}</span>
+              {% else %}
+                <span class="bdg takeaway"><i class="fas fa-bolt"></i> {{ L('سريع') }}</span>
+              {% endif %}
+            </td>
+            <td style="font-weight: 500; white-space:nowrap;">{{ s.get_location_name() }}</td>
+            <td style="font-weight: 500;">{{ s.customer_name or '—' }}</td>
+            <td>
+              {% if s.customer_phone %}
+                <span class="cell-mono" style="font-size:12px;direction:ltr;display:inline-block;">{{ s.customer_phone }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if s.session_type == 'stadium' and s.play_time_minutes %}
+                {% set h = (s.play_time_minutes // 60)|int %}
+                {% set m = (s.play_time_minutes % 60)|int %}
+                <span class="duration-v">{% if h %}{{ h }}س{% endif %}{% if m %} {{ m }}د{% endif %}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if s.play_time_price and s.play_time_price > 0 %}
+                <span class="cell-mono">{{ '{:,.0f}'.format(s.play_time_price) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if orders_total > 0 %}
+                <span class="amount-grn">{{ '{:,.0f}'.format(orders_total) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if disc > 0 %}
+                <span class="amount-disc">-{{ '{:,.0f}'.format(disc) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if s.payment_method == 'cash' %}
+                <span class="bdg cash"><i class="fas fa-money-bill-wave"></i> {{ L('نقدي') }}</span>
+              {% elif s.payment_method == 'card' %}
+                <span class="bdg card"><i class="fas fa-credit-card"></i> {{ L('بطاقة') }}</span>
+              {% elif s.payment_method == 'debt' %}
+                <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ L('دين') }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% set refunded = s.get_refunded_total() %}
+              {% if refunded > 0 %}
+                <span class="amount-disc">-{{ '{:,.0f}'.format(refunded) }}</span>
+              {% else %}<span class="cell-muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if s.has_returns %}
+                <div style="font-size:11px;color:var(--alp-taupe);text-decoration:line-through;font-family: var(--alp-font-body); font-variant-numeric: tabular-nums;">
+                  {{ '{:,.0f}'.format(s.total_amount or 0) }}
+                </div>
+              {% endif %}
+              <span class="amount-main">{{ '{:,.0f}'.format(s.get_net_total()) }}</span>
+              <small class="cell-muted"> IQD</small>
+            </td>
+            <td style="white-space:nowrap;">
+              <a href="{{ url_for('pos.receipt', session_id=s.id) }}"
+                 class="btn-view" target="_blank">
+                <i class="fas fa-receipt"></i> {{ L('عرض') }}
+              </a>
+              <a href="{{ url_for('admin.invoice_detail', session_id=s.id) }}"
+                 class="btn-view" style="margin-top:3px;">
+                <i class="fas fa-rotate-left"></i> {{ L('إرجاع') }}
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-footer">
+      <div class="fc disc">
+        <span class="fc-label">{{ L('الخصومات:') }}</span>
+        <span class="fc-val cell-mono">-{{ '{:,.0f}'.format(total_discount) }} IQD</span>
+      </div>
+      <div class="fc disc">
+        <span class="fc-label">{{ L('المُرجع:') }}</span>
+        <span class="fc-val cell-mono">-{{ '{:,.0f}'.format(total_refunded|default(0)) }} IQD</span>
+      </div>
+      <div class="fc net">
+        <span class="fc-label">{{ L('الصافي (بعد الخصم والإرجاع):') }}</span>
+        <span class="fc-val cell-mono">{{ '{:,.0f}'.format(total_revenue) }} IQD</span>
+      </div>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
+      <h5>{{ L('لا توجد فواتير') }}</h5>
+      <p>{{ L('لم يتم العثور على فواتير بهذه التصفية. جرّب تغيير الفترة أو النوع.') }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+function toggleCustom(e) {
+  e.preventDefault();
+  const box = document.getElementById('customDateBox');
+  const showing = box.style.display !== 'none';
+  box.style.display = showing ? 'none' : 'block';
+  document.querySelectorAll('.pill').forEach(p => {
+    if (p.textContent.trim().includes({{ L('مخصص')|tojson }}))
+      p.classList.toggle('active', !showing);
+  });
+  if (!showing) document.getElementById('h_period').value = 'custom';
+}
+</script>
+{% endblock %}

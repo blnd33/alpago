@@ -1,0 +1,219 @@
+# Alpago
+
+Website, court booking, admin panel and point of sale for **Alpago**, a padel venue in Duhok.
+Built on Flask. Developed by Coda Agency.
+
+| Area | URL | Who |
+|---|---|---|
+| Public website | `/` | Guests (currently an "opening soon" page; the full site is the next phase) |
+| Admin panel | `/admin` | Super admin, admin, staff (by permission) |
+| Point of sale | `/pos` | Anyone with the *Use the POS* permission |
+| Sign in | `/auth/login` | Staff accounts |
+
+---
+
+## Run it locally (Windows)
+
+Needs Python 3.10 or newer.
+
+```powershell
+py -3.10 -m venv .venv
+```
+```powershell
+.venv\Scripts\pip install -r requirements.txt
+```
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and set:
+
+- `SECRET_KEY`: generate one with `py -c "import secrets; print(secrets.token_hex(32))"`
+- `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD`: the first super admin. If you leave the password empty, a random one is printed once in the terminal on first start.
+
+Then start the app:
+
+```powershell
+.venv\Scripts\python run.py
+```
+
+On first start, `run.py` creates `instance/alpago.db`, applies the migrations and seeds:
+
+- default settings (all optional modules off except Training);
+- the super admin;
+- three demo courts, six lounge tables and a placeholder coach.
+
+Open http://127.0.0.1:5000/admin and sign in.
+
+To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
+
+---
+
+## What's inside
+
+**Admin panel**
+- Dashboard: today's stats, a per-court timeline, what needs attention, and live activity.
+- Bookings: pending approvals, cancellation requests, the full booking list and booking detail.
+- Courts (photos, type, features, order, visibility), coaches, lounge tables.
+- Products, categories and barcode labels.
+- Invoices with returns and exchanges, receipt archive, reports, expenses and manual debts.
+- Users and permissions (super admin only), and site settings.
+
+**POS**
+- Court and table sessions with a live play timer.
+- Quick sale, barcode scanning, discounts.
+- Cash, card or debt payment.
+- 80 mm thermal receipts.
+
+**Bookings**
+- Every booking gets a code such as `ALP-7K2M9Q`.
+- Approving or rejecting a booking pushes a notification to the guest if they subscribed. Otherwise the admin is offered a prefilled WhatsApp message.
+- Bookings after midnight belong to the previous venue day: with closing set to 01:00, a 00:00 slot counts as tonight.
+
+**Optional modules** (Admin → Settings → Modules):
+
+| Module | Default | Notes |
+|---|---|---|
+| Store | Off | Online shop and orders |
+| Gaming | Off | Gaming stations and their bookings |
+| Tapane | Off | Sync with the Tapane booking platform. Also needs `TAPANE_*` in `.env` |
+| Google Sheets | Off | Copies confirmed bookings to a sheet. Also needs `GOOGLE_SHEETS_WEBHOOK_URL` |
+| Training | On | Coach training requests |
+
+When a module is off, its menu items are hidden and its pages return 404.
+
+**Roles**
+
+| Role | Access |
+|---|---|
+| Super admin | Everything, including users. Cannot be locked out by permissions. |
+| Admin | Per-permission: dashboard, bookings, courts, products, orders, reports, settings, POS |
+| Staff | Usually only *Use the POS*. Signs in straight to the POS floor. |
+
+**Languages.** English (default), Arabic and Kurdish (Badini) are available, with right-to-left layouts for Arabic and Kurdish. The Kurdish strings need a review by a native speaker:
+- `app/translations_admin.py`
+- the `KU` table in `app/translations_legacy.py`
+
+Until that table is filled, inherited POS and finance screens fall back to Arabic for Kurdish users.
+
+**Security**
+- CSRF protection on every form and API call.
+- Sign-in is rate limited.
+- Permission checks on every admin and POS route.
+- Secure headers.
+- Destructive actions are POST only and ask for confirmation.
+
+---
+
+## Design system
+
+The "quiet luxury" tokens, fonts and components live in `app/static/css`:
+
+| File | Purpose |
+|---|---|
+| `tokens.css` | Colours, type, spacing, motion (respects reduced motion) |
+| `fonts.css` | Self-hosted Jost, Cormorant Garamond, IBM Plex Sans Arabic, Noto Naskh Arabic |
+| `alpago.css` | Buttons, fields, cards, pills, tables, loaders, splash, toasts, dialogs |
+| `bs-theme.css` | Re-skins Bootstrap (kept for grid and JS only) |
+| `admin.css` / `pos.css` | Admin shell and POS screens |
+| `icons.css` | Generated Lucide icon subset |
+
+`app/static/js/alp.js` provides:
+- the progress bar and skeleton loaders;
+- toasts and `Alp.confirm()`;
+- `data-alp-confirm` for forms and links;
+- CSRF handling for `fetch`/XHR/forms.
+
+After adding icons to templates, regenerate the subset:
+
+```powershell
+.venv\Scripts\python tools/build_icons.py
+```
+
+App icons and the favicon come from `tools/make_icons.py`. Replace them when the final logo arrives.
+
+---
+
+## Tests
+
+```powershell
+.venv\Scripts\python tests/smoke_admin.py
+```
+
+The test runs on a throwaway copy of the database. It:
+- renders every admin and POS page in English, Arabic and Kurdish;
+- checks that staff and anonymous users are kept out;
+- exercises the main POST flows.
+
+---
+
+## Deploy to a Linux VPS (Ubuntu)
+
+One-time server setup, as root:
+
+```bash
+adduser --disabled-password deployer && usermod -aG www-data deployer
+apt install -y python3-venv python3-pip nginx git certbot python3-certbot-nginx
+mkdir -p /srv/alpago && chown deployer:www-data /srv/alpago
+# let the deploy script restart the service without a password
+echo 'deployer ALL=NOPASSWD: /usr/bin/systemctl restart alpago, /usr/bin/journalctl -u alpago *' > /etc/sudoers.d/alpago
+```
+
+As `deployer`:
+
+```bash
+git clone <repo-url> /srv/alpago && cd /srv/alpago
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env   # set FLASK_ENV_NAME=production, SECRET_KEY, SEED_ADMIN_*, SESSION_COOKIE_SECURE=true
+FLASK_ENV_NAME=production .venv/bin/flask --app wsgi db upgrade
+FLASK_ENV_NAME=production .venv/bin/flask --app wsgi seed
+```
+
+Back as root, install the service and the site:
+
+```bash
+cp /srv/alpago/deploy/alpago.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now alpago
+cp /srv/alpago/deploy/nginx-alpago.conf /etc/nginx/sites-available/alpago   # edit the domain
+ln -s /etc/nginx/sites-available/alpago /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
+certbot --nginx -d alpago.iq -d www.alpago.iq
+```
+
+Gunicorn runs a single worker with 8 threads, so the booking-reminder scheduler only runs once.
+SQLite (`instance/alpago.db`) is fine for one venue. For MySQL:
+- set `DATABASE_URL`;
+- uncomment `mysqlclient` in `requirements.txt`.
+
+**Automatic deploys.** `.github/workflows/deploy.yml` runs on every push to `main`:
+1. Runs the smoke test on a fresh database.
+2. SSHes into the server and runs `deploy/deploy.sh`: pull, install, migrate, seed, restart.
+
+It needs three repository secrets:
+- `VPS_HOST`
+- `VPS_USER` (`deployer`)
+- `VPS_SSH_KEY` (a private key whose public half is in `~deployer/.ssh/authorized_keys`)
+
+**Backups.** Copy `instance/alpago.db` (and `app/static/uploads/`) off the server daily.
+For example, from cron: `sqlite3 /srv/alpago/instance/alpago.db ".backup '/var/backups/alpago-$(date +\%F).db'"`.
+
+---
+
+## Project layout
+
+```
+app/
+  __init__.py            app factory, modules, language, CSRF, errors
+  config.py              development / production / testing settings
+  models/                SQLAlchemy models (bookings, courts, POS, products, users, settings…)
+  routes/                main, auth, admin, pos, booking, store, tapane blueprints
+  services/              web push, reminders, Google Sheets, Tapane
+  utils/                 venue hours, formatting, permissions, rate limiting
+  translations*.py       en / ar / ku strings
+  templates/             admin/, pos/, auth/, main/, partials/, errors/
+  static/                css, js, fonts, icons, sw.js, manifests, uploads/
+migrations/              Alembic history (fresh for Alpago)
+deploy/                  deploy.sh, systemd unit, nginx site
+tests/smoke_admin.py     smoke test
+tools/                   icon and template build scripts
+run.py / wsgi.py / seed.py
+```

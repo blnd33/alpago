@@ -1,0 +1,265 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('dashboard') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow" id="dashDate">{{ timeline.day.strftime('%A, %d %B %Y') }}</span>
+    <h1 id="dashGreeting">{{ t('good_evening') }}, {{ current_user.username }}.</h1>
+    <p>
+      {% if pending_bookings %}
+        <a href="{{ url_for('admin.pending_bookings') }}">{{ t('dash_waiting_one') if pending_bookings == 1 else t('dash_waiting_many').replace('{n}', pending_bookings|string) }}</a> ·
+      {% endif %}
+      {{ t('dash_on_court').replace('{n}', timeline.count|string) }}
+    </p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.pending_bookings') }}"><i class="icon-hourglass"></i> {{ t('pending_bookings') }}</a>
+    {% if current_user.has_perm('can_use_pos') %}
+    <a class="btn btn-primary" href="{{ url_for('pos.index') }}"><i class="icon-monitor-check"></i> {{ t('pos') }}</a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="alp-stats" aria-label="Today">
+  <div class="alp-stat">
+    <div class="alp-stat__label">{{ t('today_bookings') }}</div>
+    <div class="alp-stat__value" id="statTodayBookings">{{ today_bookings }}</div>
+    <div class="alp-stat__meta">{{ t('dash_in_hours').replace('{n}', timeline.count|string) }}</div>
+  </div>
+  <div class="alp-stat">
+    <div class="alp-stat__label">{{ t('awaiting_approval') }}</div>
+    <div class="alp-stat__value" id="statPending">{{ pending_bookings_count }}</div>
+    <div class="alp-stat__meta"><a href="{{ url_for('admin.pending_bookings') }}">{{ t('view_all') }} →</a></div>
+  </div>
+  <div class="alp-stat">
+    <div class="alp-stat__label">{{ t('today_revenue') }}</div>
+    <div class="alp-stat__value"><span id="statTodayRevenue">{{ today_revenue|iqd(unit=False) }}</span><small>{{ 'IQD' if current_lang == 'en' else 'د.ع' }}</small></div>
+    <div class="alp-stat__meta">{{ t('dash_rev_meta') }}</div>
+  </div>
+  {% if modules.store %}
+  <div class="alp-stat">
+    <div class="alp-stat__label">{{ t('store_revenue') }}</div>
+    <div class="alp-stat__value"><span id="statStoreRevenue">{{ store_revenue|iqd(unit=False) }}</span><small>{{ 'IQD' if current_lang == 'en' else 'د.ع' }}</small></div>
+    <div class="alp-stat__meta"><span id="statTotalOrders">{{ total_orders }}</span> orders · {{ pending_orders }} pending</div>
+  </div>
+  {% else %}
+  <div class="alp-stat">
+    <div class="alp-stat__label">{{ t('total_bookings') }}</div>
+    <div class="alp-stat__value" id="statTotalBookings">{{ total_bookings }}</div>
+    <div class="alp-stat__meta">{{ total_revenue|iqd }} lifetime</div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Today's courts: read-only timeline -->
+<div class="alp-section-title">
+  <div>
+    <h2>{{ t('court_timeline') }}</h2>
+    <p class="alp-muted mb-0 small">{{ t('timeline_hint') }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="-1" aria-label="Previous day"><i class="icon-chevron-left"></i></button>
+    <input type="date" class="form-control form-control-sm" id="tlDate" value="{{ timeline.day.isoformat() }}" style="width:auto" aria-label="Day">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="1" aria-label="Next day"><i class="icon-chevron-right"></i></button>
+  </div>
+</div>
+
+<div class="alp-timeline" id="timeline" aria-live="polite">
+  {% if timeline.courts %}
+  <div class="alp-timeline__grid" style="--cols: {{ timeline.hours|length }}">
+    <div class="alp-timeline__corner"></div>
+    {% for h in timeline.hours %}
+      <div class="alp-timeline__hour {{ 'is-now' if loop.index0 == timeline.now_index }}">{{ h|hour }}</div>
+    {% endfor %}
+    {% for court in timeline.courts %}
+      {% set row = loop.index + 1 %}
+      <div class="alp-timeline__court" style="grid-row: {{ row }}; grid-column: 1">{{ court.name }}<small>{{ court.court_type or '' }}</small></div>
+      {% for h in timeline.hours %}
+        <div class="alp-timeline__cell {{ 'is-now' if loop.index0 == timeline.now_index }}" style="grid-row: {{ row }}; grid-column: {{ loop.index + 1 }}"></div>
+      {% endfor %}
+      {% for b in timeline.blocks[court.id] %}
+        <a class="alp-timeline__block is-{{ b.status }}" href="{{ url_for('admin.booking_detail', booking_id=b.id) }}"
+           style="grid-row: {{ row }}; grid-column: {{ b.start + 2 }} / span {{ b.span }}"
+           title="{{ b.name }} · {{ b.label }} · {{ b.status }}">
+          <strong>{{ b.name }}</strong><span>{{ b.label }}</span>
+        </a>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="alp-empty"><i class="icon-land-plot"></i>{{ t('no_courts') }}
+      {% if current_user.has_perm('can_manage_stadiums') %}<a href="{{ url_for('admin.manage_stadiums') }}">{{ t('dash_add_court') }} →</a>{% endif %}</div>
+  {% endif %}
+</div>
+<div class="alp-timeline__legend">
+  <span><i></i>{{ t('confirmed') }}</span>
+  <span><i class="is-pending"></i>{{ t('pending') }}</span>
+  <span><i class="is-pending_cancel"></i>{{ t('cancel_requests') }}</span>
+  <span><i class="is-free"></i>{{ t('free') }}</span>
+</div>
+
+<div class="row g-4 mt-2">
+  <div class="col-xl-7">
+    <div class="alp-section-title"><h2>{{ t('needs_attention') }}</h2>
+      <a class="alp-link" href="{{ url_for('admin.pending_bookings') }}">{{ t('view_all') }} <span class="alp-arrow">→</span></a></div>
+    <div class="card">
+      {% if pending_booking_list %}
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>{{ t('code') }}</th><th>{{ t('customer') }}</th><th>{{ t('court') }}</th><th>{{ t('date') }}</th><th class="text-end">{{ t('amount') }}</th></tr></thead>
+          <tbody>
+          {% for b in pending_booking_list %}
+            <tr>
+              <td><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="alp-num">{{ b.code }}</a></td>
+              <td>{{ b.customer_name }}<div class="small alp-muted">{{ b.customer_phone }}</div></td>
+              <td>{{ b.stadium.name if b.stadium else '—' }}</td>
+              <td class="alp-num">{{ b.display_date_str }}<div class="small alp-muted">{{ b.start_time.strftime('%H:%M') if b.start_time }}–{{ b.end_time.strftime('%H:%M') if b.end_time }}</div></td>
+              <td class="text-end alp-num">{{ b.final_price|iqd }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="alp-empty"><i class="icon-circle-check"></i>{{ t('dash_nothing_waiting') }}</div>
+      {% endif %}
+    </div>
+
+    <div class="alp-section-title"><h2>{{ t('recent_bookings') }}</h2>
+      <a class="alp-link" href="{{ url_for('admin.manage_bookings') }}">{{ t('view_all') }} <span class="alp-arrow">→</span></a></div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>{{ t('code') }}</th><th>{{ t('customer') }}</th><th>{{ t('court') }}</th><th>{{ t('date') }}</th><th>{{ t('status') }}</th></tr></thead>
+          <tbody id="recentBookingsBody">
+          {% for b in recent_bookings %}
+            <tr>
+              <td><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="alp-num">{{ b.code }}</a></td>
+              <td>{{ b.customer_name }}</td>
+              <td>{{ b.stadium.name if b.stadium else '—' }}</td>
+              <td class="alp-num">{{ b.display_date_str }}</td>
+              <td><span class="alp-pill alp-pill--{{ b.status }}">{{ b.get_status_text(current_lang) }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5"><div class="alp-empty">{{ t('no_bookings') }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if modules.store %}
+    <div class="alp-section-title"><h2>{{ t('recent_orders') }}</h2>
+      <a class="alp-link" href="{{ url_for('admin.manage_orders') }}">{{ t('view_all') }} <span class="alp-arrow">→</span></a></div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead><tr><th>#</th><th>{{ t('customer') }}</th><th class="text-end">{{ t('amount') }}</th><th>{{ t('status') }}</th></tr></thead>
+          <tbody>
+          {% for o in recent_orders %}
+            <tr>
+              <td><a href="{{ url_for('admin.order_detail', order_id=o.id) }}">#{{ o.id }}</a></td>
+              <td>{{ o.customer_name }}</td>
+              <td class="text-end alp-num">{{ o.total_price|iqd }}</td>
+              <td><span class="alp-pill alp-pill--{{ o.status }}">{{ o.status }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4"><div class="alp-empty">{{ t('no_orders') }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-5">
+    <div class="alp-section-title"><h2>{{ t('activity_today') }}</h2>
+      <span class="alp-pill alp-pill--success" id="liveIndicator">{{ t('dash_live') }}</span></div>
+    <div class="card"><div class="card-body">
+      <ul class="alp-activity" id="activityList">
+        {% for log in today_logs %}
+          <li>
+            <time>{{ log.created_at.strftime('%H:%M') if log.created_at }}</time>
+            <div>{{ log.title or log.action }}<small>{{ log.note or '' }}</small></div>
+            <span class="small alp-muted">{{ log.user.username if log.user else '—' }}</span>
+          </li>
+        {% else %}
+          <li class="d-block"><div class="alp-empty"><i class="icon-history"></i>{{ t('dash_no_activity') }}</div></li>
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  // Greeting by local time
+  var h = new Date().getHours();
+  var g = h < 12 ? {{ t('good_morning')|tojson }} : (h < 18 ? {{ t('good_afternoon')|tojson }} : {{ t('good_evening')|tojson }});
+  document.getElementById('dashGreeting').textContent = g + ', ' + {{ current_user.username|tojson }} + '.';
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'pending_cancel': t('cancel_requests')}|tojson }};
+
+  // ---- Timeline (date navigation + periodic refresh) ----
+  var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate');
+  var hourFmt = function (h) { return (h < 10 ? '0' : '') + h + ':00'; };
+  function renderTimeline(d) {
+    if (!d.courts.length) return;
+    var cols = d.hours.length, html = '<div class="alp-timeline__grid" style="--cols:' + cols + '"><div class="alp-timeline__corner"></div>';
+    d.hours.forEach(function (h, i) { html += '<div class="alp-timeline__hour' + (i === d.now_index ? ' is-now' : '') + '">' + hourFmt(h) + '</div>'; });
+    d.courts.forEach(function (c, ci) {
+      var row = ci + 2;
+      html += '<div class="alp-timeline__court" style="grid-row:' + row + ';grid-column:1">' + esc(c.name) + '</div>';
+      for (var i = 0; i < cols; i++) html += '<div class="alp-timeline__cell' + (i === d.now_index ? ' is-now' : '') + '" style="grid-row:' + row + ';grid-column:' + (i + 2) + '"></div>';
+      c.blocks.forEach(function (b) {
+        html += '<a class="alp-timeline__block is-' + b.status + '" href="/admin/booking/' + b.id + '" style="grid-row:' + row +
+          ';grid-column:' + (b.start + 2) + ' / span ' + b.span + '" title="' + esc(b.name + ' · ' + b.label + ' · ' + (STATUS[b.status] || b.status)) +
+          '"><strong>' + esc(b.name) + '</strong><span>' + esc(b.label) + '</span></a>';
+      });
+    });
+    tl.innerHTML = html + '</div>';
+  }
+  function loadTimeline(silent) {
+    if (!silent) tl.innerHTML = '<div style="padding:18px 20px"><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span></div>';
+    fetch('{{ url_for('admin.timeline_api') }}?date=' + encodeURIComponent(dateInput.value), { alpSilent: !!silent })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.success) renderTimeline(d); });
+  }
+  dateInput.addEventListener('change', function () { loadTimeline(false); });
+  document.querySelectorAll('[data-tl-shift]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var d = new Date(dateInput.value + 'T12:00:00');
+      d.setDate(d.getDate() + Number(btn.dataset.tlShift));
+      dateInput.value = d.toISOString().slice(0, 10);
+      loadTimeline(false);
+    });
+  });
+  setInterval(function () { if (!document.hidden) loadTimeline(true); }, 60000);
+
+  // ---- Activity + recent bookings (live) ----
+  function refresh() {
+    if (document.hidden) return;
+    fetch('{{ url_for('admin.dashboard_live_data') }}', { alpSilent: true })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.success) return;
+        var list = document.getElementById('activityList');
+        list.innerHTML = d.today_logs.length ? d.today_logs.map(function (l) {
+          return '<li><time>' + esc((l.time || '').slice(0, 5)) + '</time><div>' + esc(l.title || l.action) +
+            '<small>' + esc(l.note || '') + '</small></div><span class="small alp-muted">' + esc(l.username) + '</span></li>';
+        }).join('') : '<li class="d-block"><div class="alp-empty"><i class="icon-history"></i>' + esc({{ t('dash_no_activity')|tojson }}) + '</div></li>';
+      })
+      .catch(function () {
+        var li = document.getElementById('liveIndicator');
+        li.className = 'alp-pill alp-pill--warning'; li.textContent = 'Offline';
+      });
+  }
+  setInterval(refresh, 15000);
+})();
+</script>
+{% endblock %}

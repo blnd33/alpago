@@ -1,0 +1,142 @@
+<!-- ========================================
+     ✅ ADD THIS TO YOUR reports.html
+     Add this section AFTER the "Manual Debts" section
+     and BEFORE the "Activity Log" section
+     ======================================== -->
+
+<!-- ✅ Expenses Section -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">
+          <i class="fas fa-wallet me-2" style="color: var(--alp-danger);"></i>
+          {{ L('المصاريف (Expenses)') }}
+        </h5>
+        <a href="{{ url_for('admin.manage_expenses', from=from_date, to=to_date) }}" class="btn btn-sm btn-danger">
+          <i class="fas fa-wallet me-2"></i>{{ L('إدارة المصاريف') }}
+        </a>
+      </div>
+
+      <!-- Expenses Summary -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <div class="alert alert-danger mb-0">
+            <small class="text-muted d-block">{{ L('إجمالي المصاريف') }}</small>
+            <h4 class="mb-0">{{ '{:,.0f}'.format(total_expenses) }} IQD</h4>
+            <small>{{ expense_count }} مصروف</small>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="alert alert-success mb-0">
+            <small class="text-muted d-block">{{ L('نقدي') }}</small>
+            <h5 class="mb-0">{{ '{:,.0f}'.format(expense_cash) }} IQD</h5>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="alert alert-info mb-0">
+            <small class="text-muted d-block">{{ L('بطاقة') }}</small>
+            <h5 class="mb-0">{{ '{:,.0f}'.format(expense_card) }} IQD</h5>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="alert alert-warning mb-0">
+            <small class="text-muted d-block">{{ L('عدد الفئات') }}</small>
+            <h5 class="mb-0">{{ expense_by_category|length }}</h5>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expenses by Category -->
+      {% if expense_by_category %}
+      <div class="mb-3">
+        <h6 class="text-muted mb-2">{{ L('التوزيع حسب الفئة:') }}</h6>
+        <div class="row g-2">
+          {% for category, amount in expense_by_category.items() %}
+          <div class="col-md-3">
+            <div class="alert alert-secondary mb-0">
+              <strong>{{ category }}</strong>
+              <div class="text-danger">{{ '{:,.0f}'.format(amount) }} IQD</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Recent Expenses Table -->
+      {% if expenses %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover">
+          <thead>
+            <tr>
+              <th>{{ L('التاريخ') }}</th>
+              <th>{{ L('الفئة') }}</th>
+              <th>{{ L('الوصف') }}</th>
+              <th>{{ L('المبلغ') }}</th>
+              <th>{{ L('الدفع') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for expense in expenses[:10] %}
+            <tr>
+              <td>{{ expense.date.strftime('%Y-%m-%d') }}</td>
+              <td><span class="badge bg-info">{{ expense.get_category_name() }}</span></td>
+              <td>{{ expense.description or '-' }}</td>
+              <td><strong class="text-danger">{{ '{:,.0f}'.format(expense.amount) }} IQD</strong></td>
+              <td>
+                {% if expense.payment_method == 'cash' %}
+                  <i class="fas fa-money-bill-wave text-success"></i>
+                {% else %}
+                  <i class="fas fa-credit-card text-info"></i>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if expenses|length > 10 %}
+        <div class="text-center">
+          <small class="text-muted">عرض 10 من {{ expenses|length }} مصروف</small>
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="text-center text-muted py-3">
+        <i class="fas fa-inbox fa-2x mb-2"></i>
+        <p class="mb-0">{{ L('لا توجد مصاريف في هذه الفترة') }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ✅ Net Profit Summary (Add this at the TOP of reports, after the filter) -->
+<div class="row mb-4">
+  <div class="col-md-4">
+    <div class="stat-card" style="background: var(--alp-success); color: white;">
+      <h6 class="mb-2">{{ L('💰 إجمالي الإيرادات') }}</h6>
+      <h2 class="mb-0">{{ '{:,.0f}'.format(total_revenue) }} IQD</h2>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="stat-card" style="background: var(--alp-danger); color: white;">
+      <h6 class="mb-2">{{ L('📉 إجمالي المصاريف') }}</h6>
+      <h2 class="mb-0">{{ '{:,.0f}'.format(total_expenses) }} IQD</h2>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="stat-card" style="background: {% if net_profit >= 0 %}var(--alp-espresso){% else %}var(--alp-warning){% endif %}; color: white;">
+      <h6 class="mb-2">{{ L('✅ صافي الربح') }}</h6>
+      <h2 class="mb-0">{{ '{:,.0f}'.format(net_profit) }} IQD</h2>
+      {% if net_profit < 0 %}
+      <small><i class="fas fa-exclamation-triangle me-1"></i>{{ L('خسارة') }}</small>
+      {% endif %}
+    </div>
+  </div>
+</div>

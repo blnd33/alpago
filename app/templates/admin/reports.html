@@ -1,0 +1,741 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}{{ t('reports') }}{% endblock %}
+{% block page_title %}{{ t('reports') }}{% endblock %}
+
+{% block content %}
+<!-- Date Filter -->
+<div class="table-card mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label">{% if current_lang == 'ku' %}لە بەرواری{% elif current_lang == 'ar' %}من تاريخ{% else %}From Date{% endif %}</label>
+            <input type="date" id="from-date" class="form-control" value="{{ from_date }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">{% if current_lang == 'ku' %}تا بەرواری{% elif current_lang == 'ar' %}إلى تاريخ{% else %}To Date{% endif %}</label>
+            <input type="date" id="to-date" class="form-control" value="{{ to_date }}">
+        </div>
+        <div class="col-md-3">
+            <button id="filter-btn" class="btn btn-primary">
+                <i class="fas fa-filter me-2"></i>{{ t('filter') }}
+            </button>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<li class="nav-item">
+    <a href="{{ url_for('admin.receipt_archive') }}"
+       class="nav-link {% if 'receipt_archive' in request.endpoint %}active{% endif %}">
+        <span><i class="fas fa-archive me-2"></i>{{ L('أرشيف الفواتير') }}</span>
+    </a>
+</li>
+
+<!-- ✅ REVENUE SOURCES BREAKDOWN (replaces single Total Revenue card) -->
+<div class="table-card mb-4" style="border-top: 4px solid var(--alp-success);">
+    <h6 class="text-muted mb-3">
+        <i class="fas fa-chart-pie me-2"></i>
+        {% if current_lang == 'ar' %}مصادر الإيرادات{% elif current_lang == 'ku' %}سەرچاوەکانی داهات{% else %}Revenue Sources{% endif %}
+    </h6>
+    <div class="row g-3">
+        <!-- POS Revenue -->
+        <div class="col-md-6">
+            <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-espresso); background: rgba(58, 46, 37, 0.06); border-radius: var(--alp-radius); padding: 16px;">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="icon-sm bg-opacity-10 text-purple me-2" style="background:rgba(58, 46, 37, 0.1); color:var(--alp-espresso); width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius);">
+                        <i class="fas fa-cash-register"></i>
+                    </div>
+                    <small class="text-muted fw-semibold">
+                        {% if current_lang == 'ar' %}إيرادات POS{% elif current_lang == 'ku' %}داهاتی POS{% else %}POS Revenue{% endif %}
+                    </small>
+                </div>
+                <h4 class="mb-0" style="color:var(--alp-espresso);">{{ "{:,.0f}".format(pos_revenue) }} {{ t('iqd') }}</h4>
+                <small class="text-muted">
+                    <i class="fas fa-money-bill-wave me-1 text-success"></i>{{ "{:,.0f}".format(pos_cash) }}
+                    &nbsp;|&nbsp;
+                    <i class="fas fa-credit-card me-1 text-info"></i>{{ "{:,.0f}".format(pos_card) }}
+                </small>
+
+                {% if (pos_refunded|default(0)) > 0 or (pos_exchanged|default(0)) > 0 %}
+                <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">
+                            {% if current_lang == 'ar' %}قبل الإرجاع{% elif current_lang == 'ku' %}پێش گەڕاندنەوە{% else %}Before returns{% endif %}
+                        </span>
+                        <span class="fw-bold">{{ "{:,.0f}".format(pos_gross_revenue|default(0)) }}</span>
+                    </div>
+                    {% if (pos_refunded|default(0)) > 0 %}
+                    <div class="d-flex justify-content-between text-danger">
+                        <span>
+                            <i class="fas fa-rotate-left me-1"></i>
+                            {% if current_lang == 'ar' %}قيمة الإرجاع{% elif current_lang == 'ku' %}گەڕاندنەوە{% else %}Refunded{% endif %}
+                            ({{ pos_returns_count|default(0) }})
+                        </span>
+                        <span class="fw-bold">-{{ "{:,.0f}".format(pos_refunded) }}</span>
+                    </div>
+                    {% endif %}
+                    {% if (pos_exchanged|default(0)) > 0 %}
+                    <div class="d-flex justify-content-between" style="color:var(--alp-espresso);">
+                        <span>
+                            <i class="fas fa-right-left me-1"></i>
+                            {% if current_lang == 'ar' %}منتجات الاستبدال{% elif current_lang == 'ku' %}ئاڵوگۆڕ{% else %}Exchanged in{% endif %}
+                        </span>
+                        <span class="fw-bold">+{{ "{:,.0f}".format(pos_exchanged) }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <a href="{{ url_for('admin.invoices', period='custom', date_from=from_date, date_to=to_date) }}"
+                   class="d-inline-block mt-2" style="font-size:12px; color:var(--alp-espresso); text-decoration:none;">
+                    <i class="fas fa-file-invoice-dollar me-1"></i>
+                    {% if current_lang == 'ar' %}عرض الفواتير{% elif current_lang == 'ku' %}بینینی پسووڵەکان{% else %}View invoices{% endif %}
+                </a>
+            </div>
+        </div>
+
+        <!-- Store / Order Revenue -->
+        <div class="col-md-6">
+            <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-kummel); background: rgba(181, 157, 122, 0.06); border-radius: var(--alp-radius); padding: 16px;">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="icon-sm bg-warning bg-opacity-10 text-warning me-2" style="width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius);">
+                        <i class="fas fa-shopping-bag"></i>
+                    </div>
+                    <small class="text-muted fw-semibold">
+                        {% if current_lang == 'ar' %}إيرادات المبيعات{% elif current_lang == 'ku' %}داهاتی فرۆشتن{% else %}Sales Revenue{% endif %}
+                    </small>
+                </div>
+                <h4 class="mb-0 text-warning">{{ "{:,.0f}".format(order_revenue) }} {{ t('iqd') }}</h4>
+                <small class="text-muted">{{ total_orders }}
+                    {% if current_lang == 'ar' %}طلب{% elif current_lang == 'ku' %}داواکاری{% else %}orders{% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Visual revenue bar -->
+    {% set rev_total = pos_revenue + order_revenue %}
+    {% if rev_total > 0 %}
+    <div class="mt-3">
+        <div class="d-flex rounded-pill overflow-hidden" style="height: 10px;">
+            <div style="width: {{ (pos_revenue / rev_total * 100)|round }}%; background:var(--alp-espresso);" title="POS"></div>
+            <div style="width: {{ (order_revenue / rev_total * 100)|round }}%; background:var(--alp-kummel);" title="Sales"></div>
+        </div>
+        <div class="d-flex gap-3 mt-1">
+            <small><span class="dot" style="background:var(--alp-espresso);"></span> POS {{ (pos_revenue / rev_total * 100)|round|int }}%</small>
+            <small><span class="dot" style="background:var(--alp-kummel);"></span> {% if current_lang == 'ar' %}مبيعات{% else %}Sales{% endif %} {{ (order_revenue / rev_total * 100)|round|int }}%</small>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- NET PROFIT SUMMARY (2 cards now: Expenses + Net Profit) -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="stat-card text-center" style="background: var(--alp-danger); color: white; border-radius: var(--alp-radius);">
+            <h6 class="mb-2 opacity-75">
+                {% if current_lang == 'ar' %}📉 إجمالي المصاريف{% elif current_lang == 'ku' %}📉 کۆی خەرجی{% else %}📉 Total Expenses{% endif %}
+            </h6>
+            <h2 class="mb-0">{{ "{:,.0f}".format(total_expenses|default(0)) }} {{ t('iqd') }}</h2>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="stat-card text-center" style="background: {% if net_profit|default(0) >= 0 %}var(--alp-espresso){% else %}var(--alp-warning){% endif %}; color: white; border-radius: var(--alp-radius);">
+            <h6 class="mb-2 opacity-75">
+                {% if current_lang == 'ar' %}✅ صافي الربح{% elif current_lang == 'ku' %}✅ قازانجی پاک{% else %}✅ Net Profit{% endif %}
+            </h6>
+            <h2 class="mb-0">{{ "{:,.0f}".format(net_profit|default(0)) }} {{ t('iqd') }}</h2>
+            {% if net_profit|default(0) < 0 %}
+            <small><i class="fas fa-exclamation-triangle me-1"></i>
+                {% if current_lang == 'ar' %}خسارة{% elif current_lang == 'ku' %}زیان{% else %}Loss{% endif %}
+            </small>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- POS Stats Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">POS Sessions</p>
+                    <h3 class="mb-0">{{ total_pos_sessions }}</h3>
+                    <small class="text-muted">
+                        {% if current_lang == 'ar' %}نشط:{% elif current_lang == 'ku' %}چالاک:{% else %}Active:{% endif %}
+                        {{ active_pos_sessions }}
+                    </small>
+                </div>
+                <div class="icon bg-dark bg-opacity-10 text-dark">
+                    <i class="fas fa-cash-register"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Manual Debts Stats -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card" style="border-inline-end: 6px solid var(--alp-danger);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">
+                        {% if current_lang == 'ar' %}عدد الديون (يدوي){% elif current_lang == 'ku' %}ژمارەی قەرزەکان (دەستی){% else %}Manual Debts Count{% endif %}
+                    </p>
+                    <h3 class="mb-0">{{ manual_debt_count or 0 }}</h3>
+                </div>
+                <div class="icon bg-danger bg-opacity-10 text-danger">
+                    <i class="fas fa-user-clock"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card" style="border-inline-end: 6px solid var(--alp-kummel);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">
+                        {% if current_lang == 'ar' %}إجمالي الديون (يدوي){% elif current_lang == 'ku' %}کۆی قەرزەکان (دەستی){% else %}Manual Debts Total{% endif %}
+                    </p>
+                    <h3 class="mb-0">{{ "{:,.0f}".format(manual_debt_total or 0) }} {{ t('iqd') }}</h3>
+                </div>
+                <div class="icon bg-warning bg-opacity-10 text-warning">
+                    <i class="fas fa-hand-holding-usd"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card" style="border-inline-end: 6px solid var(--alp-success);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">
+                        {% if current_lang == 'ar' %}المسدّد من الديون{% elif current_lang == 'ku' %}پارەدانەوەی قەرز{% else %}Debts Collected{% endif %}
+                    </p>
+                    <h3 class="mb-0">{{ "{:,.0f}".format(manual_debt_paid_total or 0) }} {{ t('iqd') }}</h3>
+                </div>
+                <div class="icon bg-success bg-opacity-10 text-success">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card" style="border-inline-end: 6px solid var(--alp-espresso);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">
+                        {% if current_lang == 'ar' %}المتبقي من الديون{% elif current_lang == 'ku' %}ماوەی قەرز{% else %}Remaining Debts{% endif %}
+                    </p>
+                    <h3 class="mb-0">{{ "{:,.0f}".format(manual_debt_remaining_total or 0) }} {{ t('iqd') }}</h3>
+                </div>
+                <div class="icon bg-primary bg-opacity-10 text-primary">
+                    <i class="fas fa-balance-scale"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- EXPENSES SECTION -->
+<div class="table-card mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">
+            <i class="fas fa-wallet me-2" style="color: var(--alp-danger);"></i>
+            {% if current_lang == 'ar' %}المصاريف{% elif current_lang == 'ku' %}خەرجییەکان{% else %}Expenses{% endif %}
+        </h5>
+        <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
+            <i class="fas fa-plus me-1"></i>
+            {% if current_lang == 'ar' %}إضافة مصروف{% elif current_lang == 'ku' %}زیادکردنی خەرجی{% else %}Add Expense{% endif %}
+        </button>
+    </div>
+
+    <!-- Expense Stats -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="alert alert-danger mb-0">
+                <small class="text-muted d-block">
+                    {% if current_lang == 'ar' %}إجمالي المصاريف{% elif current_lang == 'ku' %}کۆی خەرجی{% else %}Total Expenses{% endif %}
+                </small>
+                <h4 class="mb-0">{{ '{:,.0f}'.format(total_expenses|default(0)) }} {{ t('iqd') }}</h4>
+                <small>{{ expense_count|default(0) }}
+                    {% if current_lang == 'ar' %}مصروف{% elif current_lang == 'ku' %}خەرجی{% else %}expenses{% endif %}
+                </small>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="alert alert-success mb-0">
+                <small class="text-muted d-block">
+                    {% if current_lang == 'ar' %}نقدي{% elif current_lang == 'ku' %}کاش{% else %}Cash{% endif %}
+                </small>
+                <h5 class="mb-0">{{ '{:,.0f}'.format(expense_cash|default(0)) }} {{ t('iqd') }}</h5>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="alert alert-info mb-0">
+                <small class="text-muted d-block">
+                    {% if current_lang == 'ar' %}بطاقة{% elif current_lang == 'ku' %}کارت{% else %}Card{% endif %}
+                </small>
+                <h5 class="mb-0">{{ '{:,.0f}'.format(expense_card|default(0)) }} {{ t('iqd') }}</h5>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="alert alert-warning mb-0">
+                <small class="text-muted d-block">
+                    {% if current_lang == 'ar' %}عدد الفئات{% elif current_lang == 'ku' %}ژمارەی جۆر{% else %}Categories{% endif %}
+                </small>
+                <h5 class="mb-0">{{ expense_by_category|default({})|length }}</h5>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Breakdown -->
+    {% if expense_by_category %}
+    <div class="mb-3">
+        <h6 class="text-muted mb-2">
+            {% if current_lang == 'ar' %}التوزيع حسب الفئة:{% elif current_lang == 'ku' %}دابەشبوون بەپێی جۆر:{% else %}By Category:{% endif %}
+        </h6>
+        <div class="row g-2">
+            {% for category, amount in expense_by_category.items() %}
+            <div class="col-md-3">
+                <div class="alert alert-secondary mb-0">
+                    <strong>{{ category }}</strong>
+                    <div class="text-danger">{{ '{:,.0f}'.format(amount) }} {{ t('iqd') }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Expenses Table -->
+    {% if expenses %}
+    <div class="table-responsive">
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th>{% if current_lang == 'ar' %}التاريخ{% elif current_lang == 'ku' %}بەروار{% else %}Date{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الفئة{% elif current_lang == 'ku' %}جۆر{% else %}Category{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الوصف{% elif current_lang == 'ku' %}وەسف{% else %}Description{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}المبلغ{% elif current_lang == 'ku' %}بڕ{% else %}Amount{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الدفع{% elif current_lang == 'ku' %}پارەدان{% else %}Payment{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}إجراء{% elif current_lang == 'ku' %}کردار{% else %}Action{% endif %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for expense in expenses[:10] %}
+                <tr>
+                    <td>{{ expense.date.strftime('%Y-%m-%d') if expense.date else '-' }}</td>
+                    <td><span class="badge bg-info">{{ expense.get_category_name() }}</span></td>
+                    <td>{{ expense.description or '-' }}</td>
+                    <td><strong class="text-danger">{{ '{:,.0f}'.format(expense.amount) }} {{ t('iqd') }}</strong></td>
+                    <td>
+                        {% if expense.payment_method == 'cash' %}
+                            <i class="fas fa-money-bill-wave text-success"></i>
+                        {% else %}
+                            <i class="fas fa-credit-card text-info"></i>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-warning" onclick="editExpense({{ expense.id }}, '{{ expense.date.strftime('%Y-%m-%d') if expense.date else '' }}', '{{ expense.category }}', {{ expense.amount }}, '{{ (expense.description or '') | replace("'", "\\'") }}', '{{ expense.payment_method }}')">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <a href="{{ url_for('admin.delete_expense', expense_id=expense.id, from=from_date, to=to_date) }}"
+                           class="btn btn-sm btn-outline-danger" data-alp-method="post" data-alp-danger data-alp-ok="Delete"
+                           data-alp-confirm="{% if current_lang == 'en' %}Delete this expense?{% else %}هل أنت متأكد من حذف هذا المصروف؟{% endif %}">
+                            <i class="fas fa-trash"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if expenses|length > 10 %}
+        <div class="text-center">
+            <small class="text-muted">
+                {% if current_lang == 'ar' %}عرض 10 من {{ expenses|length }} مصروف{% else %}Showing 10 of {{ expenses|length }} expenses{% endif %}
+            </small>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-3">
+        <i class="fas fa-inbox fa-2x mb-2"></i>
+        <p class="mb-0">
+            {% if current_lang == 'ar' %}لا توجد مصاريف في هذه الفترة{% elif current_lang == 'ku' %}هیچ خەرجییەک نییە لەم ماوەیەدا{% else %}No expenses in this period{% endif %}
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal fade" id="addExpenseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="POST" action="{{ url_for('admin.add_expense') }}">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    {% if current_lang == 'ar' %}إضافة مصروف{% elif current_lang == 'ku' %}زیادکردنی خەرجی{% else %}Add Expense{% endif %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}التاريخ{% else %}Date{% endif %} *</label>
+                    <input type="date" name="date" class="form-control" value="{{ from_date }}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}الفئة{% else %}Category{% endif %} *</label>
+                    <select name="category" class="form-select" required>
+                        <option value="">{% if current_lang == 'ar' %}اختر...{% else %}Select...{% endif %}</option>
+                        <option value="salaries">{% if current_lang == 'ar' %}رواتب{% else %}Salaries{% endif %}</option>
+                        <option value="bills">{% if current_lang == 'ar' %}فواتير{% else %}Bills{% endif %}</option>
+                        <option value="maintenance">{% if current_lang == 'ar' %}صيانة{% else %}Maintenance{% endif %}</option>
+                        <option value="cleaning">{% if current_lang == 'ar' %}تنظيف{% else %}Cleaning{% endif %}</option>
+                        <option value="purchases">{% if current_lang == 'ar' %}مشتريات{% else %}Purchases{% endif %}</option>
+                        <option value="transportation">{% if current_lang == 'ar' %}نقل{% else %}Transportation{% endif %}</option>
+                        <option value="hospitality">{% if current_lang == 'ar' %}ضيافة{% else %}Hospitality{% endif %}</option>
+                        <option value="rent">{% if current_lang == 'ar' %}إيجار{% else %}Rent{% endif %}</option>
+                        <option value="marketing">{% if current_lang == 'ar' %}تسويق{% else %}Marketing{% endif %}</option>
+                        <option value="other">{% if current_lang == 'ar' %}أخرى{% else %}Other{% endif %}</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}المبلغ (IQD){% else %}Amount (IQD){% endif %} *</label>
+                    <input type="number" name="amount" class="form-control" min="1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}الوصف{% else %}Description{% endif %}</label>
+                    <input type="text" name="description" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}طريقة الدفع{% else %}Payment Method{% endif %}</label>
+                    <select name="payment_method" class="form-select">
+                        <option value="cash">{% if current_lang == 'ar' %}نقدي{% else %}Cash{% endif %}</option>
+                        <option value="card">{% if current_lang == 'ar' %}بطاقة{% else %}Card{% endif %}</option>
+                    </select>
+                </div>
+                <input type="hidden" name="from" value="{{ from_date }}">
+                <input type="hidden" name="to" value="{{ to_date }}">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                </button>
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-save me-2"></i>
+                    {% if current_lang == 'ar' %}حفظ{% else %}Save{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Expense Modal -->
+<div class="modal fade" id="editExpenseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" id="editExpenseForm" method="POST">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    {% if current_lang == 'ar' %}تعديل المصروف{% elif current_lang == 'ku' %}گۆڕینی خەرجی{% else %}Edit Expense{% endif %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}التاريخ{% else %}Date{% endif %} *</label>
+                    <input type="date" name="date" id="editDate" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}الفئة{% else %}Category{% endif %} *</label>
+                    <select name="category" id="editCategory" class="form-select" required>
+                        <option value="salaries">{% if current_lang == 'ar' %}رواتب{% else %}Salaries{% endif %}</option>
+                        <option value="bills">{% if current_lang == 'ar' %}فواتير{% else %}Bills{% endif %}</option>
+                        <option value="maintenance">{% if current_lang == 'ar' %}صيانة{% else %}Maintenance{% endif %}</option>
+                        <option value="cleaning">{% if current_lang == 'ar' %}تنظيف{% else %}Cleaning{% endif %}</option>
+                        <option value="purchases">{% if current_lang == 'ar' %}مشتريات{% else %}Purchases{% endif %}</option>
+                        <option value="transportation">{% if current_lang == 'ar' %}نقل{% else %}Transportation{% endif %}</option>
+                        <option value="hospitality">{% if current_lang == 'ar' %}ضيافة{% else %}Hospitality{% endif %}</option>
+                        <option value="rent">{% if current_lang == 'ar' %}إيجار{% else %}Rent{% endif %}</option>
+                        <option value="marketing">{% if current_lang == 'ar' %}تسويق{% else %}Marketing{% endif %}</option>
+                        <option value="other">{% if current_lang == 'ar' %}أخرى{% else %}Other{% endif %}</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}المبلغ (IQD){% else %}Amount (IQD){% endif %} *</label>
+                    <input type="number" name="amount" id="editAmount" class="form-control" min="1" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}الوصف{% else %}Description{% endif %}</label>
+                    <input type="text" name="description" id="editDescription" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{% if current_lang == 'ar' %}طريقة الدفع{% else %}Payment Method{% endif %}</label>
+                    <select name="payment_method" id="editPaymentMethod" class="form-select">
+                        <option value="cash">{% if current_lang == 'ar' %}نقدي{% else %}Cash{% endif %}</option>
+                        <option value="card">{% if current_lang == 'ar' %}بطاقة{% else %}Card{% endif %}</option>
+                    </select>
+                </div>
+                <input type="hidden" name="from" value="{{ from_date }}">
+                <input type="hidden" name="to" value="{{ to_date }}">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                </button>
+                <button type="submit" class="btn btn-warning">
+                    <i class="fas fa-save me-2"></i>
+                    {% if current_lang == 'ar' %}حفظ التعديلات{% else %}Save Changes{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Manual Debts Table -->
+<div class="table-card mt-2">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">
+            <i class="fas fa-file-invoice-dollar me-2" style="color:var(--alp-kummel);"></i>
+            {% if current_lang == 'ar' %}ديون غير مدفوعة (تسجيل يدوي){% elif current_lang == 'ku' %}قەرزی نەدراو (دەستی){% else %}Manual Unpaid Debts{% endif %}
+        </h5>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addDebtModal">
+            <i class="fas fa-plus me-1"></i>
+            {% if current_lang == 'ar' %}إضافة دين{% elif current_lang == 'ku' %}زیادکردنی قەرز{% else %}Add Debt{% endif %}
+        </button>
+    </div>
+
+    {% if manual_debts %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>{% if current_lang == 'ar' %}التاريخ{% else %}Date{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الاسم{% else %}Name{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}المبلغ{% else %}Amount{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}المتبقي{% else %}Remaining{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{% if current_lang == 'ar' %}ملاحظة{% else %}Note{% endif %}</th>
+                    <th class="text-end">{% if current_lang == 'ar' %}إجراء{% else %}Action{% endif %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in manual_debts %}
+                <tr>
+                    <td>{{ d.date.strftime('%Y-%m-%d') if d.date else '-' }}</td>
+                    <td>
+                        <strong>{{ d.name or '-' }}</strong>
+                        {% if d.phone %}
+                            <div class="text-muted small">{{ d.phone }}</div>
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ "{:,.0f}".format(d.amount or 0) }} {{ t('iqd') }}</strong></td>
+                    <td>{{ "{:,.0f}".format(d.remaining or 0) }} {{ t('iqd') }}</td>
+                    <td>
+                        {% if d.status == 'paid' %}
+                            <span class="badge bg-success">{% if current_lang == 'ar' %}مسدد{% else %}Paid{% endif %}</span>
+                        {% else %}
+                            <span class="badge bg-danger">{% if current_lang == 'ar' %}مفتوح{% else %}Open{% endif %}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">{{ d.note or '-' }}</td>
+                    <td class="text-end">
+                        {% if d.status != 'paid' %}
+                        <a href="{{ url_for('admin.mark_manual_debt_paid_route', debt_id=d.id, from=from_date, to=to_date) }}"
+                           class="btn btn-sm btn-outline-success" data-alp-method="post" data-alp-ok="Mark paid"
+                           data-alp-confirm="{% if current_lang == 'en' %}Mark this debt as paid?{% else %}تسديد هذا الدين؟{% endif %}">
+                            <i class="fas fa-check me-1"></i>
+                            {% if current_lang == 'ar' %}تسديد{% else %}Mark Paid{% endif %}
+                        </a>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-muted text-center py-3 mb-0">
+            {% if current_lang == 'ar' %}لا توجد ديون ضمن هذا التاريخ{% elif current_lang == 'ku' %}هیچ قەرزێک نییە لەم بەروارەدا{% else %}No debts in this range{% endif %}
+        </p>
+    {% endif %}
+</div>
+
+<!-- Add Debt Modal -->
+<div class="modal fade" id="addDebtModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--alp-radius);">
+            <div class="modal-header" style="background: var(--alp-espresso); color:#fff;">
+                <h5 class="modal-title">
+                    {% if current_lang == 'ar' %}إضافة دين يدوي{% elif current_lang == 'ku' %}زیادکردنی قەرزی دەستی{% else %}Add Manual Debt{% endif %}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.add_manual_debt') }}">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">{% if current_lang == 'ar' %}الاسم{% else %}Name{% endif %}</label>
+                            <input type="text" name="name" class="form-control" placeholder="{% if current_lang == 'ar' %}مثال: أحمد{% else %}e.g. Ahmed{% endif %}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">{% if current_lang == 'ar' %}الهاتف (اختياري){% else %}Phone (optional){% endif %}</label>
+                            <input type="text" name="phone" class="form-control" placeholder="07xx xxx xxxx">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">{% if current_lang == 'ar' %}المبلغ{% else %}Amount{% endif %}</label>
+                            <input type="number" name="amount" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">{% if current_lang == 'ar' %}التاريخ{% else %}Date{% endif %}</label>
+                            <input type="date" name="date" class="form-control" value="{{ to_date or from_date }}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">{% if current_lang == 'ar' %}ملاحظة{% else %}Note{% endif %}</label>
+                            <textarea name="note" class="form-control" rows="2"></textarea>
+                        </div>
+                        <input type="hidden" name="from" value="{{ from_date }}">
+                        <input type="hidden" name="to" value="{{ to_date }}">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                        {% if current_lang == 'ar' %}إلغاء{% else %}Cancel{% endif %}
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>
+                        {% if current_lang == 'ar' %}حفظ{% else %}Save{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Activity History -->
+<div class="table-card mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">
+            <i class="fas fa-history me-2" style="color:var(--alp-kummel);"></i>
+            {% if current_lang == 'ku' %}مێژووی چالاکی{% elif current_lang == 'ar' %}سجل النشاط{% else %}Activity History{% endif %}
+        </h5>
+    </div>
+
+    {% if activities %}
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>{% if current_lang == 'ku' %}کات{% elif current_lang == 'ar' %}الوقت{% else %}Time{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}بەکارهێنەر{% elif current_lang == 'ar' %}المستخدم{% else %}User{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}کردار{% elif current_lang == 'ar' %}الإجراء{% else %}Action{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}ناونیشان{% elif current_lang == 'ar' %}العنوان{% else %}Title{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}تێبینی{% elif current_lang == 'ar' %}ملاحظة{% else %}Note{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}بڕ{% elif current_lang == 'ar' %}المبلغ{% else %}Amount{% endif %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in activities %}
+                <tr>
+                    <td>{{ a.created_at.strftime('%Y-%m-%d %H:%M') if a.created_at else '-' }}</td>
+                    <td>{{ a.user.username if a.user else '-' }}</td>
+                    <td>
+                        {% if a.action == 'add_expense' %}
+                            <span class="badge bg-danger">{% if current_lang == 'ar' %}إضافة مصروف{% else %}Add Expense{% endif %}</span>
+                        {% elif a.action == 'edit_expense' %}
+                            <span class="badge bg-warning">{% if current_lang == 'ar' %}تعديل مصروف{% else %}Edit Expense{% endif %}</span>
+                        {% elif a.action == 'delete_expense' %}
+                            <span class="badge bg-dark">{% if current_lang == 'ar' %}حذف مصروف{% else %}Delete Expense{% endif %}</span>
+                        {% elif a.action == 'approve_booking' %}
+                            <span class="badge bg-success">{% if current_lang == 'ar' %}موافقة حجز{% else %}Approve Booking{% endif %}</span>
+                        {% elif a.action == 'reject_booking' %}
+                            <span class="badge bg-danger">{% if current_lang == 'ar' %}رفض حجز{% else %}Reject Booking{% endif %}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ a.action }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ a.title or '-' }}</td>
+                    <td>{{ a.note or '-' }}</td>
+                    <td>
+                        {% if a.amount %}
+                            <strong>{{ "{:,.0f}".format(a.amount) }} {{ t('iqd') }}</strong>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-muted text-center py-3 mb-0">
+            {% if current_lang == 'ku' %}هیچ چالاکییەک نییە ئەمڕۆ{% elif current_lang == 'ar' %}لا يوجد نشاط اليوم{% else %}No activity today{% endif %}
+        </p>
+    {% endif %}
+</div>
+{% endblock %}
+
+<style>
+.stat-card {
+    border-radius: var(--alp-radius);
+    box-shadow: none;
+    padding: 1.25rem;
+}
+.table-card {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: var(--alp-radius);
+    box-shadow: none;
+}
+.dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-inline-start: 4px;
+}
+</style>
+
+{% block extra_js %}
+<script>
+document.getElementById('filter-btn').addEventListener('click', function() {
+    const fromDate = document.getElementById('from-date').value;
+    const toDate = document.getElementById('to-date').value;
+    window.location.href = `{{ url_for('admin.reports') }}?from=${fromDate}&to=${toDate}`;
+});
+
+function editExpense(id, date, category, amount, description, paymentMethod) {
+    document.getElementById('editExpenseForm').action = `/admin/expenses/${id}/edit`;
+    document.getElementById('editDate').value = date;
+    document.getElementById('editCategory').value = category;
+    document.getElementById('editAmount').value = amount;
+    document.getElementById('editDescription').value = description;
+    document.getElementById('editPaymentMethod').value = paymentMethod;
+    new bootstrap.Modal(document.getElementById('editExpenseModal')).show();
+}
+</script>
+{% endblock %}

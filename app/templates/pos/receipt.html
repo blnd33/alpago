@@ -1,0 +1,150 @@
+{% extends 'pos/base_pos.html' %}
+{% block title %}{{ t('receipt') }} #{{ '%05d' % session.id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .rc-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; max-width: 980px; margin: 0 auto; }
+  .rc-side h2 { font-size: clamp(30px, 3vw, 40px); font-weight: 300; margin: 10px 0 8px; }
+  .rc-side p { color: var(--alp-taupe-text); }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  @media (max-width: 767.98px) { .rc-wrap { grid-template-columns: 1fr; } }
+
+  /* ---- The receipt itself: 80mm thermal (72mm printable), black only ---- */
+  .receipt {
+    width: 72mm; max-width: 100%; margin: 0 auto; padding: 6mm 4mm 8mm;
+    background: #fff; color: #000; border: 1px solid var(--alp-sand);
+    font-family: "Jost", "IBM Plex Sans Arabic", Arial, sans-serif; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+  }
+  [dir="rtl"] .receipt { font-family: "IBM Plex Sans Arabic", "Jost", Tahoma, sans-serif; }
+  .receipt * { color: #000 !important; }
+  .rc-head { text-align: center; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #000; }
+  .rc-logo { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 24px; letter-spacing: .34em; padding-inline-start: .34em; text-transform: uppercase; direction: ltr; }
+  .rc-sub { font-size: 10.5px; letter-spacing: .04em; margin-top: 1mm; }
+  .rc-meta { width: 100%; border-collapse: collapse; margin-bottom: 2mm; }
+  .rc-meta td { padding: .6mm 0; vertical-align: top; }
+  .rc-meta td:last-child, .rc-line span:last-child, .rc-total td:last-child { text-align: end; white-space: nowrap; }
+  .rc-sec { border-top: 1px dashed #000; padding-top: 2mm; margin-top: 2mm; }
+  .rc-sec-title { text-align: center; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 1mm; }
+  [dir="rtl"] .rc-sec-title { letter-spacing: 0; }
+  .rc-line { display: flex; justify-content: space-between; gap: 3mm; padding: .5mm 0; }
+  .rc-line span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .rc-total { width: 100%; border-collapse: collapse; margin-top: 3mm; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+  .rc-total td { padding: 1mm 0; }
+  .rc-total .rc-grand td { font-size: 17px; padding: 2mm 0; }
+  .rc-total .rc-grand.has-sep td { border-top: 1px solid #000; }
+  .rc-foot { text-align: center; font-size: 10.5px; margin-top: 4mm; }
+  bdi { unicode-bidi: isolate; direction: ltr; }
+
+  @media print {
+    @page { size: 80mm auto; margin: 0; }
+    html, body { width: 80mm; background: #fff !important; }
+    body.alp-pos * { visibility: hidden; }
+    .receipt, .receipt * { visibility: visible; }
+    .receipt { position: absolute; inset-inline-start: 0; top: 0; width: 72mm; margin: 0 4mm; padding: 2mm 0 6mm; border: 0; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set has_discount = (session.auto_discount or 0) > 0 or (session.manual_discount or 0) > 0 or ((session.discount_amount or 0) > 0 if session.discount_amount is defined else False) %}
+{% set show_play = session.session_type in ('stadium', 'gaming') and (session.play_time_price or 0) > 0 %}
+{% set returned_items = session.get_returned_items_flat() %}
+{% set play_returned = session.is_play_time_returned() %}
+{% set refunded = session.get_refunded_total() %}
+{% set exchanged = session.get_exchange_total() %}
+{% set net_total = session.get_net_total() %}
+{% set has_returns = session.has_returns %}
+{% set exchange_order_ids = session.get_exchange_order_ids() %}
+{% set from_invoices = request.args.get('back') == 'invoices' %}
+{% set back_url = url_for('admin.invoice_detail', session_id=session.id) if from_invoices else url_for('pos.index') %}
+{% set discount_total = (session.auto_discount or 0) + (session.manual_discount or 0) %}
+
+<div class="rc-wrap">
+  <div class="rc-side no-print">
+    <span class="alp-eyebrow">{{ t('adjusted_receipt') if has_returns else t('paid') }}</span>
+    <h2>{{ t('receipt') }} <span class="alp-num">#{{ '%05d' % session.id }}</span></h2>
+    <p>{{ session.get_location_name() }} · {{ net_total|iqd }}</p>
+    <div class="rc-actions">
+      <button type="button" class="btn btn-primary btn-lg" onclick="window.print()"><i class="icon-printer"></i> {{ t('print') }}</button>
+      <a href="{{ back_url }}" class="btn btn-outline-primary btn-lg"><i class="icon-arrow-left"></i> {{ t('back') }}</a>
+    </div>
+    <div class="rc-actions">
+      <a href="{{ url_for('pos.quick_sale') }}" class="alp-link">{{ t('quick_sale') }} <span class="alp-arrow">→</span></a>
+      <a href="{{ url_for('pos.index') }}" class="alp-link">{{ t('new_session') }} <span class="alp-arrow">→</span></a>
+    </div>
+  </div>
+
+  <article class="receipt" id="receipt" aria-label="{{ t('receipt') }}">
+    <header class="rc-head">
+      <div class="rc-logo">{{ site_name }}</div>
+      <div class="rc-sub">{{ (settings.address if settings and settings.address else 'Duhok') }}{% if settings and settings.phone %} · <bdi>{{ settings.phone }}</bdi>{% endif %}</div>
+    </header>
+
+    <table class="rc-meta">
+      <tr><td>{{ t('invoice_no') }}</td><td><bdi>#{{ '%05d' % session.id }}</bdi></td></tr>
+      <tr><td>{{ t('date') }}</td><td><bdi>{{ session.created_at.strftime('%Y-%m-%d') if session.created_at }}</bdi></td></tr>
+      <tr><td>{{ t('time') }}</td><td><bdi>{{ session.start_time.strftime('%H:%M') if session.start_time }}{% if session.end_time %} – {{ session.end_time.strftime('%H:%M') }}{% endif %}</bdi></td></tr>
+      <tr><td>{{ t('location') }}</td><td>{{ session.get_location_name() }}</td></tr>
+      {% if session.customer_name %}<tr><td>{{ t('customer') }}</td><td>{{ session.customer_name }}</td></tr>{% endif %}
+    </table>
+
+    {% if show_play or items %}
+    <div class="rc-sec">
+      {% if show_play %}
+      <div class="rc-line"><span>{{ t('court_time') }} ({{ ((session.play_time_minutes or 0) / 60)|round(1) }} {{ t('hours_short') }})</span><span><bdi>{{ session.play_time_price|iqd(unit=False) }}</bdi></span></div>
+      {% endif %}
+      {% for item in items %}
+      <div class="rc-line">
+        <span>{{ item.product.name_en if current_lang == 'en' and item.product.name_en else (item.product.name_ar if current_lang == 'ar' and item.product.name_ar else item.product.name_ku) }} × {{ item.quantity }}{% if item.order_id in exchange_order_ids %} ({{ t('exchange_tag') }}){% endif %}</span>
+        <span><bdi>{{ (item.price * item.quantity)|iqd(unit=False) }}</bdi></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if returned_items or play_returned %}
+    <div class="rc-sec">
+      <div class="rc-sec-title">— {{ t('returns') }} —</div>
+      {% if play_returned %}<div class="rc-line"><span>{{ t('court_time') }}</span><span><bdi>-{{ session.play_time_price|iqd(unit=False) }}</bdi></span></div>{% endif %}
+      {% for item in returned_items %}
+      <div class="rc-line"><span>{{ item.get_product_name() }} × {{ item.quantity }}</span><span><bdi>-{{ item.subtotal|iqd(unit=False) }}</bdi></span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <table class="rc-total">
+      {% if discount_total > 0 %}
+      <tr><td>{{ t('discount') }}</td><td><bdi>-{{ discount_total|iqd(unit=False) }}</bdi></td></tr>
+      {% endif %}
+      {% if has_returns %}
+      <tr><td>{{ t('original_total') }}</td><td><bdi>{{ session.total_amount|iqd(unit=False) }}</bdi></td></tr>
+      {% if refunded > 0 %}<tr><td>{{ t('refund_value') }}</td><td><bdi>-{{ refunded|iqd(unit=False) }}</bdi></td></tr>{% endif %}
+      {% if exchanged > 0 %}<tr><td>{{ t('exchange_items') }}</td><td><bdi>+{{ exchanged|iqd(unit=False) }}</bdi></td></tr>{% endif %}
+      {% endif %}
+      <tr class="rc-grand {{ 'has-sep' if has_returns or discount_total > 0 }}"><td>{{ t('net_total') }}</td><td><bdi>{{ net_total|iqd(unit=False) }} IQD</bdi></td></tr>
+    </table>
+
+    <footer class="rc-foot">
+      {{ t('thank_you') }}<br>
+      {% if settings and settings.instagram_url %}<bdi>{{ settings.instagram_url|replace('https://', '')|replace('www.', '') }}</bdi><br>{% endif %}
+      Developed by Coda Agency
+    </footer>
+  </article>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% set back_url = url_for('admin.invoice_detail', session_id=session.id) if request.args.get('back') == 'invoices' else url_for('pos.index') %}
+<script>
+(function () {
+  var params = new URLSearchParams(location.search), auto = params.get('autoprint') === '1';
+  try { if (sessionStorage.getItem('pos_autoprint') === '1') { auto = true; sessionStorage.removeItem('pos_autoprint'); } } catch (e) {}
+  if (!auto) return;
+  window.addEventListener('afterprint', function () { location.replace({{ back_url|tojson }}); }, { once: true });
+  // Let the self-hosted fonts finish loading so the thermal print is crisp.
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+    setTimeout(function () { window.print(); }, 250);
+  });
+})();
+</script>
+{% endblock %}
