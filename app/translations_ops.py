@@ -171,6 +171,7 @@ OPS_STRINGS = {
     'split_left': ('{n} left to assign', 'متبقي {n}', '{n} مایی'),
     'split_over': ('{n} too much', 'زيادة {n}', '{n} زێدەیە'),
     'split_ok': ('Adds up ✓', 'المجموع صحيح ✓', 'کۆ دروستە ✓'),
+    'pos_dock_pay': ('Pay', 'الدفع', 'پارەدان'),
 
     # ---- Tournaments ----
     'tournaments': ('Tournaments', 'البطولات', 'پاڵەوانێتی'),

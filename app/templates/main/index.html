@@ -7,6 +7,10 @@
   <meta name="description" content="Alpago is a private padel venue opening soon in Duhok, Kurdistan Region of Iraq.">
   <meta name="theme-color" content="#F7F3EC">
   <link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ site_name }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
@@ -22,7 +26,8 @@
     footer { background: var(--alp-espresso); color: var(--alp-ivory-muted); padding: 28px 24px; font-size: 12px;
              display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; letter-spacing: .12em; text-transform: uppercase; }
     footer a { color: var(--alp-ivory); text-decoration: none; }
-    .langs { position: absolute; top: 24px; inset-inline-end: 24px; display: flex; gap: 14px; font-size: 12px; }
+    .langs { position: absolute; top: max(24px, env(safe-area-inset-top)); inset-inline-end: 24px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; font-size: 12px; }
+    .langs [hidden] { display: none; }
     .langs a { text-decoration: none; color: var(--alp-taupe-text); }
     .langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
   </style>
@@ -30,6 +35,7 @@
 <body>
   {% include 'partials/splash.html' %}
   <nav class="langs" aria-label="Language">
+    <a href="#" data-pwa-install hidden onclick="return false">{{ t('install_app') }}</a>
     {% for code in languages %}
       <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
     {% endfor %}

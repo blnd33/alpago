@@ -152,7 +152,7 @@
         <div class="alp-topbar__crumb">{{ site_name }} &nbsp;/&nbsp; {% block page_title %}{{ t('dashboard') }}{% endblock %}</div>
 
         <div class="alp-topbar__actions">
-            <button id="pwaInstallBtn" class="alp-iconbtn" type="button" hidden>
+            <button id="pwaInstallBtn" class="alp-iconbtn" type="button" data-pwa-install hidden>
                 <i class="icon-download"></i><span class="alp-iconbtn__text">{{ t('install_app') }}</span>
             </button>
             <button id="pushSubBtn" class="alp-iconbtn" type="button" title="{{ t('enable_push') }}">

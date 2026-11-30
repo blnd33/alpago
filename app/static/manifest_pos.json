@@ -1,0 +1,25 @@
+{
+  "name": "Alpago POS",
+  "short_name": "Alpago POS",
+  "description": "Alpago point of sale: courts, tables, quick sales and receipts",
+  "id": "/pos/",
+  "start_url": "/pos/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "lang": "en",
+  "dir": "auto",
+  "categories": ["business", "productivity"],
+  "background_color": "#3A2E25",
+  "theme_color": "#3A2E25",
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Quick sale", "url": "/pos/quick-sale", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "Receipts", "url": "/pos/archive", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96" }] }
+  ]
+}

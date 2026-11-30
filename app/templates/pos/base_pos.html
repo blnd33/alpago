@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}{{ t('pos') }}{% endblock %} · {{ site_name }} POS</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest_pos.json') }}">
     <meta name="theme-color" content="#3A2E25">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ site_name }} POS">
     {% include 'partials/head_assets.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/pos.css') }}?v={{ asset_v }}">
     {% block extra_css %}{% endblock %}
@@ -27,6 +29,7 @@
         <a href="{{ url_for('pos.archive') }}" class="{{ 'is-active' if ep == 'pos.archive' }}"><i class="icon-archive"></i><span class="pos-label">{{ t('pos_archive') }}</span></a>
     </nav>
     <div class="pos-bar__right">
+        <button type="button" class="pos-install" data-pwa-install hidden title="{{ t('install_app') }}" aria-label="{{ t('install_app') }}"><i class="icon-download"></i><span class="pos-label">{{ t('install_app') }}</span></button>
         <span class="pos-clock" id="posClock" aria-label="Time">--:--</span>
         {% if current_user.has_perm('can_access_dashboard') or current_user.has_perm('can_manage_bookings') %}
         <a href="{{ url_for('admin.admin_home') }}"><i class="icon-settings"></i><span class="pos-label">{{ t('admin_short') }}</span></a>
@@ -48,6 +51,28 @@
     if (el) el.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
   tick(); setInterval(tick, 10000);
+})();
+
+// Phones and portrait tablets: the bill sits under the products, so pin the
+// running total to the bottom with a button that jumps to it.
+(function () {
+  var side = document.getElementById('posSide'), total = document.getElementById('totalAmount');
+  if (!side || !total) return;
+  var dock = document.createElement('div');
+  dock.className = 'pos-dock';
+  dock.innerHTML = '<span><small>' + {{ t('total')|tojson }} + '</small><strong class="alp-num"></strong></span>' +
+    '<button type="button" class="btn btn-primary"><i class="icon-arrow-down"></i> ' + {{ t('pos_dock_pay')|tojson }} + '</button>';
+  document.body.appendChild(dock);
+  document.body.classList.add('has-pos-dock');
+  var out = dock.querySelector('strong');
+  function sync() { out.textContent = total.textContent; }
+  sync(); new MutationObserver(sync).observe(total, { childList: true, characterData: true, subtree: true });
+  dock.querySelector('button').addEventListener('click', function () { side.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      dock.classList.toggle('is-hidden', entries[0].isIntersecting);
+    }, { threshold: 0.15 }).observe(side);
+  }
 })();
 </script>
 {% block extra_js %}{% endblock %}

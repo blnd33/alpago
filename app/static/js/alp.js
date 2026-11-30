@@ -338,10 +338,49 @@
   };
 
   /* ------------------------------------------------------------------ */
+  /* Installable app (PWA)                                               */
+  /*  - registers the service worker on every page (offline + push)      */
+  /*  - any [data-pwa-install] button appears when the app can be        */
+  /*    installed; on iPhone/iPad it explains "Add to Home Screen"       */
+  /* ------------------------------------------------------------------ */
+  var installPrompt = null;
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (standalone) doc.documentElement.classList.add('is-standalone');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+    });
+  }
+  function installButtons() { return doc.querySelectorAll('[data-pwa-install]'); }
+  function showInstall(show) { installButtons().forEach(function (b) { b.hidden = !show; }); }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installPrompt = e; showInstall(true);
+  });
+  window.addEventListener('appinstalled', function () { installPrompt = null; showInstall(false); });
+  Alp.install = function () {
+    if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.then(function () { installPrompt = null; showInstall(false); });
+    } else if (isIOS) {
+      var ar = Alp.lang === 'ar', ku = Alp.lang === 'ku';
+      Alp.confirm(ar ? 'لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم اختر «إضافة إلى الشاشة الرئيسية».'
+                : ku ? 'بۆ دامەزراندنا ئەپێ: ل Safari دوگما هەڤپشکرنێ بکە پاشان «زێدەکرن بۆ شاشا سەرەکی» هەلبژێرە.'
+                : 'To install: tap the Share button in Safari, then choose "Add to Home Screen".',
+                { ok: 'OK', cancel: ar ? 'إغلاق' : ku ? 'داخستن' : 'Close' });
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
   /* Boot                                                                */
   /* ------------------------------------------------------------------ */
   function boot() {
     Alp.armForms();
+    installButtons().forEach(function (b) {
+      b.addEventListener('click', Alp.install);
+      if (isIOS && !standalone) b.hidden = false;  // Safari has no install prompt: show the how-to
+    });
     if (window.MutationObserver) {
       new MutationObserver(function (muts) {
         muts.forEach(function (m) {

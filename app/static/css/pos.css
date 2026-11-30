@@ -25,10 +25,17 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 
 /* ---------- Top bar ---------- */
 .pos-bar {
-  position: sticky; top: 0; z-index: 1030; height: var(--pos-bar-h);
-  display: flex; align-items: center; gap: 8px; padding: 0 clamp(12px, 2.4vw, 32px);
+  position: sticky; top: 0; z-index: 1030; height: calc(var(--pos-bar-h) + env(safe-area-inset-top));
+  display: flex; align-items: center; gap: 8px;
+  /* the installed app draws under the status bar / notch: keep the bar clear of it */
+  padding: env(safe-area-inset-top) max(clamp(12px, 2.4vw, 32px), env(safe-area-inset-right)) 0 max(clamp(12px, 2.4vw, 32px), env(safe-area-inset-left));
   background: var(--alp-espresso); color: var(--alp-ivory);
 }
+.pos-install { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; background: none;
+  color: var(--alp-kummel); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; border-radius: var(--alp-radius); }
+.pos-install[hidden] { display: none; }
+.pos-install:hover { color: var(--alp-ivory); background: rgba(247,243,236,.06); }
+.pos-install i { font-size: 17px; }
 .pos-bar__brand { display: flex; align-items: baseline; gap: 12px; color: var(--alp-ivory); text-decoration: none; margin-inline-end: 18px; }
 .pos-bar__brand .alp-wordmark { font-size: 19px; }
 .pos-bar__brand small { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--alp-kummel); }
@@ -46,7 +53,7 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 .pos-clock { font-family: var(--alp-font-display) !important; font-size: 24px !important; letter-spacing: .04em !important; color: var(--alp-ivory) !important; font-variant-numeric: tabular-nums; }
 @media (max-width: 767.98px) {
   .pos-bar__brand small, .pos-clock, .pos-bar .pos-label { display: none !important; }
-  .pos-bar__nav a, .pos-bar__right a { padding: 0 10px; }
+  .pos-bar__nav a, .pos-bar__right a, .pos-install { padding: 0 10px; }
 }
 
 .pos-main { padding: clamp(16px, 2.6vw, 36px) clamp(12px, 2.4vw, 32px); max-width: 1680px; margin: 0 auto; }
@@ -155,4 +162,26 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
   .pos-bar, .no-print, .alp-toasts, .alp-progress { display: none !important; }
   body.alp-pos { background: #fff !important; padding: 0; }
   .pos-main { padding: 0; }
+}
+
+/* ---------- Phones / portrait tablets ---------- */
+.pos-dock { display: none; }
+@media (max-width: 991.98px) {
+  .pos-dock {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 1030; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--alp-white); border-top: 1px solid var(--alp-sand);
+    box-shadow: 0 -6px 18px rgba(58, 46, 37, .08); transition: transform var(--alp-dur-fast) var(--alp-ease);
+  }
+  .pos-dock.is-hidden { transform: translateY(110%); }
+  .pos-dock small { display: block; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe-text); }
+  [dir="rtl"] .pos-dock small { letter-spacing: 0; font-size: 12px; }
+  .pos-dock strong { font-family: var(--alp-font-display); font-size: 24px; font-weight: 400; }
+  body.has-pos-dock { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  #posSide { scroll-margin-top: 72px; }
+}
+/* Tablets: the install button shows its icon only so the tabs keep their labels */
+@media (max-width: 1199.98px) { .pos-install .pos-label { display: none; } }
+@media (max-width: 991.98px) {
+  .pos-bar__brand small, .pos-bar__right .pos-label { display: none !important; }
+  .pos-bar__brand { margin-inline-end: 8px; }
 }

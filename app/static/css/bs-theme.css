@@ -141,7 +141,13 @@ small, .small { font-size: 13px; }
   --bs-btn-active-color: var(--alp-ivory); --bs-btn-active-bg: var(--alp-espresso); --bs-btn-active-border-color: var(--alp-espresso);
   --bs-btn-disabled-color: var(--alp-taupe); --bs-btn-disabled-border-color: var(--alp-sand);
 }
-.btn-outline-secondary, .btn-outline-light { --bs-btn-border-color: var(--alp-sand); }
+.btn-outline-secondary { --bs-btn-border-color: var(--alp-sand); }
+/* "light" outline buttons sit on dark headers (invoices, archive): keep them light */
+.btn-outline-light {
+  --bs-btn-color: var(--alp-ivory); --bs-btn-border-color: rgba(247, 243, 236, .45);
+  --bs-btn-hover-color: var(--alp-espresso); --bs-btn-hover-bg: var(--alp-ivory); --bs-btn-hover-border-color: var(--alp-ivory);
+  --bs-btn-active-color: var(--alp-espresso); --bs-btn-active-bg: var(--alp-ivory); --bs-btn-active-border-color: var(--alp-ivory);
+}
 .btn-outline-success { --bs-btn-color: var(--alp-success-ink); --bs-btn-border-color: var(--alp-success);
   --bs-btn-hover-bg: var(--alp-success-ink); --bs-btn-hover-border-color: var(--alp-success-ink); --bs-btn-active-bg: var(--alp-success-ink); }
 .btn-outline-warning { --bs-btn-color: var(--alp-warning-ink); --bs-btn-border-color: var(--alp-warning);

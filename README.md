@@ -78,6 +78,12 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 - *Split payment* (POS → Close and pay → Split): divide a bill between players, each paying cash or card. Receipts and invoices list the parts; reports count each part under its own method.
 - *Low-stock alerts*: venue default in Settings, per-product override on the Products page. A sale that takes a product down to its level notifies admins once; the cashier sees a warning, and the dashboard, Products badge and POS floor list low items.
 
+**Phones, tablets and installable apps (PWA)**
+- Every screen fits from a 360 px phone to a wide desktop, in English and in right-to-left Arabic/Kurdish.
+- On phones the POS keeps the running total and a *Pay* button pinned to the bottom of the screen.
+- Three installable apps, each with its own icon and start page: *Alpago* (public site, `/`), *Alpago Admin* (`/admin/`) and *Alpago POS* (`/pos/`). An *Install app* button appears where the browser supports it (Chrome, Edge, Android); on iPhone/iPad it explains *Share → Add to Home Screen*.
+- The service worker (`/sw.js`) caches fonts, styles and icons, always loads pages fresh, and shows a branded offline page (`/offline`) when there is no connection. Bump `VERSION` in `sw.js` when you change what it precaches.
+
 **Optional modules** (Admin → Settings → Modules):
 
 | Module | Default | Notes |

@@ -103,17 +103,7 @@
     });
   }
 
-  /* ---------- PWA install ---------- */
-  var deferred = null, installBtn = $('pwaInstallBtn');
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferred = e; if (installBtn) installBtn.hidden = false;
-  });
-  if (installBtn) installBtn.addEventListener('click', function () {
-    if (!deferred) return;
-    deferred.prompt();
-    deferred.userChoice.then(function () { deferred = null; installBtn.hidden = true; });
-  });
-  window.addEventListener('appinstalled', function () { if (installBtn) installBtn.hidden = true; });
+  /* PWA install button: handled by alp.js ([data-pwa-install]). */
 
   /* ---------- Service worker + web push ---------- */
   var swReg = null, pushBtn = $('pushSubBtn');

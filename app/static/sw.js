@@ -2,9 +2,13 @@
  * - Web push for admins (new bookings) and customers (booking status, reminders)
  * - Cache-first for static assets so fonts/CSS/icons work on a flaky venue connection
  */
-const VERSION = 'alpago-v1.0.0';
+const VERSION = 'alpago-v1.1.0';
 const STATIC_CACHE = `${VERSION}-static`;
+const PAGES_CACHE = `${VERSION}-pages`;
+const OFFLINE_URL = '/offline';
 const PRECACHE = [
+  '/static/vendor/bootstrap.min.css', '/static/vendor/bootstrap.rtl.min.css', '/static/vendor/bootstrap.bundle.min.js',
+  '/static/icons/apple-touch-icon.png', '/static/icons/icon-512.png', '/static/icons/favicon.svg',
   '/static/css/tokens.css', '/static/css/fonts.css', '/static/css/icons.css', '/static/css/alpago.css',
   '/static/css/bs-theme.css', '/static/css/admin.css', '/static/css/pos.css',
   '/static/js/alp.js', '/static/js/admin.js',
@@ -16,9 +20,10 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE)
-      .then((cache) => Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => null))))
-      .then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(STATIC_CACHE).then((cache) => Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => null)))),
+      caches.open(PAGES_CACHE).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })).catch(() => null)),
+    ]).then(() => self.skipWaiting())
   );
 });
 
@@ -34,6 +39,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Pages: always fresh from the network (bookings, POS and stock change by the minute);
+  // without a connection show the branded offline page instead of the browser error.
+  if (req.mode === 'navigate' && url.origin === self.location.origin) {
+    event.respondWith(fetch(req).catch(() => caches.open(PAGES_CACHE).then((c) => c.match(OFFLINE_URL))
+      .then((hit) => hit || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))));
+    return;
+  }
   if (url.origin !== self.location.origin || !url.pathname.startsWith('/static/')) return;
   if (url.pathname.startsWith('/static/uploads/')) return;
   event.respondWith(

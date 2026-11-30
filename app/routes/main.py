@@ -104,6 +104,14 @@ def service_worker():
     return resp
 
 
+@main_bp.route('/offline')
+def offline():
+    """Shown by the service worker when a page cannot be loaded (no network)."""
+    resp = make_response(render_template('offline.html'))
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
 @main_bp.route('/favicon.ico')
 def favicon():
     return send_from_directory(os.path.join(current_app.root_path, 'static'), 'favicon.ico')

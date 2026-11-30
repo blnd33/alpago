@@ -7,18 +7,23 @@
   <meta name="description" content="{% block description %}{{ site_name }} · padel in Duhok{% endblock %}">
   <meta name="theme-color" content="#F7F3EC">
   <link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="{{ site_name }}">
   {% include 'partials/head_assets.html' %}
   <style>
     body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--alp-ivory); }
     .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-                padding: 22px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--alp-sand); }
+                padding: max(22px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 48px), env(safe-area-inset-right)) 22px max(clamp(16px, 4vw, 48px), env(safe-area-inset-left));
+                border-bottom: 1px solid var(--alp-sand); }
     .pub-head .alp-wordmark { font-family: var(--alp-font-display); letter-spacing: .34em; font-size: 15px;
                               text-transform: uppercase; color: var(--alp-espresso); text-decoration: none; }
-    .pub-nav { display: flex; gap: 20px; align-items: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+    .pub-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
     [dir="rtl"] .pub-nav { letter-spacing: 0; font-size: 14px; }
     .pub-nav a { color: var(--alp-taupe-text); text-decoration: none; }
     .pub-nav a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
-    .pub-main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) 16px 72px; }
+    .pub-main { flex: 1; width: 100%; max-width: 1112px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) clamp(16px, 3vw, 32px) max(72px, env(safe-area-inset-bottom)); }
     .pub-hero h1 { font-size: clamp(34px, 5vw, 56px); font-weight: 300; margin: 12px 0 14px; }
     .pub-hero p { color: var(--alp-taupe-text); max-width: 56ch; font-size: 17px; }
     .pub-card { background: var(--alp-white); border: 1px solid var(--alp-sand); padding: clamp(20px, 3vw, 32px); }
@@ -36,6 +41,7 @@
       <a href="{{ url_for('public.tournaments') }}" {% if (request.endpoint or '').startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('tournaments') }}</a>
       {% endif %}
       <a href="{{ url_for('public.waitlist') }}" {% if (request.endpoint or '').startswith('public.waitlist') %}aria-current="page"{% endif %}>{{ t('waitlist') }}</a>
+      <a href="#" data-pwa-install hidden onclick="return false"><i class="icon-download"></i> {{ t('install_app') }}</a>
       <span aria-hidden="true" class="alp-muted">·</span>
       {% for code in languages %}
         <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>

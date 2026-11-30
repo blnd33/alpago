@@ -248,3 +248,9 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
   .alp-content { padding: 0 !important; }
   body { background: #fff !important; }
 }
+
+/* Installed app on notched phones (landscape): keep content clear of the notch */
+@media screen {
+  .alp-topbar { padding-inline: max(clamp(16px, 3vw, 40px), env(safe-area-inset-left)) max(clamp(16px, 3vw, 40px), env(safe-area-inset-right)); }
+  .alp-content { padding-bottom: max(64px, calc(24px + env(safe-area-inset-bottom))); }
+}
