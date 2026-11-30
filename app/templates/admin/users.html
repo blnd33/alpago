@@ -6,6 +6,7 @@
   ('can_manage_bookings', 'Bookings', 'Approve, reject and edit bookings; coaches & training'),
   ('can_use_pos', 'Point of sale', 'Run court sessions, quick sales and receipts'),
   ('can_manage_products', 'Products', 'Products, categories and barcodes'),
+  ('can_manage_members', 'Members & cards', 'Sell cards, add credit, card types, offers and loyalty'),
   ('can_manage_orders', 'Online orders', 'Store orders (when the store module is on)'),
   ('can_manage_stadiums', 'Courts & venue', 'Courts, tables and gaming stations'),
   ('can_view_reports', 'Finance', 'Invoices, returns, reports, expenses and debts'),
@@ -13,7 +14,7 @@
 ] %}
 {% set ROLE_DEFAULTS = {
   'staff': ['can_use_pos', 'can_manage_bookings'],
-  'admin': ['can_access_dashboard', 'can_manage_bookings', 'can_use_pos', 'can_manage_products', 'can_manage_orders', 'can_view_reports'],
+  'admin': ['can_access_dashboard', 'can_manage_bookings', 'can_use_pos', 'can_manage_products', 'can_manage_members', 'can_manage_orders', 'can_view_reports'],
 } %}
 
 {% macro perm_fields(prefix, user=None) %}

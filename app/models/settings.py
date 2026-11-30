@@ -10,6 +10,7 @@ MODULES = {
     'sheets': 'module_sheets',
     'training': 'module_training',
     'tournaments': 'module_tournaments',
+    'members': 'module_members',
 }
 
 
@@ -53,6 +54,17 @@ class Settings(db.Model):
     module_sheets = db.Column(db.Boolean, default=False, nullable=False)
     module_training = db.Column(db.Boolean, default=True, nullable=False)
     module_tournaments = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+
+    module_members = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+
+    # Membership loyalty stamps (each rule can be switched off)
+    loyalty_court_on = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    loyalty_court_target = db.Column(db.Integer, default=5, nullable=False, server_default='5')      # paid bookings -> 1 free hour
+    loyalty_lounge_on = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    loyalty_lounge_spend = db.Column(db.Integer, default=20000, nullable=False, server_default='20000')  # IQD per stamp
+    loyalty_lounge_target = db.Column(db.Integer, default=5, nullable=False, server_default='5')     # stamps -> reward
+    loyalty_lounge_reward = db.Column(db.Integer, default=10000, nullable=False, server_default='10000')  # credit added
+    member_online_booking = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
 
     # Products: alert when stock falls to this level (each product can override it)
     low_stock_threshold = db.Column(db.Integer, default=5, nullable=False, server_default='5')

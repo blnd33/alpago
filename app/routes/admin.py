@@ -91,6 +91,19 @@ from app.translations_legacy import server_text as _tr
 from app.services.waitlist_service import on_booking_freed  # noqa: E402
 
 
+def _refund_card(booking):
+    """Booking paid with card credit: give the credit (and free hour / stamp) back."""
+    if not getattr(booking, 'member_id', None):
+        return 0
+    try:
+        from app.services.membership_service import refund_booking
+        return refund_booking(booking)
+    except Exception as exc:
+        db.session.rollback()
+        print('Card refund error:', exc)
+        return 0
+
+
 UPLOAD_FOLDER = 'app/static/images/products'
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 COACH_UPLOAD_FOLDER = 'app/static/images/coaches'
@@ -729,6 +742,7 @@ def reject_booking(booking_id):
 
     tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'cancelled')
     customer = _notify_customer(booking, 'cancelled')
+    card_refund = _refund_card(booking)
     waitlist_notified = on_booking_freed(booking)
 
     try:
@@ -747,6 +761,7 @@ def reject_booking(booking_id):
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} for {booking.customer_name} rejected.',
         'booking_id': booking.id, 'new_status': 'cancelled', 'waitlist_notified': waitlist_notified,
+        'card_refund': card_refund,
         'tapane_synced': tapane_synced, 'tapane_error': tapane_error, **customer,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
 
@@ -868,7 +883,8 @@ def update_booking_status(booking_id):
 
     tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, new_status)
 
-    # A cancelled slot may be exactly what someone on the waitlist wants.
+    # A cancelled slot may be exactly what someone on the waitlist wants; card credit goes back.
+    card_refund = _refund_card(booking) if new_status == 'cancelled' and old_status != 'cancelled' else 0
     waitlist_notified = on_booking_freed(booking) if new_status == 'cancelled' and old_status != 'cancelled' else 0
 
     # Tell the guest when a decision changes their booking (not for internal moves like completed).
@@ -881,7 +897,7 @@ def update_booking_status(booking_id):
             print("Customer notify error:", e)
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} is now {new_status.replace("_", " ")}.',
-        **customer, 'waitlist_notified': waitlist_notified,
+        **customer, 'waitlist_notified': waitlist_notified, 'card_refund': card_refund,
         'booking_id': booking.id, 'old_status': old_status, 'new_status': new_status,
         'tapane_synced': tapane_synced, 'tapane_error': tapane_error,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
@@ -904,6 +920,8 @@ def delete_booking(booking_id):
         return jsonify({'success': False, 'message': 'Booking not found'}), 404
     try:
         held_slot = booking.status in ('pending', 'confirmed', 'pending_cancel')
+        if held_slot:
+            _refund_card(booking)
         from types import SimpleNamespace
         freed = SimpleNamespace(stadium_id=booking.stadium_id, date=booking.date, start_time=booking.start_time,
                                 duration_hours=booking.duration_hours) if held_slot else None
@@ -1925,6 +1943,7 @@ def push_unsubscribe():
 # ========================================
 
 _SETTINGS_INT = ('opening_hour', 'closing_hour', 'price_per_hour', 'discount_percentage', 'low_stock_threshold',
+                 'loyalty_court_target', 'loyalty_lounge_spend', 'loyalty_lounge_target', 'loyalty_lounge_reward',
                  'discount_amount', 'discount_start_hour', 'discount_end_hour')
 _SETTINGS_TEXT = ('site_name', 'tagline', 'phone', 'whatsapp', 'email', 'address', 'map_url',
                   'facebook_url', 'instagram_url', 'twitter_url', 'tiktok_url')
@@ -1948,6 +1967,16 @@ def _apply_settings(settings, data, from_form=False):
         if key in data:
             val = str(data.get(key) or '').strip()
             setattr(settings, key, val or (None if key != 'site_name' else 'Alpago'))
+    # Loyalty switches (checkboxes): only when the loyalty block was on the submitted form.
+    if not from_form or data.get('loyalty_section'):
+        for key in ('loyalty_court_on', 'loyalty_lounge_on', 'member_online_booking'):
+            if from_form:
+                setattr(settings, key, data.get(key) in ('on', '1', 'true', 'yes'))
+            elif key in data:
+                setattr(settings, key, to_bool(data.get(key)))
+    for key in ('loyalty_court_target', 'loyalty_lounge_target', 'loyalty_lounge_spend'):
+        if (getattr(settings, key, None) or 0) < 1:
+            setattr(settings, key, {'loyalty_court_target': 5, 'loyalty_lounge_target': 5, 'loyalty_lounge_spend': 20000}[key])
     # Modules: a form posts only checked boxes, so a section marker tells us the block was submitted.
     if not from_form or data.get('modules_section'):
         for key, col in MODULES.items():
@@ -1994,7 +2023,7 @@ def manage_settings():
 # ========================================
 # USERS
 # ========================================
-PERMISSION_FIELDS = ['can_access_dashboard', 'can_manage_bookings', 'can_use_pos', 'can_manage_products',
+PERMISSION_FIELDS = ['can_access_dashboard', 'can_manage_bookings', 'can_use_pos', 'can_manage_products', 'can_manage_members',
                      'can_manage_orders', 'can_manage_stadiums', 'can_view_reports', 'can_manage_settings']
 
 @admin_bp.route('/users')
@@ -3023,3 +3052,4 @@ def reject_cancel_request(booking_id):
 
 # Venue operations pages (closures, waitlist, recurring bookings, tournaments, stock).
 from app.routes import admin_ops  # noqa: E402,F401
+from app.routes import admin_members  # noqa: E402,F401

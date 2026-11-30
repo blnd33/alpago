@@ -39,6 +39,7 @@ MODULE_ENDPOINTS = {
     'training': ('admin.manage_training_requests', 'admin.update_training_request_status',
                  'admin.delete_training_request', 'main.training', 'main.submit_training_request'),
     'tournaments': ('admin.tournament', 'public.tournament'),
+    'members': ('admin.member', 'admin.card_type', 'admin.offer', 'public.card', 'pos.member', 'pos.card'),
 }
 
 
@@ -164,7 +165,7 @@ def create_app(config_name=None):
             'current_lang': current_lang,
             'is_rtl': current_lang in ('ar', 'ku'),
             'modules': settings.modules if settings else {k: module_on(k) for k in
-                                                          ('store', 'gaming', 'tapane', 'sheets', 'training', 'tournaments')},
+                                                          ('store', 'gaming', 'tapane', 'sheets', 'training', 'tournaments', 'members')},
             'module_on': module_on,
             'csrf_token': generate_csrf,
             'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),

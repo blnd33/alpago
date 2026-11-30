@@ -1,0 +1,74 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('card_types') }}{% endblock %}
+
+{% block extra_css %}<style>.ct-art svg { width: 100%; height: auto; display: block; }</style>{% endblock %}
+
+{% macro plan_form(p=None) -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="id" value="{{ p.id if p else '' }}">
+  <div class="row g-3">
+    <div class="col-sm-8"><label class="form-label">{{ t('name') }}<input name="name" class="form-control mt-1" maxlength="80" required value="{{ p.name if p else '' }}" placeholder="Alpago Member"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('card_style') }}
+      <select name="style" class="form-select mt-1">{% for s in styles %}<option value="{{ s }}" {{ 'selected' if p and p.style == s }}>{{ style_names[s] }}</option>{% endfor %}</select></label></div>
+    <div class="col-12"><label class="form-label w-100">{{ t('description') }}<input name="description" class="form-control mt-1" maxlength="300" value="{{ p.description or '' if p else '' }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('card_price') }}<input name="price" type="number" min="0" step="1000" class="form-control mt-1" value="{{ p.price if p else 0 }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('valid_for_days') }}<input name="validity_days" type="number" min="0" class="form-control mt-1" value="{{ p.validity_days or '' if p else 365 }}" placeholder="{{ t('no_expiry') }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('included_credit') }}<input name="included_credit" type="number" min="0" step="1000" class="form-control mt-1" value="{{ p.included_credit if p else 0 }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('court_discount') }} %<input name="court_discount" type="number" min="0" max="100" class="form-control mt-1" value="{{ p.court_discount if p else 0 }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('lounge_discount') }} %<input name="lounge_discount" type="number" min="0" max="100" class="form-control mt-1" value="{{ p.lounge_discount if p else 0 }}"></label></div>
+    <div class="col-sm-4"><label class="form-label">{{ t('display_order') }}<input name="sort_order" type="number" min="0" class="form-control mt-1" value="{{ p.sort_order if p else 0 }}"></label></div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="is_active" id="act{{ p.id if p else 'new' }}" {{ 'checked' if not p or p.is_active }}>
+      <label class="form-check-label" for="act{{ p.id if p else 'new' }}">{{ t('on_sale') }}</label></div></div>
+  </div>
+{%- endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_members') }}</span>
+    <h1>{{ t('card_types') }}</h1>
+    <p>{{ t('card_types_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#newType" aria-expanded="false"><i class="icon-plus"></i> {{ t('new_card_type') }}</button>
+  </div>
+</header>
+
+<div class="collapse mb-4" id="newType">
+  <form class="card card-body" method="post" action="{{ url_for('admin.card_type_save') }}">{{ plan_form() }}
+    <div class="text-end mt-3"><button class="btn btn-primary" type="submit">{{ t('save') }}</button></div></form>
+</div>
+
+<div class="row g-4">
+  {% for p in plans %}
+  <div class="col-lg-6 col-xxl-4">
+    <article class="card h-100">
+      <div class="p-3 ct-art">{{ previews[p.id]|safe }}</div>
+      <div class="card-body pt-0">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div><h2 class="h4 mb-1">{{ p.name }}</h2><p class="small alp-muted mb-2">{{ p.description or '' }}</p></div>
+          <span class="alp-pill {{ 'alp-pill--active' if p.is_active else 'alp-pill--inactive' }}">{{ t('on_sale') if p.is_active else t('hidden') }}</span>
+        </div>
+        <ul class="small list-unstyled mb-0">
+          <li>{{ t('card_price') }}: <strong>{{ p.price|iqd }}</strong> · {{ p.validity_label }}</li>
+          {% if p.included_credit %}<li>{{ t('included_credit') }}: <strong>{{ p.included_credit|iqd }}</strong></li>{% endif %}
+          {% if p.court_discount %}<li>{{ t('court_discount') }}: <strong>{{ p.court_discount }}%</strong></li>{% endif %}
+          {% if p.lounge_discount %}<li>{{ t('lounge_discount') }}: <strong>{{ p.lounge_discount }}%</strong></li>{% endif %}
+          <li class="alp-muted">{{ p.members.count() }} {{ t('members')|lower }}</li>
+        </ul>
+      </div>
+      <div class="card-footer bg-transparent">
+        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#edit{{ p.id }}"><i class="icon-pen-line"></i> {{ t('edit') }}</button>
+        <div class="collapse mt-3" id="edit{{ p.id }}">
+          <form method="post" action="{{ url_for('admin.card_type_save') }}">{{ plan_form(p) }}
+            <div class="text-end mt-3"><button class="btn btn-primary btn-sm" type="submit">{{ t('save_changes') }}</button></div></form>
+        </div>
+      </div>
+    </article>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="card"><div class="alp-empty"><i class="icon-credit-card"></i>{{ t('no_card_types') }}</div></div></div>
+  {% endfor %}
+</div>
+<p class="small alp-muted mt-3">{{ t('card_types_hint') }}</p>
+{% endblock %}

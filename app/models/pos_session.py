@@ -28,6 +28,12 @@ class POSSession(db.Model):
     manual_discount = db.Column(db.Float, default=0)
     discount_note = db.Column(db.String(200))
 
+    # Membership card attached to the bill: member discounts / free-hour reward,
+    # and a court booking already paid online with card credit.
+    member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True, index=True)
+    member_discount = db.Column(db.Float, default=0, server_default='0')
+    prepaid_booking_id = db.Column(db.Integer, db.ForeignKey('booking.id', ondelete='SET NULL'), nullable=True)
+
     status = db.Column(db.String(20), default='active')
     payment_method = db.Column(db.String(20))
     total_amount = db.Column(db.Float, default=0)
@@ -40,6 +46,8 @@ class POSSession(db.Model):
     table = db.relationship('Table', backref='pos_sessions')
     gaming_station = db.relationship('GamingStation', backref='pos_sessions')
     orders = db.relationship('POSOrder', backref='session', lazy=True, cascade='all, delete-orphan')
+    member = db.relationship('Member', foreign_keys=[member_id])
+    prepaid_booking = db.relationship('Booking', foreign_keys=[prepaid_booking_id])
 
     def __repr__(self):
         return f'<POSSession {self.id} - {self.session_type}>'
@@ -62,7 +70,7 @@ class POSSession(db.Model):
     def calculate_total(self):
         orders_total = self.get_orders_total()
         subtotal = self.play_time_price + orders_total
-        total_discount = self.auto_discount + self.manual_discount
+        total_discount = (self.auto_discount or 0) + (self.manual_discount or 0) + (self.member_discount or 0)
         self.total_amount = max(0, subtotal - total_discount)
         return self.total_amount
 
@@ -82,7 +90,7 @@ class POSSession(db.Model):
         return len(self.get_returns()) > 0
 
     def get_discount_total(self):
-        return float(self.auto_discount or 0) + float(self.manual_discount or 0)
+        return float(self.auto_discount or 0) + float(self.manual_discount or 0) + float(self.member_discount or 0)
 
     def get_original_subtotal(self):
         """

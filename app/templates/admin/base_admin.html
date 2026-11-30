@@ -105,6 +105,15 @@
         </div>
         {% endif %}
 
+        {% if modules.members and u.has_perm('can_manage_members') %}
+        <div class="alp-nav-group">
+            <div class="alp-nav-group__label">{{ t('nav_members') }}</div>
+            {{ nav('admin.members', 'id-card', t('members'), active_when='member_') }}
+            {{ nav('admin.card_types', 'credit-card', t('card_types'), active_when='card_type') }}
+            {{ nav('admin.offers', 'badge-percent', t('member_offers'), active_when='offer') }}
+        </div>
+        {% endif %}
+
         {% if u.has_perm('can_view_reports') %}
         <div class="alp-nav-group">
             <div class="alp-nav-group__label">{{ t('nav_finance') }}</div>

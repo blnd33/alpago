@@ -1,0 +1,230 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('my_card') }}{% endblock %}
+{% block manifest %}<link rel="manifest" href="{{ url_for('public.card_manifest', token=m.token) }}">{% endblock %}
+{% block app_title %}{{ site_name }} Card{% endblock %}
+
+{% block extra_css %}
+<style>
+  .mc { max-width: 560px; margin: 0 auto; }
+  .mc-art svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 18px 30px rgba(58, 46, 37, .22)); }
+  .mc-sec { margin-top: 28px; }
+  .mc-sec > h2 { font-size: 22px; font-weight: 400; margin: 0 0 12px; }
+  .mc-balance { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .mc-balance strong { font-family: var(--alp-font-display); font-size: clamp(40px, 11vw, 56px); font-weight: 300; line-height: 1; }
+  .mc-codes { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+  .mc-codes .qr svg { width: 132px; height: 132px; display: block; }
+  .mc-codes .bar svg { width: 100%; height: 64px; display: block; }
+  .mc-stamps { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
+  .mc-stamp { width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed var(--alp-sand); display: grid; place-items: center;
+              font-size: 13px; color: var(--alp-taupe-text); }
+  .mc-stamp.is-on { border: 0; background: var(--alp-espresso); color: var(--alp-ivory); }
+  .mc-stamp.is-gift { border-style: solid; border-color: var(--alp-kummel); color: var(--alp-kummel); }
+  .mc-offer { border-inline-start: 3px solid var(--alp-kummel); padding: 10px 14px; background: var(--alp-cream); margin-bottom: 8px; }
+  .mc-quote { font-size: 14px; }
+  .mc-quote div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .mc-quote .is-total { border-top: 1px solid var(--alp-sand); margin-top: 6px; padding-top: 8px; font-weight: 500; font-size: 16px; }
+  .mc-act { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .mc-act li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--alp-ivory-deep); }
+  .mc-act .plus { color: var(--alp-success-ink); }
+  .mc-warn { background: var(--alp-danger-tint); color: var(--alp-danger-ink); padding: 12px 16px; margin-top: 18px; }
+  @media (max-width: 420px) { .mc-codes { grid-template-columns: 1fr; justify-items: center; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set st = m.display_status %}
+<div class="mc">
+  <div class="mc-art">{{ art|safe }}</div>
+
+  {% if st != 'active' %}
+  <div class="mc-warn">{{ t('card_frozen_msg') if st == 'frozen' else t('card_expired_msg').replace('{d}', m.expires_on.strftime('%d %b %Y')) }}</div>
+  {% endif %}
+
+  <section class="mc-sec pub-card">
+    <div class="mc-balance">
+      <div><span class="alp-label">{{ t('credit_balance') }}</span><br><strong class="alp-num">{{ '{:,.0f}'.format(m.balance or 0) }}</strong> <span class="alp-muted">IQD</span></div>
+      <div class="text-end small alp-muted">
+        {{ m.plan.name if m.plan else '' }}<br>
+        {% if m.expires_on %}{{ t('valid_until') }} {{ m.expires_on.strftime('%d %b %Y') }}{% else %}{{ t('no_expiry') }}{% endif %}
+      </div>
+    </div>
+    <hr>
+    <div class="mc-codes">
+      <div class="qr" aria-label="QR code">{{ qr|safe }}</div>
+      <div>
+        <div class="bar" aria-label="Barcode">{{ barcode|safe }}</div>
+        <div class="alp-num text-center mt-1" style="letter-spacing:.24em">{{ m.card_number }}</div>
+        <p class="small alp-muted text-center mb-0 mt-1">{{ t('show_at_counter') }}</p>
+      </div>
+    </div>
+  </section>
+
+  {% if court.on or lounge.on %}
+  <section class="mc-sec">
+    <h2>{{ t('loyalty_stamps') }}</h2>
+    <div class="pub-card">
+      {% if court.on %}
+      <span class="alp-label">{{ t('court_stamps') }}</span>
+      <div class="mc-stamps" aria-label="{{ court.have }} / {{ court.target }}">
+        {% for i in range(court.target) %}<span class="mc-stamp {{ 'is-on' if i < court.have }}">{{ '✓' if i < court.have else loop.index }}</span>{% endfor %}
+        <span class="mc-stamp is-gift" title="{{ t('free_hour') }}">★</span>
+      </div>
+      <p class="small alp-muted mb-3">{{ t('court_stamps_hint').replace('{n}', court.target|string) }}</p>
+      {% endif %}
+      {% if lounge.on %}
+      <span class="alp-label">{{ t('lounge_stamps') }}</span>
+      <div class="mc-stamps" aria-label="{{ lounge.have }} / {{ lounge.target }}">
+        {% for i in range(lounge.target) %}<span class="mc-stamp {{ 'is-on' if i < lounge.have }}">{{ '✓' if i < lounge.have else loop.index }}</span>{% endfor %}
+        <span class="mc-stamp is-gift">★</span>
+      </div>
+      <p class="small alp-muted mb-0">{{ t('lounge_stamps_hint').replace('{per}', '{:,}'.format(lounge.per)).replace('{n}', lounge.target|string).replace('{r}', '{:,}'.format(lounge.reward)) }}</p>
+      {% endif %}
+      {% if rewards %}
+      <div class="alp-pill alp-pill--success mt-3">{{ rewards|length }} × {{ t('free_hour') }} {{ t('ready_to_use') }}</div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if offers %}
+  <section class="mc-sec">
+    <h2>{{ t('member_offers') }}</h2>
+    {% for o in offers %}
+    <div class="mc-offer">
+      <strong>{{ o.title }}</strong>
+      {% if o.kind != 'announcement' %}<span class="alp-pill alp-pill--success ms-1">{{ o.headline }}</span>{% endif %}
+      {% if o.description %}<div class="small alp-muted mt-1">{{ o.description }}</div>{% endif %}
+      {% if o.ends_on %}<div class="small alp-muted">{{ t('until') }} {{ o.ends_on.strftime('%d %b') }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if online and st == 'active' and courts %}
+  <section class="mc-sec" id="book">
+    <h2>{{ t('book_with_card') }}</h2>
+    <form class="pub-card" id="bookForm" novalidate>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="b-court">{{ t('court') }}</label>
+          <select id="b-court" class="form-select">{% for c in courts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="b-date">{{ t('date') }}</label>
+          <input type="date" id="b-date" class="form-control" min="{{ today.isoformat() }}" value="{{ today.isoformat() }}">
+        </div>
+        <div class="col-7">
+          <label class="form-label" for="b-hour">{{ t('time') }}</label>
+          <select id="b-hour" class="form-select"></select>
+        </div>
+        <div class="col-5">
+          <label class="form-label" for="b-hours">{{ t('duration') }}</label>
+          <select id="b-hours" class="form-select">{% for d in range(1, 4) %}<option value="{{ d }}">{{ d }} {{ t('hours_short') }}</option>{% endfor %}</select>
+        </div>
+        {% if rewards %}
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="b-free">
+          <label class="form-check-label" for="b-free">{{ t('use_free_hour') }}</label></div></div>
+        {% endif %}
+        {% if m.has_pin %}
+        <div class="col-sm-6">
+          <label class="form-label" for="b-pin">{{ t('card_pin') }}</label>
+          <input type="password" id="b-pin" class="form-control" inputmode="numeric" maxlength="6" autocomplete="off">
+        </div>
+        {% endif %}
+      </div>
+      <div class="mc-quote mt-3" id="quote" aria-live="polite"></div>
+      <button type="submit" class="btn btn-primary btn-lg w-100 mt-3" id="bookBtn" disabled><i class="icon-calendar-check"></i> {{ t('book_and_pay') }}</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if upcoming %}
+  <section class="mc-sec">
+    <h2>{{ t('my_bookings') }}</h2>
+    <div class="pub-card">
+      <ul class="mc-act">
+        {% for b in upcoming %}
+        <li><span>{{ b.stadium.name if b.stadium else '' }} · {{ b.display_date.strftime('%a %d %b') }} <span class="alp-num">{{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</span>
+          <small class="d-block alp-muted">{{ b.code }}</small></span>
+          <span class="alp-pill alp-pill--{{ b.status }}">{{ b.get_status_text(current_lang) }}</span></li>
+        {% endfor %}
+      </ul>
+      {% if venue_wa %}<p class="small alp-muted mt-3 mb-0">{{ t('cancel_by_message') }} <a href="{{ venue_wa }}" target="_blank" rel="noopener">WhatsApp</a></p>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="mc-sec">
+    <h2>{{ t('card_activity') }}</h2>
+    <div class="pub-card">
+      <ul class="mc-act">
+        {% for tx in activity %}
+        <li><span>{{ t('tx_' ~ tx.kind) }}<small class="d-block alp-muted">{{ tx.created_at.strftime('%d %b %Y · %H:%M') }}{% if tx.note %} · {{ tx.note }}{% endif %}</small></span>
+          <span class="alp-num {{ 'plus' if tx.credit_change > 0 }}">{{ ('+' if tx.credit_change > 0 else '') ~ '{:,.0f}'.format(tx.credit_change) if tx.credit_change else '—' }}</span></li>
+        {% else %}
+        <li class="alp-muted">{{ t('no_activity_yet') }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <p class="small alp-muted text-center mt-4">{{ t('card_private_link') }}</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if online and m.display_status == 'active' and courts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('bookForm'), btn = $('bookBtn'), quoteEl = $('quote'), TOKEN = {{ m.token|tojson }};
+  var T = {{ {'price': t('court_price'), 'happy': t('happy_hour'), 'free': t('free_hour'), 'member': t('member_discount'),
+              'total': t('total'), 'balance': t('credit_balance'), 'short': t('not_enough_credit'), 'none': t('no_free_times')}|tojson }};
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function body() {
+    return { stadium_id: $('b-court').value, date: $('b-date').value, start_hour: $('b-hour').value, hours: $('b-hours').value,
+             use_free_hour: $('b-free') ? $('b-free').checked : false, pin: $('b-pin') ? $('b-pin').value : '' };
+  }
+  function loadHours() {
+    btn.disabled = true; quoteEl.textContent = '';
+    fetch('/booking/api/availability?stadium_id=' + $('b-court').value + '&date=' + $('b-date').value)
+      .then(function (r) { return r.json(); })
+      .then(function (slots) {
+        var free = (slots || []).filter(function (s) { return !s.is_booked && !s.is_pending && !s.is_pending_cancel && !s.is_past; });
+        $('b-hour').innerHTML = free.map(function (s) { return '<option value="' + s.hour + '">' + s.time + '</option>'; }).join('')
+          || '<option value="">' + esc(T.none) + '</option>';
+        quote();
+      });
+  }
+  function row(label, value, cls) { return '<div class="' + (cls || '') + '"><span>' + esc(label) + '</span><span class="alp-num">' + value + '</span></div>'; }
+  function quote() {
+    if (!$('b-hour').value) { btn.disabled = true; return; }
+    fetch('/card/' + TOKEN + '/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) })
+      .then(function (r) { return r.json(); })
+      .then(function (q) {
+        if (!q.success) { quoteEl.textContent = q.message; btn.disabled = true; return; }
+        var h = row(T.price, Alp.iqd(q.original));
+        if (q.happy_hour) h += row(T.happy, '−' + Alp.iqd(q.happy_hour));
+        if (q.free_hour) h += row(T.free, '−' + Alp.iqd(q.free_hour));
+        if (q.member_discount) h += row(T.member + ' (' + q.member_pct + '%)', '−' + Alp.iqd(q.member_discount));
+        h += row(T.total, Alp.iqd(q.total), 'is-total') + row(T.balance, Alp.iqd(q.balance));
+        if (!q.enough) h += '<p class="text-danger small mb-0 mt-2">' + esc(T.short) + '</p>';
+        quoteEl.innerHTML = h; btn.disabled = !q.enough;
+      });
+  }
+  ['b-court', 'b-date'].forEach(function (id) { $(id).addEventListener('change', loadHours); });
+  ['b-hour', 'b-hours'].concat($('b-free') ? ['b-free'] : []).forEach(function (id) { $(id).addEventListener('change', quote); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); btn.disabled = true;
+    fetch('/card/' + TOKEN + '/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { alert(d.message); location.reload(); }
+        else { Alp.toast(d.message, 'warning'); btn.disabled = false; }
+      }).catch(function () { btn.disabled = false; });
+  });
+  loadHours();
+})();
+</script>
+{% endif %}
+{% endblock %}

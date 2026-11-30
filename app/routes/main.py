@@ -119,5 +119,5 @@ def favicon():
 
 @main_bp.route('/robots.txt')
 def robots():
-    body = 'User-agent: *\nDisallow: /admin/\nDisallow: /pos/\nDisallow: /auth/\nDisallow: /waitlist/\n'
+    body = 'User-agent: *\nDisallow: /admin/\nDisallow: /pos/\nDisallow: /auth/\nDisallow: /waitlist/\nDisallow: /card/\n'
     return current_app.response_class(body, mimetype='text/plain')

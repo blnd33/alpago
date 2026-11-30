@@ -37,6 +37,7 @@ class User(db.Model, UserMixin):
     can_view_reports = db.Column(db.Boolean, default=False)
     can_access_dashboard = db.Column(db.Boolean, default=False)
     can_use_pos = db.Column(db.Boolean, default=True)
+    can_manage_members = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -78,6 +79,7 @@ class User(db.Model, UserMixin):
             self.can_view_reports = True
             self.can_access_dashboard = True
             self.can_use_pos = True
+            self.can_manage_members = True
             self.is_active = True
 
     @property

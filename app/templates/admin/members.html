@@ -1,0 +1,112 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('members') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_members') }}</span>
+    <h1>{{ t('members') }}</h1>
+    <p>{{ t('members_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#sellModal"><i class="icon-id-card"></i> {{ t('sell_card') }}</button>
+  </div>
+</header>
+
+<section class="alp-stats" aria-label="{{ t('summary') }}">
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('members') }}</div><div class="alp-stat__value">{{ stats.members }}</div>
+    <div class="alp-stat__meta">{{ stats.active }} {{ t('active_cards') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('credit_on_cards') }}</div><div class="alp-stat__value"><span>{{ stats.credit|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('credit_on_cards_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('card_money_month') }}</div><div class="alp-stat__value"><span>{{ stats.money_month|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('card_money_month_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('cards_sold_month') }}</div><div class="alp-stat__value">{{ stats.cards_month }}</div>
+    <div class="alp-stat__meta"><a href="{{ url_for('admin.card_types') }}">{{ t('card_types') }} →</a></div></div>
+</section>
+
+<form class="d-flex flex-wrap gap-2 align-items-center my-4" method="get" role="search">
+  <label class="visually-hidden" for="mq">{{ t('search') }}</label>
+  <input type="search" id="mq" name="q" value="{{ q }}" class="form-control" style="max-width: 320px" placeholder="{{ t('member_search_ph') }}">
+  {% for key in ('all', 'active', 'frozen', 'expired') %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == key else 'btn-outline-secondary' }}" href="{{ url_for('admin.members', status=key, q=q or None) }}">{{ t('card_status_' ~ key) }}</a>
+  {% endfor %}
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>{{ t('member') }}</th><th>{{ t('card') }}</th><th class="text-end">{{ t('credit_balance') }}</th><th>{{ t('loyalty_stamps') }}</th><th>{{ t('status') }}</th></tr></thead>
+      <tbody>
+      {% for m in members %}
+        {% set st = m.display_status %}
+        <tr>
+          <td><a href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ m.name }}</a><div class="small alp-muted"><bdi>{{ m.phone }}</bdi></div></td>
+          <td class="alp-num">{{ m.card_number }}<div class="small alp-muted">{{ m.plan.name if m.plan else '' }}</div></td>
+          <td class="text-end alp-num">{{ m.balance|iqd }}</td>
+          <td class="small">{{ t('court_short') }} {{ m.court_stamps }} · {{ t('lounge_short') }} {{ m.lounge_stamps }}
+            {% set fr = m.available_rewards('court_hour')|length %}{% if fr %}<span class="alp-pill alp-pill--success ms-1">{{ fr }} {{ t('free_hour') }}</span>{% endif %}</td>
+          <td><span class="alp-pill alp-pill--{{ {'active': 'active', 'frozen': 'inactive', 'expired': 'warning'}[st] }}">{{ t('card_status_' ~ st) }}</span>
+            {% if m.expires_on %}<div class="small alp-muted">{{ m.expires_on.strftime('%d %b %Y') }}</div>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5"><div class="alp-empty"><i class="icon-id-card"></i>{{ t('no_members') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="sellModal" tabindex="-1" aria-labelledby="sellTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="post" action="{{ url_for('admin.member_create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title" id="sellTitle">{{ t('sell_card') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label" for="s-name">{{ t('name') }}</label>
+            <input id="s-name" name="name" class="form-control" maxlength="100" required></div>
+          <div class="col-sm-6"><label class="form-label" for="s-phone">{{ t('phone') }}</label>
+            <input id="s-phone" name="phone" type="tel" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+          <div class="col-sm-6"><label class="form-label" for="s-plan">{{ t('card_type') }}</label>
+            <select id="s-plan" name="plan_id" class="form-select">
+              {% for p in plans %}<option value="{{ p.id }}" data-price="{{ p.price }}" data-credit="{{ p.included_credit }}">{{ p.name }} · {{ p.price|iqd }}</option>{% endfor %}
+            </select>
+            <div class="form-text" id="s-plan-info"></div></div>
+          <div class="col-sm-6"><label class="form-label" for="s-paid">{{ t('card_paid_with') }}</label>
+            <select id="s-paid" name="paid_method" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select></div>
+          <div class="col-sm-6"><label class="form-label" for="s-topup">{{ t('first_topup') }}</label>
+            <input id="s-topup" name="topup" type="number" min="0" step="1000" class="form-control" placeholder="0"></div>
+          <div class="col-sm-6"><label class="form-label" for="s-topm">{{ t('topup_paid_with') }}</label>
+            <select id="s-topm" name="topup_method" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select></div>
+          <div class="col-sm-4"><label class="form-label" for="s-pin">{{ t('card_pin') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+            <input id="s-pin" name="pin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" autocomplete="off"></div>
+          <div class="col-sm-4"><label class="form-label" for="s-bday">{{ t('birthday') }}</label>
+            <input id="s-bday" name="birthday" type="date" class="form-control"></div>
+          <div class="col-sm-4"><label class="form-label" for="s-email">Email</label>
+            <input id="s-email" name="email" type="email" class="form-control" dir="ltr"></div>
+          <div class="col-12"><label class="form-label" for="s-notes">{{ t('notes') }}</label>
+            <input id="s-notes" name="notes" class="form-control" maxlength="300"></div>
+        </div>
+        <p class="small alp-muted mt-3 mb-0">{{ t('sell_card_hint') }}</p>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ t('cancel') }}</button>
+        <button type="submit" class="btn btn-primary"><i class="icon-id-card"></i> {{ t('create_card') }}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var sel = document.getElementById('s-plan'), info = document.getElementById('s-plan-info');
+  function sync() {
+    var o = sel.options[sel.selectedIndex]; if (!o) return;
+    var credit = +o.dataset.credit;
+    info.textContent = {{ t('guest_pays')|tojson }} + ' ' + Alp.iqd(+o.dataset.price) + (credit ? ' · ' + {{ t('includes_credit')|tojson }} + ' ' + Alp.iqd(credit) : '');
+  }
+  if (sel) { sel.addEventListener('change', sync); sync(); }
+})();
+</script>
+{% endblock %}

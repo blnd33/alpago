@@ -115,6 +115,54 @@
     </div>
   </section>
 
+  {% if settings.module_on('members') %}
+  <section class="alp-setting-block" id="loyalty">
+    <div>
+      <h2>{{ t('loyalty_settings') }}</h2>
+      <p>{{ t('loyalty_settings_hint') }}</p>
+    </div>
+    <div class="row g-3">
+      <input type="hidden" name="loyalty_section" value="1">
+      <div class="col-12">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="loyalty_court_on" name="loyalty_court_on" {{ 'checked' if settings.loyalty_court_on }}>
+          <label class="form-check-label" for="loyalty_court_on"><strong>{{ t('court_stamps') }}</strong></label>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="loyalty_court_target">{{ t('paid_bookings_for_free_hour') }}</label>
+        <input type="number" id="loyalty_court_target" name="loyalty_court_target" class="form-control" min="1" max="50" value="{{ settings.loyalty_court_target }}">
+        <div class="form-text">{{ t('court_target_hint') }}</div>
+      </div>
+      <div class="col-12 border-top pt-3">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="loyalty_lounge_on" name="loyalty_lounge_on" {{ 'checked' if settings.loyalty_lounge_on }}>
+          <label class="form-check-label" for="loyalty_lounge_on"><strong>{{ t('lounge_stamps') }}</strong></label>
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="loyalty_lounge_spend">{{ t('one_stamp_per') }}</label>
+        <input type="number" id="loyalty_lounge_spend" name="loyalty_lounge_spend" class="form-control" min="1000" step="1000" value="{{ settings.loyalty_lounge_spend }}">
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="loyalty_lounge_target">{{ t('stamps_for_reward') }}</label>
+        <input type="number" id="loyalty_lounge_target" name="loyalty_lounge_target" class="form-control" min="1" max="50" value="{{ settings.loyalty_lounge_target }}">
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="loyalty_lounge_reward">{{ t('reward_credit') }}</label>
+        <input type="number" id="loyalty_lounge_reward" name="loyalty_lounge_reward" class="form-control" min="0" step="1000" value="{{ settings.loyalty_lounge_reward }}">
+      </div>
+      <div class="col-12 border-top pt-3">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="member_online_booking" name="member_online_booking" {{ 'checked' if settings.member_online_booking }}>
+          <label class="form-check-label" for="member_online_booking"><strong>{{ t('member_online_booking') }}</strong></label>
+        </div>
+        <div class="form-text">{{ t('member_online_booking_hint') }}</div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="alp-setting-block" id="stock">
     <div>
       <h2>{{ t('low_stock_title') }}</h2>
@@ -142,6 +190,7 @@
         ('tapane', 'Two-way sync with the Tapane booking platform (needs TAPANE_* keys in .env).'),
         ('sheets', 'Send approved bookings and orders to Google Sheets (needs GOOGLE_SHEETS_WEBHOOK_URL in .env).'),
         ('tournaments', 'Tournaments and Americano nights: sign-ups, draws, schedules and public results pages.'),
+        ('members', 'Membership cards: credit wallet, loyalty stamps, member offers and booking with the card.'),
       ] %}
       {% for key, hint in module_info %}
       <div class="alp-module">

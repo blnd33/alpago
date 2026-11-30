@@ -25,3 +25,4 @@ from app.models.waitlist import WaitlistEntry
 from app.models.booking_series import BookingSeries
 from app.models.pos_payment import POSPayment
 from app.models.tournament import Tournament, TournamentEntry, TournamentMatch
+from app.models.membership import MembershipPlan, Member, CardTransaction, LoyaltyReward, MemberOffer

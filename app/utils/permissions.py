@@ -55,6 +55,7 @@ def first_allowed_endpoint(user):
         ('can_manage_stadiums', 'admin.manage_stadiums'),
         ('can_view_reports', 'admin.reports'),
         ('can_manage_settings', 'admin.manage_settings'),
+        ('can_manage_members', 'admin.members'),
     ]
     if user.is_super_admin:
         return 'admin.dashboard'

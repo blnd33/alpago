@@ -1,0 +1,76 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('member_offers') }}{% endblock %}
+
+{% macro offer_form(o=None) -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="id" value="{{ o.id if o else '' }}">
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label w-100">{{ t('title') }}<input name="title" class="form-control mt-1" maxlength="120" required value="{{ o.title if o else '' }}" placeholder="{{ t('offer_title_ph') }}"></label></div>
+    <div class="col-md-4"><label class="form-label w-100">{{ t('type') }}
+      <select name="kind" class="form-select mt-1" data-offer-kind>{% for k in kinds %}<option value="{{ k }}" {{ 'selected' if o and o.kind == k }}>{{ t('offer_' ~ k) }}</option>{% endfor %}</select></label></div>
+    <div class="col-md-2"><label class="form-label w-100">%<input name="value" type="number" min="0" max="100" class="form-control mt-1" value="{{ o.value if o else 10 }}" data-offer-value></label></div>
+    <div class="col-12"><label class="form-label w-100">{{ t('description') }}<input name="description" class="form-control mt-1" maxlength="500" value="{{ o.description or '' if o else '' }}" placeholder="{{ t('offer_desc_ph') }}"></label></div>
+    <div class="col-md-4"><label class="form-label w-100">{{ t('for_cards') }}
+      <select name="plan_id" class="form-select mt-1"><option value="">{{ t('all_cards') }}</option>{% for p in plans %}<option value="{{ p.id }}" {{ 'selected' if o and o.plan_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></label></div>
+    <div class="col-md-3"><label class="form-label w-100">{{ t('from') }}<input name="starts_on" type="date" class="form-control mt-1" value="{{ o.starts_on.isoformat() if o and o.starts_on else '' }}"></label></div>
+    <div class="col-md-3"><label class="form-label w-100">{{ t('until') }}<input name="ends_on" type="date" class="form-control mt-1" value="{{ o.ends_on.isoformat() if o and o.ends_on else '' }}"></label></div>
+    <div class="col-md-2 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="is_active" id="oa{{ o.id if o else 'n' }}" {{ 'checked' if not o or o.is_active }}>
+      <label class="form-check-label" for="oa{{ o.id if o else 'n' }}">{{ t('on') }}</label></div></div>
+  </div>
+{%- endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_members') }}</span>
+    <h1>{{ t('member_offers') }}</h1>
+    <p>{{ t('offers_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#newOffer"><i class="icon-plus"></i> {{ t('new_offer') }}</button>
+  </div>
+</header>
+
+<div class="collapse mb-4 {{ 'show' if not offers }}" id="newOffer">
+  <form class="card card-body" method="post" action="{{ url_for('admin.offer_save') }}">{{ offer_form() }}
+    <div class="text-end mt-3"><button class="btn btn-primary" type="submit">{{ t('save') }}</button></div></form>
+</div>
+
+<div class="d-grid gap-3">
+  {% for o in offers %}
+  <article class="card">
+    <div class="card-body d-flex flex-wrap justify-content-between gap-3 align-items-start">
+      <div>
+        <h2 class="h5 mb-1">{{ o.title }} {% if o.kind != 'announcement' %}<span class="alp-pill alp-pill--success ms-1">{{ o.headline }}</span>{% endif %}</h2>
+        <p class="small alp-muted mb-1">{{ o.description or '' }}</p>
+        <p class="small mb-0">{{ o.plan.name if o.plan else t('all_cards') }}
+          · {% if o.starts_on or o.ends_on %}{{ o.starts_on.strftime('%d %b') if o.starts_on else '…' }} – {{ o.ends_on.strftime('%d %b %Y') if o.ends_on else '…' }}{% else %}{{ t('no_end_date') }}{% endif %}</p>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <span class="alp-pill {{ 'alp-pill--active' if o.is_running else 'alp-pill--inactive' }}">{{ t('running') if o.is_running else t('not_running') }}</span>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#o{{ o.id }}"><i class="icon-pen-line"></i> {{ t('edit') }}</button>
+        <form method="post" action="{{ url_for('admin.offer_delete', offer_id=o.id) }}" data-alp-confirm="{{ t('delete_offer_confirm') }}" data-alp-danger data-alp-ok="{{ t('delete') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="{{ t('delete') }}"><i class="icon-trash-2"></i></button>
+        </form>
+      </div>
+    </div>
+    <div class="collapse" id="o{{ o.id }}"><form class="card-body border-top" method="post" action="{{ url_for('admin.offer_save') }}">{{ offer_form(o) }}
+      <div class="text-end mt-3"><button class="btn btn-primary btn-sm" type="submit">{{ t('save_changes') }}</button></div></form></div>
+  </article>
+  {% else %}
+  <div class="card"><div class="alp-empty"><i class="icon-badge-percent"></i>{{ t('no_offers') }}</div></div>
+  {% endfor %}
+</div>
+<p class="small alp-muted mt-3">{{ t('offers_hint') }}</p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('[data-offer-kind]').forEach(function (sel) {
+  var val = sel.closest('form').querySelector('[data-offer-value]');
+  function sync() { val.disabled = sel.value === 'announcement'; }
+  sel.addEventListener('change', sync); sync();
+});
+</script>
+{% endblock %}

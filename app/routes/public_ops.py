@@ -203,3 +203,7 @@ def tournament_register(tournament_id):
     fee = f' The entry fee of {t.entry_fee:,} IQD is paid at the venue.' if t.entry_fee else ''
     flash(f"You're in, {p1}! See you on {t.day:%A %d %B}.{fee}", 'success')
     return back
+
+
+# Membership card pages register on this blueprint too.
+from app.routes import member_card  # noqa: E402,F401
