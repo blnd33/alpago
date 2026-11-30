@@ -78,7 +78,7 @@
         <div class="card-body text-center">
           <i class="fas fa-exclamation-triangle fa-2x mb-2 text-warning"></i>
           <h6 class="text-muted mb-0">{% if current_lang == 'ku' %}کەم لە ئەنبار{% elif current_lang == 'ar' %}مخزون منخفض{% else %}Low Stock{% endif %}</h6>
-          <h3>{{ products|selectattr('stock', 'lt', 5)|list|length }}</h3>
+          <h3>{{ low_stock_ids|length }}</h3>
         </div>
       </div>
     </div>
@@ -90,6 +90,9 @@
         <span class="text-muted">{% if current_lang == 'ku' %}فلتەر:{% elif current_lang == 'ar' %}تصفية:{% else %}Filter:{% endif %}</span>
         <button class="btn btn-sm filter-btn active" type="button" data-filter="all">
           {% if current_lang == 'ku' %}هەموو{% elif current_lang == 'ar' %}الكل{% else %}All{% endif %}
+        </button>
+        <button class="btn btn-sm filter-btn" type="button" data-filter="low">
+          <i class="icon-triangle-alert"></i> {{ t('low_stock') }} ({{ low_stock_ids|length }})
         </button>
         {% for category in categories %}
           <button class="btn btn-sm filter-btn" type="button" data-filter="{{ category.id }}">{{ category.get_name(current_lang) }}</button>
@@ -123,7 +126,7 @@
           </thead>
           <tbody>
             {% for product in products %}
-            <tr data-category="{{ product.category_id or '' }}">
+            <tr data-category="{{ product.category_id or '' }}" data-low="{{ 1 if product.id in low_stock_ids else 0 }}">
               <td>{{ product.id }}</td>
               <td>
                 {% if product.image %}
@@ -156,8 +159,8 @@
                 {% else %}
                   {% if s <= 0 %}
                     <span class="stock-badge bg-danger text-white">{{ s }}</span>
-                  {% elif s < 5 %}
-                    <span class="stock-badge bg-warning text-dark">{{ s }}</span>
+                  {% elif product.id in low_stock_ids %}
+                    <span class="stock-badge bg-warning text-dark" title="{{ t('alert_at') }} {{ product.stock_threshold(settings) }}">{{ s }}</span>
                   {% else %}
                     <span class="stock-badge bg-success text-white">{{ s }}</span>
                   {% endif %}
@@ -203,6 +206,7 @@
                         data-cost-price="{{ product.cost_price or 0 }}"
                         data-price="{{ product.price }}"
                         data-stock="{{ product.stock }}"
+                        data-low-stock="{{ product.low_stock_threshold if product.low_stock_threshold is not none else '' }}"
                         data-is-active="{{ 'true' if product.is_active else 'false' }}"
                         data-show-in-website="{{ 'true' if product.show_in_website else 'false' }}"
                         data-show-in-pos="{{ 'true' if product.show_in_pos else 'false' }}"
@@ -268,6 +272,11 @@
             <div class="col-md-3">
               <label class="form-label">{% if current_lang == 'ku' %}ئەنبار{% elif current_lang == 'ar' %}المخزون{% else %}Stock{% endif %}</label>
               <input type="number" class="form-control" name="stock" value="0" min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="addLowStock">{{ t('alert_at') }}</label>
+              <input type="number" class="form-control" name="low_stock_threshold" id="addLowStock" min="0" placeholder="{{ settings.low_stock_threshold if settings else 5 }}">
+              <div class="form-text">{{ t('alert_at_hint') }}</div>
             </div>
           </div>
 
@@ -422,6 +431,11 @@
             <div class="col-md-3">
               <label class="form-label">{% if current_lang == 'ku' %}ئەنبار{% elif current_lang == 'ar' %}المخزون{% else %}Stock{% endif %}</label>
               <input type="number" class="form-control" name="stock" id="editStock" min="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="editLowStock">{{ t('alert_at') }}</label>
+              <input type="number" class="form-control" name="low_stock_threshold" id="editLowStock" min="0" placeholder="{{ settings.low_stock_threshold if settings else 5 }}">
+              <div class="form-text">{{ t('alert_at_hint') }}</div>
             </div>
           </div>
 
@@ -603,7 +617,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const filter = activeBtn ? activeBtn.dataset.filter : 'all';
     const q = (searchInput ? searchInput.value : '').toLowerCase();
     document.querySelectorAll('#productsTable tbody tr[data-category]').forEach(row => {
-      const matchFilter = (filter === 'all' || row.dataset.category === filter);
+      const matchFilter = (filter === 'all' || row.dataset.category === filter || (filter === 'low' && row.dataset.low === '1'));
       const matchSearch = (!q || row.textContent.toLowerCase().includes(q));
       row.style.display = (matchFilter && matchSearch) ? '' : 'none';
     });
@@ -672,6 +686,7 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('editCostPrice').value = this.dataset.costPrice || 0;
       document.getElementById('editPrice').value = this.dataset.price || 0;
       document.getElementById('editStock').value = this.dataset.stock || 0;
+      document.getElementById('editLowStock').value = this.dataset.lowStock || '';
       document.getElementById('editIsActive').checked = dsBool(this.dataset.isActive);
       document.getElementById('editShowInWebsite').checked = dsBool(this.dataset.showInWebsite);
       document.getElementById('editShowInPos').checked = dsBool(this.dataset.showInPos);

@@ -1,0 +1,64 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('waitlist') }}{% endblock %}
+{% block description %}{{ t('waitlist_public_intro') }}{% endblock %}
+
+{% block content %}
+<div class="row g-5 align-items-start">
+  <div class="col-lg-5 pub-hero">
+    <span class="alp-eyebrow">{{ t('waitlist') }}</span>
+    <h1>{{ t('waitlist_public_title') }}</h1>
+    <p>{{ t('waitlist_public_intro') }}</p>
+    <ol class="alp-muted small ps-3 mt-4">
+      <li class="mb-2">{{ t('waitlist_step_1') }}</li>
+      <li class="mb-2">{{ t('waitlist_step_2') }}</li>
+      <li>{{ t('waitlist_step_3') }}</li>
+    </ol>
+  </div>
+  <div class="col-lg-7">
+    <form class="pub-card" method="post" action="{{ url_for('public.waitlist_join') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-court">{{ t('court') }}</label>
+          <select id="wl-court" name="stadium_id" class="form-select">
+            <option value="">{{ t('any_court') }}</option>
+            {% for c in courts %}<option value="{{ c.id }}" {{ 'selected' if prefill.stadium_id == c.id }}>{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-day">{{ t('date') }}</label>
+          <input type="date" id="wl-day" name="day" class="form-control" min="{{ today.isoformat() }}" value="{{ prefill.day.isoformat() }}" required>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-hour">{{ t('time') }}</label>
+          <select id="wl-hour" name="start_hour" class="form-select" required>
+            {% for h in hours %}<option value="{{ h }}" {{ 'selected' if prefill.hour == h }}>{{ h|hour }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-duration">{{ t('duration') }}</label>
+          <select id="wl-duration" name="duration" class="form-select">
+            {% for d in range(1, 4) %}<option value="{{ d }}" {{ 'selected' if prefill.duration == d }}>{{ d }} {{ t('hour') if d == 1 else t('hours') }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-name">{{ t('your_name') }}</label>
+          <input type="text" id="wl-name" name="name" class="form-control" maxlength="100" autocomplete="name" required>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="wl-phone">{{ t('customer_phone') }}</label>
+          <input type="tel" id="wl-phone" name="phone" class="form-control" maxlength="20" autocomplete="tel" placeholder="07xx xxx xxxx" dir="ltr" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="wl-note">{{ t('notes') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+          <input type="text" id="wl-note" name="note" class="form-control" maxlength="300">
+        </div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4">
+        <p class="small alp-muted mb-0">{{ t('waitlist_privacy') }}</p>
+        <button type="submit" class="btn btn-primary btn-lg"><i class="icon-bell"></i> {{ t('join_waitlist') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

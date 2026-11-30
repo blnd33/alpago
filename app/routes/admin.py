@@ -88,6 +88,7 @@ from app.utils.hours import venue_hours, venue_day_filter  # noqa: E402
 from app.services.push_service import send_push_to_booking_customer, booking_whatsapp_url  # noqa: E402
 from app.services.google_sheets import sheets_enabled  # noqa: E402
 from app.translations_legacy import server_text as _tr
+from app.services.waitlist_service import on_booking_freed  # noqa: E402
 
 
 UPLOAD_FOLDER = 'app/static/images/products'
@@ -248,6 +249,8 @@ def save_product_image(file):
 def inject_admin_counts():
     if not current_user.is_authenticated:
         return {
+            'low_stock_count': 0,
+            'waitlist_count': 0,
             'pending_bookings_count': 0,
             'pending_orders_count': 0,
             'new_training_requests_count': 0,
@@ -265,7 +268,20 @@ def inject_admin_counts():
     # ✅ cancel requests عداد منفصل
     cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
 
+    low_stock_count = waitlist_count = 0
+    try:
+        if current_user.has_perm('can_manage_products'):
+            from app.services.stock_alerts import low_stock_products
+            low_stock_count = len(low_stock_products())
+        if current_user.has_perm('can_manage_bookings'):
+            from app.services.waitlist_service import waiting_count
+            waitlist_count = waiting_count()
+    except Exception:
+        db.session.rollback()
+
     return {
+        'low_stock_count': low_stock_count,
+        'waitlist_count': waitlist_count,
         'pending_bookings_count': pending_bookings_count,
         'pending_orders_count': pending_orders_count,
         'new_training_requests_count': new_training_requests_count,
@@ -355,7 +371,12 @@ def dashboard():
 
     timeline = _build_day_timeline(date.today())
 
-    return render_template('admin/dashboard.html', timeline=timeline,
+    low_stock = []
+    if current_user.has_perm('can_manage_products'):
+        from app.services.stock_alerts import low_stock_products
+        low_stock = low_stock_products()
+
+    return render_template('admin/dashboard.html', timeline=timeline, low_stock=low_stock,
         total_bookings=total_bookings, total_revenue=total_revenue,
         today_revenue=today_revenue, today_bookings=today_bookings,
         pending_bookings=pending_bookings, total_products=total_products,
@@ -385,15 +406,40 @@ def _build_day_timeline(day):
         span = max(1, min(int(b.duration_hours or 1), len(hours) - start))
         blocks[b.stadium_id].append({
             'id': b.id, 'code': b.code, 'name': b.customer_name, 'status': b.status,
-            'start': start, 'span': span,
+            'start': start, 'span': span, 'url': url_for('admin.booking_detail', booking_id=b.id),
             'label': f"{b.start_time.strftime('%H:%M')}–{b.end_time.strftime('%H:%M') if b.end_time else ''}",
         })
+    # Court closures, drawn as grey blocks over the hours they cover.
+    from app.services.slots import slot_start, blocked_hours
+    if hours:
+        day_start = slot_start(day, hours[0], settings)
+        day_end = slot_start(day, hours[-1], settings) + timedelta(hours=1)
+        for c in courts:
+            closed = blocked_hours(c.id, day_start, day_end)
+            run = None
+            for i, h in enumerate(hours):
+                blk = closed.get(slot_start(day, h, settings))
+                if blk and run and run['block'] is blk:
+                    run['span'] += 1
+                    continue
+                if run:
+                    blocks[c.id].append(_closure_item(run))
+                run = {'block': blk, 'start': i, 'span': 1} if blk else None
+            if run:
+                blocks[c.id].append(_closure_item(run))
     now_hour = datetime.now().hour
     return {
         'day': day, 'hours': hours, 'courts': courts, 'blocks': blocks,
         'now_index': index.get(now_hour) if day == date.today() else None,
         'count': len(rows),
     }
+
+
+def _closure_item(run):
+    blk = run['block']
+    return {'id': None, 'code': None, 'name': blk.reason or 'Closed', 'status': 'closed',
+            'start': run['start'], 'span': run['span'], 'url': url_for('admin.court_closures'),
+            'label': f"{blk.start_at.strftime('%d %b %H:%M')} – {blk.end_at.strftime('%d %b %H:%M')}"}
 
 
 @admin_bp.route('/api/timeline')
@@ -683,6 +729,7 @@ def reject_booking(booking_id):
 
     tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'cancelled')
     customer = _notify_customer(booking, 'cancelled')
+    waitlist_notified = on_booking_freed(booking)
 
     try:
         notify_admins(title="Booking rejected ❌",
@@ -699,7 +746,7 @@ def reject_booking(booking_id):
         print("❌ Activity log error:", e)
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} for {booking.customer_name} rejected.',
-        'booking_id': booking.id, 'new_status': 'cancelled',
+        'booking_id': booking.id, 'new_status': 'cancelled', 'waitlist_notified': waitlist_notified,
         'tapane_synced': tapane_synced, 'tapane_error': tapane_error, **customer,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
 
@@ -821,6 +868,9 @@ def update_booking_status(booking_id):
 
     tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, new_status)
 
+    # A cancelled slot may be exactly what someone on the waitlist wants.
+    waitlist_notified = on_booking_freed(booking) if new_status == 'cancelled' and old_status != 'cancelled' else 0
+
     # Tell the guest when a decision changes their booking (not for internal moves like completed).
     customer = {}
     if new_status != old_status and new_status in ('confirmed', 'cancelled') \
@@ -831,7 +881,7 @@ def update_booking_status(booking_id):
             print("Customer notify error:", e)
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} is now {new_status.replace("_", " ")}.',
-        **customer,
+        **customer, 'waitlist_notified': waitlist_notified,
         'booking_id': booking.id, 'old_status': old_status, 'new_status': new_status,
         'tapane_synced': tapane_synced, 'tapane_error': tapane_error,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
@@ -853,8 +903,14 @@ def delete_booking(booking_id):
     if not booking:
         return jsonify({'success': False, 'message': 'Booking not found'}), 404
     try:
+        held_slot = booking.status in ('pending', 'confirmed', 'pending_cancel')
+        from types import SimpleNamespace
+        freed = SimpleNamespace(stadium_id=booking.stadium_id, date=booking.date, start_time=booking.start_time,
+                                duration_hours=booking.duration_hours) if held_slot else None
         db.session.delete(booking)
         db.session.commit()
+        if freed is not None:
+            on_booking_freed(freed)
         return jsonify({'success': True, 'message': _tr('تم حذف الحجز بنجاح')})
     except Exception as e:
         db.session.rollback()
@@ -972,13 +1028,26 @@ def delete_coach(coach_id):
 # PRODUCTS
 # ========================================
 
+def _threshold(raw):
+    """Per-product low-stock level: blank means 'use the venue default'."""
+    if raw is None or str(raw).strip() == '':
+        return None
+    try:
+        return max(0, int(float(raw)))
+    except (TypeError, ValueError):
+        return None
+
+
 @admin_bp.route('/products')
 @login_required
 @permission_required('can_manage_products')
 def manage_products():
     products = Product.query.order_by(Product.created_at.desc()).all()
     categories = Category.query.filter_by(is_active=True).all()
-    return render_template('admin/products.html', products=products, categories=categories)
+    settings = Settings.query.first()
+    low_stock_ids = {p.id for p in products if p.is_low_stock(settings)}
+    return render_template('admin/products.html', products=products, categories=categories,
+                           settings=settings, low_stock_ids=low_stock_ids)
 
 
 @admin_bp.route('/api/product', methods=['POST'])
@@ -1022,6 +1091,7 @@ def add_product_api():
         product = Product(name_ku=name_ku, name_ar=name_ar, name_en=name_en,
             description_ku=description_ku, description_ar=description_ar, description_en=description_en,
             cost_price=cost_price_int, price=price_int, stock=stock_int,
+            low_stock_threshold=_threshold(request.form.get('low_stock_threshold')),
             category_id=int(category_id) if category_id else None,
             show_in_website=show_in_website, show_in_pos=show_in_pos, is_active=is_active)
 
@@ -1191,6 +1261,8 @@ def update_product(product_id):
             if 'price' in request.form:
                 try: product.price = int(request.form.get('price') or 0)
                 except (ValueError, TypeError): pass
+            if 'low_stock_threshold' in request.form:
+                product.low_stock_threshold = _threshold(request.form.get('low_stock_threshold'))
             if 'stock' in request.form:
                 stock_raw = request.form.get('stock')
                 if stock_raw is not None and str(stock_raw).strip() != "":
@@ -1240,6 +1312,8 @@ def update_product(product_id):
             if 'stock' in data:
                 try: product.stock = int(data.get('stock'))
                 except (ValueError, TypeError): pass
+            if 'low_stock_threshold' in data:
+                product.low_stock_threshold = _threshold(data.get('low_stock_threshold'))
             if 'is_active' in data: product.is_active = bool(data.get('is_active'))
             if 'show_in_website' in data: product.show_in_website = bool(data.get('show_in_website'))
             if 'show_in_pos' in data: product.show_in_pos = bool(data.get('show_in_pos'))
@@ -1850,7 +1924,7 @@ def push_unsubscribe():
 # SETTINGS
 # ========================================
 
-_SETTINGS_INT = ('opening_hour', 'closing_hour', 'price_per_hour', 'discount_percentage',
+_SETTINGS_INT = ('opening_hour', 'closing_hour', 'price_per_hour', 'discount_percentage', 'low_stock_threshold',
                  'discount_amount', 'discount_start_hour', 'discount_end_hour')
 _SETTINGS_TEXT = ('site_name', 'tagline', 'phone', 'whatsapp', 'email', 'address', 'map_url',
                   'facebook_url', 'instagram_url', 'twitter_url', 'tiktok_url')
@@ -2494,8 +2568,9 @@ def reports():
         total_pos_sessions = len(pos_sessions)
         # ✅ الإيراد = الصافي بعد الإرجاع والاستبدال (get_net_total)
         pos_revenue = sum(s.get_net_total() for s in pos_sessions)
-        pos_cash = sum(s.get_net_total() for s in pos_sessions if s.payment_method == 'cash')
-        pos_card = sum(s.get_net_total() for s in pos_sessions if s.payment_method == 'card')
+        # split bills count each part under its own method
+        pos_cash = sum(s.payment_breakdown().get('cash', 0) for s in pos_sessions)
+        pos_card = sum(s.payment_breakdown().get('card', 0) for s in pos_sessions)
         pos_gross_revenue = sum(s.total_amount or 0 for s in pos_sessions)
         pos_refunded = sum(s.get_refunded_total() for s in pos_sessions)
         pos_exchanged = sum(s.get_exchange_total() for s in pos_sessions)
@@ -2944,3 +3019,7 @@ def reject_cancel_request(booking_id):
         'tapane_synced': tapane_synced,
         'tapane_error': tapane_error
     })
+
+
+# Venue operations pages (closures, waitlist, recurring bookings, tournaments, stock).
+from app.routes import admin_ops  # noqa: E402,F401

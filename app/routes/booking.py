@@ -9,6 +9,8 @@ from datetime import datetime, date, time, timedelta
 from datetime import timezone, timedelta
 from app.services.push_service import send_push_to_admins, get_vapid_public_key
 from app.models.customer_push_subscription import CustomerPushSubscription
+from app.services.slots import blocked_hours, find_block
+from app.utils.rate_limit import rate_limit
 booking_bp = Blueprint('booking', __name__)
 
 BASE_PRICE_PER_HOUR = 40000
@@ -195,6 +197,10 @@ def get_availability_slots(stadium_id, booking_date):
                 pending_cancel_slots.add(key)
 
 
+    # Court closures (maintenance, events, tournaments) for this venue day
+    day_starts = [datetime.combine(hour_to_save_date[h], time(hour=h)) for h in hours]
+    closed = blocked_hours(stadium_id, min(day_starts), max(day_starts) + timedelta(hours=1)) if day_starts else {}
+
     iraq_tz = timezone(timedelta(hours=3))
     now = datetime.now(iraq_tz)
     today = now.date()
@@ -204,6 +210,7 @@ def get_availability_slots(stadium_id, booking_date):
     for hour in hours:
         real_date = hour_to_save_date[hour]
         key = (real_date, hour)
+        block = closed.get(datetime.combine(real_date, time(hour=hour)))
 
         is_booked = key in confirmed_slots
         is_pending = key in pending_slots
@@ -225,7 +232,12 @@ def get_availability_slots(stadium_id, booking_date):
         slots.append({
             'hour': hour,
             'time': f"{hour:02d}:00",
-            'is_booked': is_booked,
+            # A closed court hour is unavailable exactly like a booked one.
+            'is_booked': is_booked or block is not None,
+            'is_blocked': block is not None,
+            'block_reason': (block.reason or 'Closed') if block else None,
+            # Taken (not closed) hours can be waitlisted.
+            'can_waitlist': (is_booked or is_pending or is_pending_cancel) and block is None,
             'is_pending': is_pending,
             'is_pending_cancel': is_pending_cancel,
             'is_discount': is_disc,
@@ -273,6 +285,11 @@ def check_availability():
         return jsonify({'available': False, 'message': 'Cannot book a time that has already passed'}), 400
 
     requested_start_dt = datetime.combine(save_date, time(hour=start_hour, minute=0))
+    block = find_block(stadium_id, requested_start_dt, duration)
+    if block:
+        return jsonify({'available': False, 'closed': True,
+                        'message': f'This court is closed at that time ({block.reason or "maintenance"}).'}), 409
+
     requested_slots = set()
     for i in range(duration):
         slot_dt = requested_start_dt + timedelta(hours=i)
@@ -281,7 +298,7 @@ def check_availability():
     conflicts = get_blocking_bookings(stadium_id, save_date)
     for b in conflicts:
         if requested_slots.intersection(set(booking_record_slots(b))):
-            return jsonify({'available': False, 'message': 'Time slot already booked'}), 409
+            return jsonify({'available': False, 'can_waitlist': True, 'message': 'Time slot already booked'}), 409
 
     return jsonify({'available': True, 'message': 'Slot is available'}), 200
 
@@ -325,6 +342,11 @@ def create_booking():
             return jsonify({'success': False, 'message': 'Stadium not found'}), 404
 
         requested_start_dt = datetime.combine(save_date, time(hour=start_hour, minute=0))
+        block = find_block(stadium_id, requested_start_dt, duration)
+        if block:
+            return jsonify({'success': False, 'closed': True,
+                            'message': f'This court is closed at that time ({block.reason or "maintenance"}).'}), 409
+
         requested_slots = set()
         for i in range(duration):
             slot_dt = requested_start_dt + timedelta(hours=i)
@@ -333,7 +355,7 @@ def create_booking():
         conflicts = get_blocking_bookings(stadium_id, save_date)
         for b in conflicts:
             if requested_slots.intersection(set(booking_record_slots(b))):
-                return jsonify({'success': False, 'message': 'Time slot already booked'}), 409
+                return jsonify({'success': False, 'can_waitlist': True, 'message': 'Time slot already booked'}), 409
 
         start_dt = requested_start_dt
         end_dt = start_dt + timedelta(hours=duration)
@@ -378,6 +400,12 @@ def create_booking():
 
         db.session.add(new_booking)
         db.session.commit()
+
+        try:  # a guest booking the slot they were waiting for leaves the waitlist
+            from app.services.waitlist_service import mark_booked
+            mark_booked(new_booking)
+        except Exception as exc:
+            print('Waitlist update error:', exc)
 
         safe_notify_admins(
             title="New booking request",

@@ -70,6 +70,14 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 - Approving or rejecting a booking pushes a notification to the guest if they subscribed. Otherwise the admin is offered a prefilled WhatsApp message.
 - Bookings after midnight belong to the previous venue day: with closing set to 01:00, a 00:00 slot counts as tonight.
 
+**Venue operations**
+- *Court closures* (Venue → Court closures): close one court or all courts for a time range. Closed hours are unavailable in the booking API, shown in grey on the dashboard timeline and on the POS floor, and recurring bookings skip them. Bookings already inside a closure are listed so staff can move them.
+- *Waitlist* (Bookings → Waitlist, public page `/waitlist`): guests wait for a taken slot. When a booking is cancelled, rejected or deleted, or a court reopens, everyone waiting for those hours is told at once by web push (if they allowed it) and admins get a prefilled WhatsApp link. A guest who then books is taken off the list automatically. JSON endpoint for the booking page: `POST /api/waitlist`.
+- *Recurring bookings* (Bookings → Recurring): "every Tuesday 20:00 on Court 2 for 8 weeks" in one action. Check the dates first; taken or closed weeks are skipped and listed. Series can be extended or cancelled from a date.
+- *Tournaments* (module, on by default; public pages `/tournaments`): Americano (rotating partners), round robin and knockout. Website sign-ups, automatic draw, score entry, live standings or bracket, and the event's courts are closed to online booking.
+- *Split payment* (POS → Close and pay → Split): divide a bill between players, each paying cash or card. Receipts and invoices list the parts; reports count each part under its own method.
+- *Low-stock alerts*: venue default in Settings, per-product override on the Products page. A sale that takes a product down to its level notifies admins once; the cashier sees a warning, and the dashboard, Products badge and POS floor list low items.
+
 **Optional modules** (Admin → Settings → Modules):
 
 | Module | Default | Notes |
@@ -79,6 +87,7 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 | Tapane | Off | Sync with the Tapane booking platform. Also needs `TAPANE_*` in `.env` |
 | Google Sheets | Off | Copies confirmed bookings to a sheet. Also needs `GOOGLE_SHEETS_WEBHOOK_URL` |
 | Training | On | Coach training requests |
+| Tournaments | On | Tournaments and Americano nights, with public sign-up and results pages |
 
 When a module is off, its menu items are hidden and its pages return 404.
 

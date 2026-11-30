@@ -46,6 +46,8 @@ def check_and_send_reminders(app):
                 # Resolve the booking
                 b = sub.booking or sub.gaming_booking
                 if not b:
+                    if sub.waitlist_entry_id:  # waitlist-only subscription: nothing to remind
+                        continue
                     stale.append(sub)
                     continue
 

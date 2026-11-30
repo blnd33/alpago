@@ -1,0 +1,164 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('tournaments') }}{% endblock %}
+
+{% macro status_btn(value, label, style='btn-outline-primary', icon=None) -%}
+  <form method="post" action="{{ url_for('admin.tournament_status', tournament_id=tr.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="status" value="{{ value }}">
+    <button class="btn {{ style }}" type="submit">{% if icon %}<i class="{{ icon }}"></i> {% endif %}{{ label }}</button>
+  </form>
+{%- endmacro %}
+
+{% block content %}
+{% set active = tr.active_entries %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow"><a href="{{ url_for('admin.tournaments') }}">{{ t('tournaments') }}</a> · {{ t('format_' ~ tr.format) }}</span>
+    <h1>{{ tr.name }}</h1>
+    <p>{{ tr.day.strftime('%A %d %B %Y') }} · <span class="alp-num">{{ tr.time_label }}</span>
+      {% if tr.courts() %} · {{ tr.courts()|map(attribute='name')|join(', ') }}{% endif %}
+      {% if tr.level %} · {{ tr.level }}{% endif %}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <span class="alp-pill alp-pill--{{ {'draft': 'inactive', 'open': 'success', 'closed': 'warning', 'live': 'dark', 'finished': 'completed'}[tr.status] }} align-self-center">{{ t('t_status_' ~ tr.status) }}</span>
+    {% if tr.status != 'draft' %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('public.tournament_detail', tournament_id=tr.id) }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('public_page') }}</a>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.tournament_edit', tournament_id=tr.id) }}"><i class="icon-pen-line"></i> {{ t('edit') }}</a>
+    {% if tr.status == 'draft' %}{{ status_btn('open', t('open_signups'), 'btn-primary', 'icon-megaphone') }}
+    {% elif tr.status == 'open' %}{{ status_btn('closed', t('close_signups')) }}
+    {% elif tr.status in ('closed', 'live') %}{{ status_btn('finished', t('mark_finished')) }}{% if tr.status == 'closed' and not tr.has_draw %}{{ status_btn('open', t('reopen_signups')) }}{% endif %}
+    {% elif tr.status == 'finished' %}{{ status_btn('live', t('reopen_results')) }}{% endif %}
+  </div>
+</header>
+
+{% if champion %}
+<div class="alp-card alp-card--cream p-4 mb-4 d-flex align-items-center gap-3">
+  <i class="icon-trophy fs-2" aria-hidden="true"></i>
+  <div><span class="alp-label">{{ t('winner') }}</span><div class="alp-serif fs-3">{{ champion|map(attribute='display_name')|join(' & ') }}</div></div>
+</div>
+{% endif %}
+
+<section class="alp-stats" aria-label="{{ t('summary') }}">
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('entries') }}</div><div class="alp-stat__value">{{ active|length }}<small>/ {{ tr.max_entries }}</small></div>
+    <div class="alp-stat__meta">{{ tr.spots_left }} {{ t('places_left') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('paid') }}</div><div class="alp-stat__value">{{ active|selectattr('paid')|list|length }}</div>
+    <div class="alp-stat__meta">{{ t('entry_fee') }}: {{ tr.entry_fee|iqd if tr.entry_fee else t('free') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('matches') }}</div><div class="alp-stat__value">{{ tr.matches|selectattr('status', 'equalto', 'played')|list|length }}<small>/ {{ tr.matches|rejectattr('status', 'equalto', 'bye')|list|length }}</small></div>
+    <div class="alp-stat__meta">{{ t('played') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('courts') }}</div><div class="alp-stat__value">{{ tr.court_id_list|length }}</div>
+    <div class="alp-stat__meta">{{ t('t_courts_closed') if tr.block_courts and tr.status != 'draft' and tr.court_id_list else t('t_courts_open') }}</div></div>
+</section>
+
+<div class="row g-4 mt-1">
+  <!-- Entries -->
+  <div class="col-xl-5" id="entries">
+    <div class="alp-section-title mt-0"><h2>{{ t('players') if tr.format == 'americano' else t('teams') }}</h2></div>
+    <div class="card">
+      <ul class="list-group list-group-flush">
+        {% for e in tr.entries %}
+        <li class="list-group-item d-flex align-items-center gap-2 {{ 'opacity-50' if e.status == 'withdrawn' }}">
+          <span class="alp-muted small alp-num" style="width: 1.6em">{{ loop.index }}</span>
+          <div class="flex-grow-1 min-w-0">
+            <div>{{ e.display_name }}{% if e.status == 'withdrawn' %} <span class="alp-pill alp-pill--inactive">{{ t('withdrawn') }}</span>{% endif %}</div>
+            <div class="small alp-muted">{% if e.phone %}<bdi>{{ e.phone }}</bdi>{% endif %}{% if e.level %} · {{ e.level }}{% endif %}{% if e.source == 'website' %} · {{ t('source_website') }}{% endif %}</div>
+          </div>
+          {% if tr.format == 'knockout' and e.status != 'withdrawn' %}
+          <form method="post" action="{{ url_for('admin.tournament_entry_update', tournament_id=tr.id, entry_id=e.id) }}" class="d-flex align-items-center gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="seed">
+            <label class="small alp-muted" for="seed{{ e.id }}">{{ t('seed') }}</label>
+            <input type="number" min="1" max="64" id="seed{{ e.id }}" name="seed" value="{{ e.seed or '' }}" class="form-control form-control-sm" style="width: 58px" onchange="this.form.submit()">
+          </form>
+          {% endif %}
+          {% if tr.entry_fee %}
+          <form method="post" action="{{ url_for('admin.tournament_entry_update', tournament_id=tr.id, entry_id=e.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="paid">
+            <button class="btn btn-sm {{ 'btn-success' if e.paid else 'btn-outline-secondary' }}" type="submit" title="{{ t('toggle_paid') }}">{{ t('paid') if e.paid else t('unpaid') }}</button>
+          </form>
+          {% endif %}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-link text-reset" type="button" data-bs-toggle="dropdown" aria-label="{{ t('actions') }}"><i class="icon-ellipsis"></i></button>
+            <div class="dropdown-menu dropdown-menu-end">
+              <form method="post" action="{{ url_for('admin.tournament_entry_update', tournament_id=tr.id, entry_id=e.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if e.status == 'withdrawn' %}
+                <button class="dropdown-item" name="action" value="restore">{{ t('restore') }}</button>
+                {% else %}
+                <button class="dropdown-item" name="action" value="withdraw">{{ t('withdraw') }}</button>
+                {% endif %}
+                {% if not tr.has_draw %}<button class="dropdown-item text-danger" name="action" value="delete">{{ t('remove') }}</button>{% endif %}
+              </form>
+            </div>
+          </div>
+        </li>
+        {% else %}
+        <li class="list-group-item"><div class="alp-empty"><i class="icon-users"></i>{{ t('no_entries') }}</div></li>
+        {% endfor %}
+      </ul>
+      <form class="card-footer bg-transparent" method="post" action="{{ url_for('admin.tournament_entry_add', tournament_id=tr.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2">
+          <div class="col-sm-6"><label class="visually-hidden" for="e-p1">{{ t('player') }} 1</label>
+            <input id="e-p1" name="player1" class="form-control form-control-sm" placeholder="{{ t('player') }}{{ ' 1' if tr.is_team_format }}" maxlength="100" required></div>
+          {% if tr.is_team_format %}
+          <div class="col-sm-6"><label class="visually-hidden" for="e-p2">{{ t('player') }} 2</label>
+            <input id="e-p2" name="player2" class="form-control form-control-sm" placeholder="{{ t('player') }} 2" maxlength="100" required></div>
+          {% endif %}
+          <div class="col-sm-6"><label class="visually-hidden" for="e-phone">{{ t('phone') }}</label>
+            <input id="e-phone" name="phone" class="form-control form-control-sm" placeholder="{{ t('phone') }}" maxlength="20" dir="ltr"></div>
+          <div class="col-sm-6 d-flex gap-2 align-items-center">
+            {% if tr.entry_fee %}<div class="form-check m-0"><input class="form-check-input" type="checkbox" name="paid" id="e-paid"><label class="form-check-label small" for="e-paid">{{ t('paid') }}</label></div>{% endif %}
+            <button class="btn btn-sm btn-primary ms-auto" type="submit"><i class="icon-plus"></i> {{ t('add') }}</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Draw / schedule -->
+  <div class="col-xl-7" id="draw">
+    <div class="alp-section-title mt-0"><h2>{{ t('draw_schedule') }}</h2>
+      {% if tr.has_draw and not tr.has_results %}
+      <form method="post" action="{{ url_for('admin.tournament_draw', tournament_id=tr.id) }}" data-alp-confirm="{{ t('clear_draw_confirm') }}" data-alp-ok="{{ t('clear_draw') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-link" name="action" value="clear">{{ t('clear_draw') }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if not tr.has_results %}
+    <form class="alp-card alp-card--cream p-3 mb-4 d-flex flex-wrap align-items-end gap-3" method="post" action="{{ url_for('admin.tournament_draw', tournament_id=tr.id) }}"
+          {% if tr.has_draw %}data-alp-confirm="{{ t('redraw_confirm') }}" data-alp-ok="{{ t('make_draw_again') }}"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="flex-grow-1">
+        <strong class="d-block">{{ t('make_draw_again') if tr.has_draw else t('make_the_draw') }}</strong>
+        <span class="small alp-muted">{{ t('draw_hint_' ~ tr.format) }}</span>
+      </div>
+      {% if tr.format == 'americano' %}
+      <div>
+        <label class="form-label small mb-1" for="rounds">{{ t('rounds') }}</label>
+        <input type="number" id="rounds" name="rounds" min="1" max="30" value="{{ suggested or 1 }}" class="form-control" style="width: 90px">
+      </div>
+      {% endif %}
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if active|length < (4 if tr.format == 'americano' else (3 if tr.format == 'round_robin' else 2)) }}>
+        <i class="icon-shuffle"></i> {{ t('make_draw_again') if tr.has_draw else t('make_the_draw') }}</button>
+    </form>
+    {% endif %}
+
+    {% if tr.has_draw %}
+      {% set editable = true %}
+      {% include 'partials/tournament_board.html' %}
+    {% else %}
+      <div class="card"><div class="alp-empty"><i class="icon-shuffle"></i>{{ t('no_draw_yet') }}</div></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="d-flex justify-content-end mt-5">
+  <form method="post" action="{{ url_for('admin.tournament_delete', tournament_id=tr.id) }}"
+        data-alp-confirm="{{ t('delete_tournament_confirm') }}" data-alp-danger data-alp-ok="{{ t('delete') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm btn-outline-danger" type="submit"><i class="icon-trash-2"></i> {{ t('delete_tournament') }}</button>
+  </form>
+</div>
+{% endblock %}

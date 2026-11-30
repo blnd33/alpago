@@ -9,6 +9,7 @@ MODULES = {
     'tapane': 'module_tapane',
     'sheets': 'module_sheets',
     'training': 'module_training',
+    'tournaments': 'module_tournaments',
 }
 
 
@@ -51,6 +52,10 @@ class Settings(db.Model):
     module_tapane = db.Column(db.Boolean, default=False, nullable=False)
     module_sheets = db.Column(db.Boolean, default=False, nullable=False)
     module_training = db.Column(db.Boolean, default=True, nullable=False)
+    module_tournaments = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+
+    # Products: alert when stock falls to this level (each product can override it)
+    low_stock_threshold = db.Column(db.Integer, default=5, nullable=False, server_default='5')
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

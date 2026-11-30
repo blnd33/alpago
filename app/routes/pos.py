@@ -11,6 +11,7 @@ from app.models.settings import Settings
 from app.models.pos_session import POSSession
 from app.models.pos_order import POSOrder, POSOrderItem
 from app.models.manual_debt import ManualDebt
+from app.models.pos_payment import POSPayment
 
 from datetime import datetime, timedelta
 import math
@@ -22,6 +23,7 @@ pos_bp = Blueprint('pos', __name__, url_prefix='/pos')
 from flask_login import current_user  # noqa: E402
 from app.utils.permissions import permission_required  # noqa: E402
 from app.translations_legacy import server_text as _tr
+from app.services.stock_alerts import stock_dropped  # noqa: E402
 
 
 @pos_bp.before_request
@@ -110,8 +112,23 @@ def index():
         minutes, price = compute_play_time_and_price(sess, settings)
         gaming_live[gs_id] = {"minutes": minutes, "price": price}
 
+    # Courts closed right now (maintenance, events, tournaments)
+    from app.models.court_block import blocks_between
+    now = datetime.now()
+    closures = {}
+    for st in stadiums:
+        current = blocks_between(now, now + timedelta(minutes=1), st.id)
+        if current:
+            closures[st.id] = current[0]
+
+    low_stock = [p for p in Product.query.filter(Product.is_active.is_(True), Product.show_in_pos.is_(True)).all()
+                 if p.is_low_stock(settings)]
+
     return render_template(
         'pos/index.html',
+        closures=closures,
+        low_stock=low_stock,
+        now=now,
         stadiums=stadiums,
         tables=tables,
         gaming_stations=gaming_stations,
@@ -330,6 +347,7 @@ def add_item(session_id):
             price=product.price
         ))
 
+    before = product.stock
     if product.stock is not None:
         product.stock -= quantity
 
@@ -337,7 +355,8 @@ def add_item(session_id):
     session_obj.calculate_total()
     db.session.commit()
 
-    return jsonify({'success': True, 'message': _tr('تم إضافة المنتج ✅')})
+    return jsonify({'success': True, 'message': _tr('تم إضافة المنتج ✅'),
+                    'stock_warning': stock_dropped(product, before)})
 
 
 # ==================== REMOVE ITEM ====================
@@ -379,6 +398,7 @@ def update_quantity(session_id):
     product = item.product
 
     old_qty = int(item.quantity or 0)
+    before = product.stock if product else None
 
     if new_qty <= 0:
         if product and product.stock is not None:
@@ -401,7 +421,8 @@ def update_quantity(session_id):
     session_obj.calculate_total()
     db.session.commit()
 
-    return jsonify({'success': True})
+    warning = stock_dropped(product, before) if product and before is not None and new_qty > old_qty else None
+    return jsonify({'success': True, 'stock_warning': warning})
 
 
 # ==================== CLOSE SESSION ====================
@@ -414,6 +435,15 @@ def close_session(session_id):
     payment_method  = request.form.get('payment_method', 'cash')
     manual_discount = float(request.form.get('manual_discount', 0) or 0)
     discount_note   = (request.form.get('discount_note') or '').strip()
+
+    split_parts = None
+    if payment_method == 'split':
+        split_parts = parse_split_parts(request.form)
+        if not split_parts:
+            flash('Split the bill between at least two people, each with an amount.', 'warning')
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+    elif payment_method not in ('cash', 'card'):
+        payment_method = 'cash'
 
     session_obj.payment_method  = payment_method
     session_obj.manual_discount = manual_discount
@@ -463,10 +493,50 @@ def close_session(session_id):
 
     session_obj.status = 'paid'
     session_obj.calculate_total()
+    if split_parts:
+        for payer, method, amount in allocate_split(split_parts, session_obj.total_amount):
+            db.session.add(POSPayment(session_id=session_obj.id, payer=payer, method=method, amount=amount))
     db.session.commit()
 
     flash(_tr('تم إغلاق الجلسة بنجاح ✅'), 'success')
     return redirect(url_for('pos.receipt', session_id=session_obj.id))
+
+
+# ==================== SPLIT PAYMENT HELPERS ====================
+def parse_split_parts(form):
+    """[(payer, method, amount)] from the payment form, or None when it is not a usable split."""
+    names = form.getlist('split_payer')
+    methods = form.getlist('split_method')
+    amounts = form.getlist('split_amount')
+    parts = []
+    for i, raw in enumerate(amounts):
+        try:
+            amount = float(str(raw).replace(',', '').strip() or 0)
+        except ValueError:
+            amount = 0
+        if amount <= 0:
+            continue
+        method = methods[i] if i < len(methods) and methods[i] in ('cash', 'card') else 'cash'
+        payer = (names[i] if i < len(names) else '').strip()[:100] or f'Player {len(parts) + 1}'
+        parts.append((payer, method, amount))
+    return parts if len(parts) >= 2 else None
+
+
+def allocate_split(parts, total):
+    """Share the server's final total between the parts in proportion to what the cashier entered.
+
+    When the cashier's amounts add up to the total (the normal case) they are kept as is;
+    if the bill changed by a few dinars in between, the difference is spread fairly and
+    the last part absorbs the rounding.
+    """
+    total = int(round(float(total or 0)))
+    entered = sum(a for _, _, a in parts) or 1
+    out, given = [], 0
+    for i, (payer, method, amount) in enumerate(parts):
+        share = total - given if i == len(parts) - 1 else int(round(total * amount / entered))
+        given += share
+        out.append((payer, method, max(0, share)))
+    return out
 
 
 # ==================== FINISH SESSION AS DEBT ====================
@@ -640,6 +710,7 @@ def quick_checkout():
     db.session.flush()
 
     subtotal = 0
+    stock_before = {}
     for it in items:
         product = Product.query.get(it.get('product_id'))
         if product:
@@ -650,6 +721,7 @@ def quick_checkout():
                 quantity=qty,
                 price=product.price
             ))
+            stock_before.setdefault(product.id, (product, product.stock))
             if product.stock is not None:
                 product.stock -= qty
             subtotal += int(product.price or 0) * qty
@@ -681,7 +753,9 @@ def quick_checkout():
 
     db.session.commit()
 
-    return jsonify({'success': True, 'session_id': session_obj.id, 'total': session_obj.total_amount})
+    warnings = [w for w in (stock_dropped(p, b) for p, b in stock_before.values()) if w]
+    return jsonify({'success': True, 'session_id': session_obj.id, 'total': session_obj.total_amount,
+                    'stock_warnings': warnings})
 
 
 @pos_bp.route('/quick-sale/debt', methods=['POST'])
@@ -713,6 +787,7 @@ def quick_sale_debt():
     # ── build items & subtotal ────────────────────────────────
     subtotal = 0
     lines    = []
+    debt_stock_before = {}
 
     for it in items:
         pid     = it.get('product_id')
@@ -725,6 +800,7 @@ def quick_sale_debt():
         subtotal += price * qty
         lines.append(f"{product.name_ku} x{qty}")
 
+        debt_stock_before.setdefault(product.id, (product, product.stock))
         if product.stock is not None:
             product.stock -= qty
 
@@ -764,7 +840,8 @@ def quick_sale_debt():
     db.session.add(d)
     db.session.commit()
 
-    return jsonify({'success': True, 'debt_id': d.id, 'total': total})
+    warnings = [w for w in (stock_dropped(p, b) for p, b in debt_stock_before.values()) if w]
+    return jsonify({'success': True, 'debt_id': d.id, 'total': total, 'stock_warnings': warnings})
 
 
 # ==================== BARCODE SCAN ====================

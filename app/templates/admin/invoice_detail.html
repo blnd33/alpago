@@ -259,6 +259,8 @@
             {% if session.payment_method == 'cash' %}<span class="bdg cash"><i class="fas fa-money-bill-wave"></i> {{ tr('Cash','نقدي','نەقد') }}</span>
             {% elif session.payment_method == 'card' %}<span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
             {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+            {% elif session.payment_method == 'split' %}<span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
+              {% for p in session.payment_parts() %}<div class="small" style="margin-top:4px">{{ p.payer }} · {{ tr('Cash','نقدي','نەقد') if p.method == 'cash' else tr('Card','بطاقة','کارت') }} · <bdi>{{ p.amount|iqd }}</bdi></div>{% endfor %}
             {% else %}—{% endif %}
           </div>
         </div>

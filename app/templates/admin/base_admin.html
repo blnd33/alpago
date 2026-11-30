@@ -57,6 +57,11 @@
             {{ nav('admin.pending_bookings', 'hourglass', t('pending_bookings'), badge=pending_bookings_count, badge_id='pendingBookingsBadge') }}
             {{ nav('admin.cancel_requests', 'calendar-x', t('cancel_requests'), badge=cancel_requests_count, badge_id='cancelRequestsBadge', alert=True) }}
             {{ nav('admin.manage_bookings', 'calendar-days', t('all_bookings'), active_when='booking_detail') }}
+            {{ nav('admin.booking_series_list', 'repeat', t('recurring_bookings'), active_when='series') }}
+            {{ nav('admin.waitlist', 'list-ordered', t('waitlist'), badge=waitlist_count, badge_id='waitlistBadge') }}
+            {% if modules.tournaments %}
+            {{ nav('admin.tournaments', 'trophy', t('tournaments'), active_when='tournament') }}
+            {% endif %}
             {% if modules.training %}
             {{ nav('admin.manage_training_requests', 'graduation-cap', t('training_requests'), badge=new_training_requests_count, badge_id='trainingRequestsBadge') }}
             {% endif %}
@@ -71,6 +76,7 @@
             <div class="alp-nav-group__label">{{ t('nav_venue') }}</div>
             {% if u.has_perm('can_manage_stadiums') %}
             {{ nav('admin.manage_stadiums', 'land-plot', t('courts')) }}
+            {{ nav('admin.court_closures', 'construction', t('court_closures'), active_when='closure') }}
             {% endif %}
             {% if modules.training and u.has_perm('can_manage_bookings') %}
             {{ nav('admin.manage_coaches', 'user-round', t('coaches')) }}
@@ -89,7 +95,7 @@
             {{ nav('pos.index', 'monitor-check', t('pos'), ext=True) }}
             {% endif %}
             {% if u.has_perm('can_manage_products') %}
-            {{ nav('admin.manage_products', 'package', t('products'), active_when='product') }}
+            {{ nav('admin.manage_products', 'package', t('products'), active_when='product', badge=low_stock_count, badge_id='lowStockBadge', alert=True) }}
             {{ nav('admin.manage_categories', 'tags', t('categories'), active_when='categor') }}
             {{ nav('admin.print_barcodes', 'barcode', t('print_barcodes')) }}
             {% endif %}

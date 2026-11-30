@@ -16,9 +16,25 @@
   <div class="d-flex gap-2 flex-wrap">
     <span class="alp-pill {{ 'alp-pill--dark' if busy_courts }}">{{ busy_courts }}/{{ stadiums|length }} {{ t('courts') }} {{ t('in_use_count') }}</span>
     <span class="alp-pill">{{ busy_tables }}/{{ tables|length }} {{ t('tables') }}</span>
+    {% if low_stock %}
+    <button type="button" class="alp-pill alp-pill--warning border-0" data-bs-toggle="collapse" data-bs-target="#lowStockList"
+            aria-expanded="false" aria-controls="lowStockList">{{ low_stock|length }} {{ t('low_stock') }}</button>
+    {% endif %}
     <a href="{{ url_for('pos.quick_sale') }}" class="btn btn-primary"><i class="icon-zap"></i> {{ t('quick_sale') }}</a>
   </div>
 </header>
+{% if low_stock %}
+<div class="collapse mb-4" id="lowStockList">
+  <div class="alp-card alp-card--cream p-3">
+    <span class="alp-label">{{ t('low_stock_title') }}</span>
+    <ul class="list-unstyled mb-0 mt-2 d-flex flex-wrap gap-2">
+      {% for p in low_stock %}
+      <li class="alp-pill {{ 'alp-pill--danger' if (p.stock or 0) <= 0 else 'alp-pill--warning' }}">{{ p.get_name(current_lang) }} · <span class="alp-num">{{ p.stock or 0 }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
 
 <!-- Barcode price check -->
 <form class="barcode-scanner d-flex flex-wrap gap-3 align-items-end" id="barcodeForm" autocomplete="off">
@@ -36,16 +52,20 @@
     {% set session = stadium_sessions.get(stadium.id) %}
     {% set busy = session is not none %}
     {% set live = stadium_live.get(stadium.id) %}
+    {% set closure = closures.get(stadium.id) %}
     <div class="col-md-6 col-xl-4">
-      <article class="pos-tile {{ 'is-busy' if busy }}">
+      <article class="pos-tile {{ 'is-busy' if busy }} {{ 'is-closed' if closure and not busy }}">
         <div class="d-flex justify-content-between align-items-start gap-3">
           <div>
             <span class="alp-label">{{ t('court') }} {{ loop.index }}</span>
             <h3 class="pos-tile__name">{{ stadium.name }}</h3>
             <div class="pos-tile__meta alp-num">{{ (stadium.price_per_hour or (settings.price_per_hour if settings else 0))|iqd }} {{ t('per_hour') }}</div>
           </div>
-          {{ tile_status(busy) }}
+          {% if closure and not busy %}<span class="pos-status status-closed">{{ t('closed') }}</span>{% else %}{{ tile_status(busy) }}{% endif %}
         </div>
+        {% if closure %}
+          <div class="pos-tile__meta pos-tile__closure"><i class="icon-construction"></i> {{ closure.reason or t('maintenance') }} · {{ t('until') }} {{ closure.end_at.strftime('%H:%M' if closure.end_at.date() == now.date() else '%d %b %H:%M') }}</div>
+        {% endif %}
         {% if busy and live %}
           <div class="pos-tile__live">
             <div><span>{{ t('play_time') }}</span><br><strong data-start="{{ session.start_time.isoformat() if session.start_time }}">{{ live.minutes }}</strong> <span>{{ t('min_short') }}</span></div>
@@ -57,7 +77,8 @@
           {% if busy %}
             <a href="{{ url_for('pos.session_detail', session_id=session.id) }}" class="btn btn-primary"><i class="icon-arrow-right"></i> {{ t('open_session') }}</a>
           {% else %}
-            <button class="btn btn-outline-primary" type="button" data-start-court="{{ stadium.id }}" data-name="{{ stadium.name }}"><i class="icon-play"></i> {{ t('start_session') }}</button>
+            <button class="btn btn-outline-primary" type="button" data-start-court="{{ stadium.id }}" data-name="{{ stadium.name }}"
+                    {% if closure %}data-closed="{{ closure.reason or t('maintenance') }}"{% endif %}><i class="icon-play"></i> {{ t('start_session') }}</button>
           {% endif %}
         </div>
       </article>
@@ -170,6 +191,11 @@
   }
   document.addEventListener('click', function (e) {
     var c = e.target.closest('[data-start-court]'), g = e.target.closest('[data-start-gaming]');
+    if (c && c.dataset.closed) {
+      Alp.confirm(c.dataset.name + ': ' + {{ t('court_closed_start')|tojson }}.replace('{reason}', c.dataset.closed), { ok: {{ t('start_session')|tojson }} })
+        .then(function (yes) { if (yes) open('stadium', c.dataset.startCourt, c.dataset.name); });
+      return;
+    }
     if (c) open('stadium', c.dataset.startCourt, c.dataset.name);
     if (g) open('gaming', g.dataset.startGaming, g.dataset.name);
   });

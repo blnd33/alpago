@@ -380,6 +380,7 @@
               ('all','All','الكل','هەموو'),
               ('cash','Cash','نقدي','نەقد'),
               ('card','Card','بطاقة','کارت'),
+              ('split','Split','مقسّم','دابەشکری'),
               ('debt','Debt','دين','قەرز')
             ] %}
             <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=v, returned=returned, search=search) }}"
@@ -489,6 +490,8 @@
                 <span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
               {% elif s.payment_method == 'debt' %}
                 <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+              {% elif s.payment_method == 'split' %}
+                <span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
               {% else %}<span class="cell-muted">—</span>{% endif %}
             </td>
             <td><span class="cell-mono">{{ s.get_all_items()|length }}</span></td>

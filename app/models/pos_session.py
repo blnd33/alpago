@@ -194,6 +194,30 @@ class POSSession(db.Model):
                 flat.append(item)
         return flat
 
+    # ── Split payments ──────────────────────────────────────────────
+    @property
+    def is_split(self):
+        return self.payment_method == 'split'
+
+    def payment_parts(self):
+        return list(getattr(self, 'payments', None) or [])
+
+    def payment_breakdown(self):
+        """Net total by method, e.g. {'cash': 30000, 'card': 10000}.
+
+        For a split bill each part keeps its share of the net total, so returns and
+        exchanges made later shrink or grow every part proportionally.
+        """
+        net = self.get_net_total()
+        parts = self.payment_parts() if self.is_split else []
+        if not parts:
+            return {(self.payment_method or 'cash'): net}
+        paid = sum(float(p.amount or 0) for p in parts) or 1.0
+        out = {}
+        for p in parts:
+            out[p.method] = out.get(p.method, 0.0) + net * float(p.amount or 0) / paid
+        return out
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -202,6 +226,8 @@ class POSSession(db.Model):
             'customer_name': self.customer_name,
             'start_time': str(self.start_time),
             'status': self.status,
+            'payment_method': self.payment_method,
+            'payments': [{'payer': p.payer, 'method': p.method, 'amount': p.amount} for p in self.payment_parts()],
             'total_amount': self.total_amount,
             'net_total': self.get_net_total(),
             'refunded_total': self.get_refunded_total(),

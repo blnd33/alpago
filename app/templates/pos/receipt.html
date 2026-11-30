@@ -124,6 +124,15 @@
       <tr class="rc-grand {{ 'has-sep' if has_returns or discount_total > 0 }}"><td>{{ t('net_total') }}</td><td><bdi>{{ net_total|iqd(unit=False) }} IQD</bdi></td></tr>
     </table>
 
+    {% if session.is_split and session.payment_parts() %}
+    <div class="rc-sec">
+      <div class="rc-sec-title">— {{ t('split_bill') }} —</div>
+      {% for p in session.payment_parts() %}
+      <div class="rc-line"><span>{{ p.payer }} · {{ t('cash') if p.method == 'cash' else t('card') }}</span><span><bdi>{{ p.amount|iqd(unit=False) }}</bdi></span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <footer class="rc-foot">
       {{ t('thank_you') }}<br>
       {% if settings and settings.instagram_url %}<bdi>{{ settings.instagram_url|replace('https://', '')|replace('www.', '') }}</bdi><br>{% endif %}

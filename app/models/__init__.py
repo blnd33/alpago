@@ -20,3 +20,8 @@ from app.models.customer_push_subscription import CustomerPushSubscription
 from app.models.notification import Notification
 from app.models.activity_log import ActivityLog
 from app.models.manual_debt import ManualDebt
+from app.models.court_block import CourtBlock
+from app.models.waitlist import WaitlistEntry
+from app.models.booking_series import BookingSeries
+from app.models.pos_payment import POSPayment
+from app.models.tournament import Tournament, TournamentEntry, TournamentMatch

@@ -790,6 +790,7 @@ function checkout(method) {
   .then(r => r.json())
   .then(data => {
     if (data.success) {
+      (data.stock_warnings || []).forEach(function (w) { alert(w); });
       window.location.href = `/pos/receipt/${data.session_id}`;
     } else {
       alert(data.message || {{ L('حدث خطأ')|tojson }});
@@ -855,6 +856,7 @@ function submitDebt() {
       return;
     }
     bootstrap.Modal.getInstance(document.getElementById('debtModal'))?.hide();
+    (data.stock_warnings || []).forEach(function (w) { alert(w); });
     cart = [];
     document.getElementById('discountValue').value = '';
     updateCartUI();

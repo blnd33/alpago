@@ -115,6 +115,19 @@
     </div>
   </section>
 
+  <section class="alp-setting-block" id="stock">
+    <div>
+      <h2>{{ t('low_stock_title') }}</h2>
+      <p>{{ t('low_stock_settings_hint') }}</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="low_stock_threshold">{{ t('alert_at') }}</label>
+        <input type="number" id="low_stock_threshold" name="low_stock_threshold" class="form-control" min="0" value="{{ settings.low_stock_threshold if settings.low_stock_threshold is not none else 5 }}">
+      </div>
+    </div>
+  </section>
+
   <section class="alp-setting-block" id="modules">
     <div>
       <h2>{{ t('modules') }}</h2>
@@ -128,6 +141,7 @@
         ('gaming', 'Gaming stations in the POS, gaming bookings and their admin pages.'),
         ('tapane', 'Two-way sync with the Tapane booking platform (needs TAPANE_* keys in .env).'),
         ('sheets', 'Send approved bookings and orders to Google Sheets (needs GOOGLE_SHEETS_WEBHOOK_URL in .env).'),
+        ('tournaments', 'Tournaments and Americano nights: sign-ups, draws, schedules and public results pages.'),
       ] %}
       {% for key, hint in module_info %}
       <div class="alp-module">

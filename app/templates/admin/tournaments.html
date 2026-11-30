@@ -1,0 +1,51 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('tournaments') }}{% endblock %}
+
+{% macro row(tr) -%}
+  <tr>
+    <td><a href="{{ url_for('admin.tournament_detail', tournament_id=tr.id) }}">{{ tr.name }}</a>
+      <div class="small alp-muted">{{ t('format_' ~ tr.format) }}{% if tr.level %} · {{ tr.level }}{% endif %}</div></td>
+    <td class="alp-num">{{ tr.day.strftime('%a %d %b %Y') }}<div class="small alp-muted">{{ tr.time_label }}</div></td>
+    <td class="alp-num">{{ tr.active_entries|length }} / {{ tr.max_entries }}</td>
+    <td><span class="alp-pill alp-pill--{{ {'draft': 'inactive', 'open': 'success', 'closed': 'warning', 'live': 'dark', 'finished': 'completed'}[tr.status] }}">{{ t('t_status_' ~ tr.status) }}</span></td>
+  </tr>
+{%- endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
+    <h1>{{ t('tournaments') }}</h1>
+    <p>{{ t('tournaments_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-primary" href="{{ url_for('public.tournaments') }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('public_page') }}</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.tournament_new') }}"><i class="icon-plus"></i> {{ t('new_tournament') }}</a>
+  </div>
+</header>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>{{ t('tournament') }}</th><th>{{ t('date') }}</th><th>{{ t('entries') }}</th><th>{{ t('status') }}</th></tr></thead>
+      <tbody>
+      {% for tr in upcoming %}{{ row(tr) }}{% else %}
+        <tr><td colspan="4"><div class="alp-empty"><i class="icon-trophy"></i>{{ t('no_tournaments') }}
+          <a href="{{ url_for('admin.tournament_new') }}">{{ t('new_tournament') }} →</a></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if past %}
+<div class="alp-section-title"><h2>{{ t('past_tournaments') }}</h2></div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <tbody>{% for tr in past %}{{ row(tr) }}{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

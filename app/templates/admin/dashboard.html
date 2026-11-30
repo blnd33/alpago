@@ -79,7 +79,7 @@
         <div class="alp-timeline__cell {{ 'is-now' if loop.index0 == timeline.now_index }}" style="grid-row: {{ row }}; grid-column: {{ loop.index + 1 }}"></div>
       {% endfor %}
       {% for b in timeline.blocks[court.id] %}
-        <a class="alp-timeline__block is-{{ b.status }}" href="{{ url_for('admin.booking_detail', booking_id=b.id) }}"
+        <a class="alp-timeline__block is-{{ b.status }}" href="{{ b.url }}"
            style="grid-row: {{ row }}; grid-column: {{ b.start + 2 }} / span {{ b.span }}"
            title="{{ b.name }} · {{ b.label }} · {{ b.status }}">
           <strong>{{ b.name }}</strong><span>{{ b.label }}</span>
@@ -96,6 +96,7 @@
   <span><i></i>{{ t('confirmed') }}</span>
   <span><i class="is-pending"></i>{{ t('pending') }}</span>
   <span><i class="is-pending_cancel"></i>{{ t('cancel_requests') }}</span>
+  <span><i class="is-closed"></i>{{ t('closed') }}</span>
   <span><i class="is-free"></i>{{ t('free') }}</span>
 </div>
 
@@ -175,6 +176,21 @@
   </div>
 
   <div class="col-xl-5">
+    {% if low_stock %}
+    <div class="alp-section-title"><h2>{{ t('low_stock_title') }}</h2>
+      <a class="alp-link" href="{{ url_for('admin.manage_products') }}">{{ t('products') }} <span class="alp-arrow">→</span></a></div>
+    <div class="card mb-2">
+      <ul class="list-group list-group-flush">
+        {% for p in low_stock[:8] %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+          <span>{{ p.get_name(current_lang) }}<small class="d-block alp-muted">{{ t('alert_at') }} {{ p.stock_threshold() }}</small></span>
+          <span class="alp-pill {{ 'alp-pill--danger' if (p.stock or 0) <= 0 else 'alp-pill--warning' }} alp-num">{{ t('out_of_stock') if (p.stock or 0) <= 0 else (p.stock ~ ' ' ~ t('left')) }}</span>
+        </li>
+        {% endfor %}
+        {% if low_stock|length > 8 %}<li class="list-group-item small alp-muted">+ {{ low_stock|length - 8 }} {{ t('more') }}</li>{% endif %}
+      </ul>
+    </div>
+    {% endif %}
     <div class="alp-section-title"><h2>{{ t('activity_today') }}</h2>
       <span class="alp-pill alp-pill--success" id="liveIndicator">{{ t('dash_live') }}</span></div>
     <div class="card"><div class="card-body">
@@ -204,7 +220,7 @@
   document.getElementById('dashGreeting').textContent = g + ', ' + {{ current_user.username|tojson }} + '.';
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
-  var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'pending_cancel': t('cancel_requests')}|tojson }};
+  var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'pending_cancel': t('cancel_requests'), 'closed': t('closed')}|tojson }};
 
   // ---- Timeline (date navigation + periodic refresh) ----
   var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate');
@@ -218,7 +234,7 @@
       html += '<div class="alp-timeline__court" style="grid-row:' + row + ';grid-column:1">' + esc(c.name) + '</div>';
       for (var i = 0; i < cols; i++) html += '<div class="alp-timeline__cell' + (i === d.now_index ? ' is-now' : '') + '" style="grid-row:' + row + ';grid-column:' + (i + 2) + '"></div>';
       c.blocks.forEach(function (b) {
-        html += '<a class="alp-timeline__block is-' + b.status + '" href="/admin/booking/' + b.id + '" style="grid-row:' + row +
+        html += '<a class="alp-timeline__block is-' + b.status + '" href="' + esc(b.url) + '" style="grid-row:' + row +
           ';grid-column:' + (b.start + 2) + ' / span ' + b.span + '" title="' + esc(b.name + ' · ' + b.label + ' · ' + (STATUS[b.status] || b.status)) +
           '"><strong>' + esc(b.name) + '</strong><span>' + esc(b.label) + '</span></a>';
       });

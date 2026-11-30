@@ -436,6 +436,8 @@
                 <span class="bdg card"><i class="fas fa-credit-card"></i> {{ L('بطاقة') }}</span>
               {% elif s.payment_method == 'debt' %}
                 <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ L('دين') }}</span>
+              {% elif s.payment_method == 'split' %}
+                <span class="bdg card"><i class="icon-users"></i> {{ t('split_bill') }}</span>
               {% else %}<span class="cell-muted">—</span>{% endif %}
             </td>
             <td>

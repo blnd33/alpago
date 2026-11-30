@@ -275,6 +275,11 @@
     color: var(--text-primary);
   }
 
+  /* Split the bill */
+  .split-panel { border-top: 1px solid var(--border); padding-top: 1rem; }
+  .split-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr); gap: .5rem; }
+  @media (max-width: 575.98px) { .split-row { grid-template-columns: 1fr 1fr; } .split-row input[name=split_payer] { grid-column: 1 / -1; } }
+
   /* ✅ Barcode flash feedback */
   @keyframes barcodeFlash {
     0%   { border-color: var(--primary); box-shadow: none; }
@@ -648,9 +653,33 @@
                   <button type="button" class="payment-method-btn payment-method" data-method="card">
                     <i class="fas fa-credit-card"></i>{{ L('بطاقة') }}
                   </button>
+                  <button type="button" class="payment-method-btn payment-method" data-method="split">
+                    <i class="icon-users"></i>{{ t('split_bill') }}
+                  </button>
                 </div>
                 <input type="hidden" name="payment_method" id="paymentMethod" value="cash">
               </div>
+            </div>
+          </div>
+
+          <!-- Split the bill -->
+          <div class="split-panel mt-3" id="splitPanel" hidden>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="form-label mb-0">{{ t('split_between') }}</span>
+                <div class="btn-group" role="group" aria-label="{{ t('split_between') }}">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="splitLess" aria-label="−">−</button>
+                  <span class="btn btn-sm btn-outline-secondary disabled alp-num" id="splitCount" style="min-width: 44px">4</span>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="splitMore" aria-label="+">+</button>
+                </div>
+                <span class="small alp-muted">{{ t('people') }}</span>
+              </div>
+              <button type="button" class="btn btn-link btn-sm" id="splitEqual">{{ t('split_equally') }}</button>
+            </div>
+            <div id="splitRows" class="d-grid gap-2"></div>
+            <div class="d-flex justify-content-between align-items-center mt-2 small">
+              <span class="alp-muted">{{ t('split_hint') }}</span>
+              <strong id="splitLeft" class="alp-num"></strong>
             </div>
           </div>
 
@@ -814,7 +843,7 @@ function addToCart(productId) {
     body: `product_id=${encodeURIComponent(productId)}&quantity=1`
   })
   .then(r => r.json())
-  .then(d => { if (d.success) window.location.reload(); else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
+  .then(d => { if (d.success) { if (d.stock_warning) alert(d.stock_warning); window.location.reload(); } else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
   .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
 }
 
@@ -826,7 +855,7 @@ function updateQty(itemId, newQty) {
     body: `item_id=${encodeURIComponent(itemId)}&quantity=${encodeURIComponent(newQty)}`
   })
   .then(r => r.json())
-  .then(d => { if (d.success) window.location.reload(); else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
+  .then(d => { if (d.success) { if (d.stock_warning) alert(d.stock_warning); window.location.reload(); } else alert(d.message || {{ L('حدث خطأ')|tojson }}); })
   .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
 }
 
@@ -884,8 +913,72 @@ document.querySelectorAll('.payment-method').forEach(btn => {
     this.classList.add('active');
     const pm = document.getElementById('paymentMethod');
     if (pm) pm.value = this.dataset.method;
+    Split.toggle(this.dataset.method === 'split');
   });
 });
+
+// ── Split the bill (e.g. 4 players × 10,000 IQD, cash or card each) ──
+const Split = (function () {
+  const panel = document.getElementById('splitPanel'), rowsEl = document.getElementById('splitRows');
+  const countEl = document.getElementById('splitCount'), leftEl = document.getElementById('splitLeft');
+  const confirmBtn = document.getElementById('confirmPayBtn');
+  const T = { player: {{ t('player')|tojson }}, cash: {{ L('نقدي')|tojson }}, card: {{ L('بطاقة')|tojson }},
+              left: {{ t('split_left')|tojson }}, over: {{ t('split_over')|tojson }}, ok: {{ t('split_ok')|tojson }} };
+  let count = 4, on = false, edited = false;
+
+  function total() {
+    const manual = parseInt(document.getElementById('manualDiscountInput')?.value || '0', 10) || 0;
+    return Math.max(0, Math.round(currentTimePrice + ordersTotal - currentAutoDiscount - manual));
+  }
+  function row(i, amount) {
+    const div = document.createElement('div');
+    div.className = 'split-row';
+    div.innerHTML =
+      '<input type="text" name="split_payer" class="form-control form-control-sm" maxlength="100" placeholder="' + T.player + ' ' + (i + 1) + '" aria-label="' + T.player + ' ' + (i + 1) + '">' +
+      '<input type="number" name="split_amount" class="form-control form-control-sm alp-num" min="0" step="250" inputmode="numeric" value="' + amount + '" aria-label="IQD">' +
+      '<select name="split_method" class="form-select form-select-sm" aria-label="' + T.cash + ' / ' + T.card + '">' +
+        '<option value="cash">' + T.cash + '</option><option value="card">' + T.card + '</option></select>';
+    div.querySelector('[name=split_amount]').addEventListener('input', function () { edited = true; update(); });
+    return div;
+  }
+  function equal() {
+    const tot = total(), base = Math.floor(tot / count / 250) * 250;
+    const amounts = Array.from({ length: count }, () => base);
+    amounts[count - 1] = tot - base * (count - 1);          // last player covers the rounding
+    const old = Array.from(rowsEl.children);
+    rowsEl.innerHTML = '';
+    amounts.forEach((a, i) => {
+      const r = row(i, a);
+      if (old[i]) {                                          // keep names and methods already typed
+        r.querySelector('[name=split_payer]').value = old[i].querySelector('[name=split_payer]').value;
+        r.querySelector('[name=split_method]').value = old[i].querySelector('[name=split_method]').value;
+      }
+      rowsEl.appendChild(r);
+    });
+    countEl.textContent = count; edited = false; update();
+  }
+  function update() {
+    if (!on) { confirmBtn.disabled = false; return; }
+    const sum = Array.from(rowsEl.querySelectorAll('[name=split_amount]')).reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+    const diff = total() - sum;
+    leftEl.textContent = diff === 0 ? T.ok : (diff > 0 ? T.left : T.over).replace('{n}', fmt(Math.abs(diff)) + ' IQD');
+    leftEl.style.color = diff === 0 ? 'var(--alp-success-ink)' : 'var(--alp-danger-ink)';
+    confirmBtn.disabled = diff !== 0;
+  }
+  document.getElementById('splitLess').addEventListener('click', () => { if (count > 2) { count--; equal(); } });
+  document.getElementById('splitMore').addEventListener('click', () => { if (count < 12) { count++; equal(); } });
+  document.getElementById('splitEqual').addEventListener('click', equal);
+  document.getElementById('manualDiscountInput')?.addEventListener('input', () => { if (on && !edited) equal(); else update(); });
+  return {
+    toggle(show) {
+      on = show; panel.hidden = !show;
+      rowsEl.querySelectorAll('input,select').forEach(el => el.disabled = !show);
+      if (show) equal(); else update();
+    },
+    refresh() { if (on) { edited ? update() : equal(); } }
+  };
+})();
+document.getElementById('paymentModal')?.addEventListener('shown.bs.modal', () => Split.refresh());
 
 // ── Category Tabs ─────────────────────────────────────────
 document.querySelectorAll('.category-tab').forEach(tab => {

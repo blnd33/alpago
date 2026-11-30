@@ -19,6 +19,8 @@ class Product(db.Model):
     cost_price = db.Column(db.Integer, default=0)
     price = db.Column(db.Integer, nullable=False)
     stock = db.Column(db.Integer, default=0)
+    # Alert when stock falls to this level. NULL = use the venue default (Settings.low_stock_threshold).
+    low_stock_threshold = db.Column(db.Integer, nullable=True)
     image = db.Column(db.String(200))
     is_active = db.Column(db.Boolean, default=True)
 
@@ -50,6 +52,18 @@ class Product(db.Model):
         }
         return descriptions.get(lang, self.description_ku)
 
+    def stock_threshold(self, settings=None):
+        if self.low_stock_threshold is not None:
+            return int(self.low_stock_threshold)
+        if settings is None:
+            from app.models.settings import Settings
+            settings = Settings.query.first()
+        value = getattr(settings, 'low_stock_threshold', None) if settings else None
+        return 5 if value is None else int(value)
+
+    def is_low_stock(self, settings=None):
+        return bool(self.is_active) and self.stock is not None and int(self.stock) <= self.stock_threshold(settings)
+
     @property
     def profit_per_item(self):
         return int(self.price or 0) - int(self.cost_price or 0)
@@ -64,6 +78,7 @@ class Product(db.Model):
             'cost_price': self.cost_price,
             'price': self.price,
             'stock': self.stock,
+            'low_stock_threshold': self.low_stock_threshold,
             'image': self.image,
             'is_active': self.is_active,
             'show_in_website': self.show_in_website,

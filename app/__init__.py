@@ -38,6 +38,7 @@ MODULE_ENDPOINTS = {
     'tapane': ('tapane.', 'admin.sync_tapane_bookings'),
     'training': ('admin.manage_training_requests', 'admin.update_training_request_status',
                  'admin.delete_training_request', 'main.training', 'main.submit_training_request'),
+    'tournaments': ('admin.tournament', 'public.tournament'),
 }
 
 
@@ -84,6 +85,7 @@ def create_app(config_name=None):
     from app.routes.auth import auth_bp
     from app.routes.pos import pos_bp
     from app.routes.tapane import tapane_bp
+    from app.routes.public_ops import public_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(booking_bp, url_prefix='/booking')
@@ -92,6 +94,7 @@ def create_app(config_name=None):
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pos_bp, url_prefix='/pos')
     app.register_blueprint(tapane_bp, url_prefix='/tapane')
+    app.register_blueprint(public_bp)
 
     # Server-to-server webhook authenticates with its own API key.
     csrf.exempt(tapane_bp)
@@ -161,7 +164,7 @@ def create_app(config_name=None):
             'current_lang': current_lang,
             'is_rtl': current_lang in ('ar', 'ku'),
             'modules': settings.modules if settings else {k: module_on(k) for k in
-                                                          ('store', 'gaming', 'tapane', 'sheets', 'training')},
+                                                          ('store', 'gaming', 'tapane', 'sheets', 'training', 'tournaments')},
             'module_on': module_on,
             'csrf_token': generate_csrf,
             'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),

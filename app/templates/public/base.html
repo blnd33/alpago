@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ site_name }}{% endblock %} · {{ site_name }}</title>
+  <meta name="description" content="{% block description %}{{ site_name }} · padel in Duhok{% endblock %}">
+  <meta name="theme-color" content="#F7F3EC">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">
+  {% include 'partials/head_assets.html' %}
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--alp-ivory); }
+    .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+                padding: 22px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--alp-sand); }
+    .pub-head .alp-wordmark { font-family: var(--alp-font-display); letter-spacing: .34em; font-size: 15px;
+                              text-transform: uppercase; color: var(--alp-espresso); text-decoration: none; }
+    .pub-nav { display: flex; gap: 20px; align-items: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+    [dir="rtl"] .pub-nav { letter-spacing: 0; font-size: 14px; }
+    .pub-nav a { color: var(--alp-taupe-text); text-decoration: none; }
+    .pub-nav a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
+    .pub-main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) 16px 72px; }
+    .pub-hero h1 { font-size: clamp(34px, 5vw, 56px); font-weight: 300; margin: 12px 0 14px; }
+    .pub-hero p { color: var(--alp-taupe-text); max-width: 56ch; font-size: 17px; }
+    .pub-card { background: var(--alp-white); border: 1px solid var(--alp-sand); padding: clamp(20px, 3vw, 32px); }
+    footer.pub-foot { background: var(--alp-espresso); color: var(--alp-ivory-muted); padding: 28px 24px; font-size: 12px;
+                      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    footer.pub-foot a { color: var(--alp-ivory); text-decoration: none; }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header class="pub-head">
+    <a class="alp-wordmark" href="{{ url_for('main.index') }}">{{ site_name }}</a>
+    <nav class="pub-nav" aria-label="Main">
+      {% if module_on('tournaments') %}
+      <a href="{{ url_for('public.tournaments') }}" {% if (request.endpoint or '').startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('tournaments') }}</a>
+      {% endif %}
+      <a href="{{ url_for('public.waitlist') }}" {% if (request.endpoint or '').startswith('public.waitlist') %}aria-current="page"{% endif %}>{{ t('waitlist') }}</a>
+      <span aria-hidden="true" class="alp-muted">·</span>
+      {% for code in languages %}
+        <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main class="pub-main alp-fade" id="main">
+    {% include 'partials/flashes.html' %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="pub-foot">
+    <span>© {{ site_name }} · Duhok</span>
+    <span>Developed by Coda Agency</span>
+  </footer>
+  <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

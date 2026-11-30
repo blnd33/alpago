@@ -13,6 +13,7 @@ class CustomerPushSubscription(db.Model):
     # one of these two will be set
     booking_id = db.Column(db.Integer, db.ForeignKey('booking.id'), nullable=True)
     gaming_booking_id = db.Column(db.Integer, db.ForeignKey('gaming_booking.id'), nullable=True)
+    waitlist_entry_id = db.Column(db.Integer, db.ForeignKey('waitlist_entry.id', ondelete='SET NULL'), nullable=True)
 
     reminder_1h_sent = db.Column(db.Boolean, default=False, nullable=False)
     reminder_15m_sent = db.Column(db.Boolean, default=False, nullable=False)
@@ -22,3 +23,4 @@ class CustomerPushSubscription(db.Model):
 
     booking = db.relationship('Booking', backref='push_subscriptions', foreign_keys=[booking_id])
     gaming_booking = db.relationship('GamingBooking', backref='push_subscriptions', foreign_keys=[gaming_booking_id])
+    waitlist_entry = db.relationship('WaitlistEntry', backref='push_subscriptions', foreign_keys=[waitlist_entry_id])

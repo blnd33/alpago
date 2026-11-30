@@ -1,0 +1,68 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ tr.name }}{% endblock %}
+{% block description %}{{ tr.name }} · {{ t('format_' ~ tr.format) }} · {{ tr.day.strftime('%d %B %Y') }}{% endblock %}
+
+{% block content %}
+<div class="pub-hero mb-4">
+  <span class="alp-eyebrow"><a href="{{ url_for('public.tournaments') }}">{{ t('tournaments') }}</a> · {{ t('format_' ~ tr.format) }}</span>
+  <h1>{{ tr.name }}</h1>
+  <p>{{ tr.day.strftime('%A %d %B %Y') }} · <span class="alp-num">{{ tr.time_label }}</span>{% if tr.level %} · {{ tr.level }}{% endif %}</p>
+</div>
+
+{% if champion %}
+<div class="pub-card mb-4 d-flex align-items-center gap-3" style="background: var(--alp-cream)">
+  <i class="icon-trophy fs-2" aria-hidden="true"></i>
+  <div><span class="alp-label">{{ t('winner') }}</span><div class="alp-serif fs-3">{{ champion|map(attribute='display_name')|join(' & ') }}</div></div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-5">
+  <div class="col-lg-7">
+    <div class="pub-card h-100">
+      {% if tr.description %}<p style="white-space: pre-line">{{ tr.description }}</p>{% endif %}
+      <dl class="row mb-0 small">
+        <dt class="col-5 alp-label">{{ t('format') }}</dt><dd class="col-7">{{ t('format_' ~ tr.format) }}<div class="alp-muted">{{ t('format_' ~ tr.format ~ '_hint') }}</div></dd>
+        {% if tr.format == 'americano' %}<dt class="col-5 alp-label">{{ t('points_per_match') }}</dt><dd class="col-7 alp-num">{{ tr.points_per_match }}</dd>{% endif %}
+        <dt class="col-5 alp-label">{{ t('entry_fee') }}</dt><dd class="col-7">{{ (tr.entry_fee|iqd ~ ' · ' ~ t('pay_at_venue')) if tr.entry_fee else t('free') }}</dd>
+        <dt class="col-5 alp-label">{{ t('places') }}</dt><dd class="col-7 alp-num">{{ tr.active_entries|length }} / {{ tr.max_entries }}</dd>
+        {% if tr.courts() %}<dt class="col-5 alp-label">{{ t('courts') }}</dt><dd class="col-7">{{ tr.courts()|map(attribute='name')|join(', ') }}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-5" id="signup">
+    <div class="pub-card h-100">
+      {% if tr.registration_open %}
+      <h2 class="h4">{{ t('sign_up') }}</h2>
+      <p class="small alp-muted">{{ tr.spots_left }} {{ t('places_left') }}.</p>
+      <form method="post" action="{{ url_for('public.tournament_register', tournament_id=tr.id) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label" for="r-p1">{{ t('your_name') }}</label>
+          <input id="r-p1" name="player1" class="form-control" maxlength="100" required autocomplete="name"></div>
+        {% if tr.is_team_format %}
+        <div class="mb-2"><label class="form-label" for="r-p2">{{ t('partner_name') }}</label>
+          <input id="r-p2" name="player2" class="form-control" maxlength="100" required></div>
+        {% endif %}
+        <div class="mb-2"><label class="form-label" for="r-phone">{{ t('customer_phone') }}</label>
+          <input id="r-phone" name="phone" type="tel" class="form-control" maxlength="20" required dir="ltr" placeholder="07xx xxx xxxx" autocomplete="tel"></div>
+        <div class="mb-3"><label class="form-label" for="r-level">{{ t('level') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+          <input id="r-level" name="level" class="form-control" maxlength="60" placeholder="{{ t('t_level_ph') }}"></div>
+        <button class="btn btn-primary w-100" type="submit"><i class="icon-trophy"></i> {{ t('sign_up') }}</button>
+      </form>
+      {% else %}
+      <h2 class="h4">{{ t('players') if tr.format == 'americano' else t('teams') }}</h2>
+      <p class="small alp-muted">{{ t('signups_closed') if tr.status != 'open' else t('tournament_full') }}</p>
+      {% endif %}
+      {% if tr.active_entries %}
+      <ol class="small mt-3 mb-0 ps-3">
+        {% for e in tr.active_entries %}<li>{{ e.display_name }}</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if tr.has_draw %}
+<h2 class="mb-3">{{ t('results') if tr.status == 'finished' else t('draw_schedule') }}</h2>
+{% include 'partials/tournament_board.html' %}
+{% endif %}
+{% endblock %}

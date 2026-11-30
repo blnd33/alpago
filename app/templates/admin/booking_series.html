@@ -1,0 +1,152 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('recurring_bookings') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
+    <h1>{{ t('recurring_bookings') }}</h1>
+    <p>{{ t('series_intro') }}</p>
+  </div>
+</header>
+
+<div class="row g-4">
+  <div class="col-xl-5">
+    <form class="card" method="post" action="{{ url_for('admin.create_booking_series') }}" id="seriesForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-body">
+        <h2 class="h4 mb-3">{{ t('new_series') }}</h2>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="s-name">{{ t('customer') }}</label>
+            <input type="text" id="s-name" name="customer_name" class="form-control" maxlength="100" required placeholder="{{ t('series_name_ph') }}">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="s-phone">{{ t('phone') }}</label>
+            <input type="tel" id="s-phone" name="customer_phone" class="form-control" maxlength="20" dir="ltr" required placeholder="07xx xxx xxxx">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="s-court">{{ t('court') }}</label>
+            <select id="s-court" name="stadium_id" class="form-select" required>
+              {% for c in courts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="s-first">{{ t('first_date') }}</label>
+            <input type="date" id="s-first" name="first_day" class="form-control" min="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required>
+            <div class="form-text" id="s-weekday"></div>
+          </div>
+          <div class="col-4">
+            <label class="form-label" for="s-hour">{{ t('time') }}</label>
+            <select id="s-hour" name="start_hour" class="form-select">
+              {% for h in hours %}<option value="{{ h }}" {{ 'selected' if h == 20 }}>{{ h|hour }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label" for="s-duration">{{ t('duration') }}</label>
+            <select id="s-duration" name="duration" class="form-select">
+              {% for d in range(1, 4) %}<option value="{{ d }}" {{ 'selected' if d == 1 }}>{{ d }} {{ t('hours_short') }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label" for="s-weeks">{{ t('weeks') }}</label>
+            <input type="number" id="s-weeks" name="weeks" class="form-control" min="1" max="52" value="8" required>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="s-price">{{ t('price_per_session') }}</label>
+            <input type="number" id="s-price" name="price_per_session" class="form-control" min="0" step="1000" placeholder="{{ t('court_price') }}">
+            <div class="form-text">{{ t('series_price_hint') }}</div>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="s-status">{{ t('status') }}</label>
+            <select id="s-status" name="status" class="form-select">
+              <option value="confirmed">{{ t('confirmed') }}</option>
+              <option value="pending">{{ t('pending') }}</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="s-notes">{{ t('notes') }}</label>
+            <input type="text" id="s-notes" name="notes" class="form-control" maxlength="500">
+          </div>
+        </div>
+
+        <div class="mt-4" id="previewBox" hidden>
+          <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <span class="alp-label">{{ t('preview') }}</span>
+            <span class="small alp-muted" id="previewSummary"></span>
+          </div>
+          <ul class="list-group list-group-flush border" id="previewList" style="max-height: 280px; overflow:auto"></ul>
+        </div>
+      </div>
+      <div class="card-footer d-flex justify-content-between gap-2 bg-transparent">
+        <button type="button" class="btn btn-outline-primary" id="previewBtn"><i class="icon-calendar-search"></i> {{ t('check_dates') }}</button>
+        <button type="submit" class="btn btn-primary" id="createBtn"><i class="icon-repeat"></i> {{ t('create_series') }}</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-7">
+    <div class="alp-section-title mt-0"><h2>{{ t('all_series') }}</h2></div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>{{ t('customer') }}</th><th>{{ t('schedule') }}</th><th>{{ t('next') }}</th><th>{{ t('status') }}</th></tr></thead>
+          <tbody>
+          {% for s in series %}
+            {% set nxt = s.next_booking() %}
+            <tr>
+              <td><a href="{{ url_for('admin.booking_series_detail', series_id=s.id) }}">{{ s.customer_name }}</a>
+                <div class="small alp-muted"><bdi>{{ s.customer_phone }}</bdi></div></td>
+              <td>{{ t('every') }} {{ t('weekday_' ~ s.weekday) }} · <span class="alp-num">{{ s.time_label }}</span>
+                <div class="small alp-muted">{{ s.stadium.name if s.stadium else '—' }} · {{ s.weeks }} {{ t('weeks') }}</div></td>
+              <td class="alp-num">{% if nxt %}{{ nxt.display_date.strftime('%a %d %b') }}<div class="small alp-muted">{{ s.upcoming_bookings()|length }} {{ t('to_come') }}</div>{% else %}—{% endif %}</td>
+              <td><span class="alp-pill alp-pill--{{ 'active' if s.status == 'active' and nxt else 'inactive' }}">{{ t('series_active') if s.status == 'active' and nxt else (t('series_finished') if s.status == 'active' else t('cancelled')) }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4"><div class="alp-empty"><i class="icon-repeat"></i>{{ t('no_series') }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('seriesForm'), WEEKDAYS = {{ [t('weekday_0'), t('weekday_1'), t('weekday_2'), t('weekday_3'), t('weekday_4'), t('weekday_5'), t('weekday_6')]|tojson }};
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function weekday() {
+    var d = new Date($('s-first').value + 'T12:00:00');
+    $('s-weekday').textContent = isNaN(d) ? '' : {{ t('every')|tojson }} + ' ' + WEEKDAYS[(d.getDay() + 6) % 7];
+  }
+  $('s-first').addEventListener('change', weekday); weekday();
+  ['s-court', 's-first', 's-hour', 's-duration', 's-weeks', 's-price'].forEach(function (id) {
+    $(id).addEventListener('change', function () { $('previewBox').hidden = true; });
+  });
+
+  $('previewBtn').addEventListener('click', function () {
+    var fd = new FormData(form), body = {};
+    fd.forEach(function (v, k) { body[k] = v; });
+    fetch('{{ url_for('admin.booking_series_preview') }}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.success) { Alp.toast(d.message, 'warning'); return; }
+        $('previewList').innerHTML = d.rows.map(function (r) {
+          return '<li class="list-group-item d-flex justify-content-between gap-3 small">' +
+            '<span class="alp-num">' + esc(r.label) + '</span>' +
+            (r.ok ? '<span class="alp-pill alp-pill--success">' + esc({{ t('free')|tojson }}) + '</span>'
+                  : '<span class="text-end"><span class="alp-pill alp-pill--danger">' + esc(r.reason) + '</span>' +
+                    (r.detail ? '<span class="d-block alp-muted">' + esc(r.detail) + '</span>' : '') + '</span>') + '</li>';
+        }).join('');
+        $('previewSummary').textContent = {{ t('series_preview_summary')|tojson }}
+          .replace('{free}', d.free).replace('{skipped}', d.skipped).replace('{total}', Alp.iqd(d.total));
+        $('previewBox').hidden = false;
+      });
+  });
+})();
+</script>
+{% endblock %}

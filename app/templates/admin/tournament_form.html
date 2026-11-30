@@ -1,0 +1,125 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('tournaments') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow"><a href="{{ url_for('admin.tournaments') }}">{{ t('tournaments') }}</a></span>
+    <h1>{{ t('new_tournament') if is_new else tr.name }}</h1>
+  </div>
+</header>
+
+<form method="post" class="pb-5" action="{{ url_for('admin.tournament_new') if is_new else url_for('admin.tournament_edit', tournament_id=tr.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="alp-setting-block">
+    <div><h2>{{ t('the_event') }}</h2><p>{{ t('t_event_hint') }}</p></div>
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label" for="t-name">{{ t('name') }}</label>
+        <input type="text" id="t-name" name="name" class="form-control" maxlength="120" required value="{{ tr.name or '' }}" placeholder="{{ t('t_name_ph') }}">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="t-level">{{ t('level') }}</label>
+        <input type="text" id="t-level" name="level" class="form-control" maxlength="60" value="{{ tr.level or '' }}" placeholder="{{ t('t_level_ph') }}">
+      </div>
+      <div class="col-12">
+        <span class="form-label d-block">{{ t('format') }}</span>
+        <div class="row g-2">
+          {% for key in ('americano', 'round_robin', 'knockout') %}
+          <div class="col-md-4">
+            <label class="alp-module h-100 m-0 border" style="cursor:pointer">
+              <input class="form-check-input mt-1" type="radio" name="format" value="{{ key }}" {{ 'checked' if tr.format == key }}
+                     {% if not is_new and tr.has_draw and tr.format != key %}disabled{% endif %}>
+              <span><strong>{{ t('format_' ~ key) }}</strong><span>{{ t('format_' ~ key ~ '_hint') }}</span></span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="t-desc">{{ t('description') }}</label>
+        <textarea id="t-desc" name="description" class="form-control" rows="3" maxlength="4000">{{ tr.description or '' }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div><h2>{{ t('when_where') }}</h2><p>{{ t('t_when_hint') }}</p></div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="t-day">{{ t('date') }}</label>
+        <input type="date" id="t-day" name="day" class="form-control" required value="{{ tr.day.isoformat() if tr.day }}">
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="t-start">{{ t('starts') }}</label>
+        <select id="t-start" name="start_hour" class="form-select">{% for h in hours %}<option value="{{ h }}" {{ 'selected' if tr.start_hour == h }}>{{ h|hour }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="t-end">{{ t('ends') }}</label>
+        <select id="t-end" name="end_hour" class="form-select">{% for h in hours %}<option value="{{ h }}" {{ 'selected' if tr.end_hour == h }}>{{ h|hour }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-12">
+        <span class="form-label d-block">{{ t('courts') }}</span>
+        <div class="d-flex flex-wrap gap-3">
+          {% for c in courts %}
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="court_ids" value="{{ c.id }}" id="tc{{ c.id }}" {{ 'checked' if c.id in tr.court_id_list }}>
+            <label class="form-check-label" for="tc{{ c.id }}">{{ c.name }}</label></div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="t-block" name="block_courts" {{ 'checked' if tr.block_courts }}>
+          <label class="form-check-label" for="t-block">{{ t('t_block_courts') }}</label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div><h2>{{ t('signups_and_scoring') }}</h2><p>{{ t('t_signup_hint') }}</p></div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="t-max">{{ t('places') }}</label>
+        <input type="number" id="t-max" name="max_entries" class="form-control" min="2" max="128" value="{{ tr.max_entries }}">
+        <div class="form-text">{{ t('places_hint') }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="t-fee">{{ t('entry_fee') }}</label>
+        <input type="number" id="t-fee" name="entry_fee" class="form-control" min="0" step="1000" value="{{ tr.entry_fee }}">
+        <div class="form-text">{{ t('entry_fee_hint') }}</div>
+      </div>
+      <div class="col-md-4" id="pointsField">
+        <label class="form-label" for="t-points">{{ t('points_per_match') }}</label>
+        <input type="number" id="t-points" name="points_per_match" class="form-control" min="4" max="99" value="{{ tr.points_per_match }}">
+        <div class="form-text">{{ t('points_hint') }}</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="d-flex flex-wrap gap-2 justify-content-end border-top pt-4">
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.tournaments') if is_new else url_for('admin.tournament_detail', tournament_id=tr.id) }}">{{ t('cancel') }}</a>
+    {% if is_new %}
+    <button type="submit" class="btn btn-outline-primary" name="publish" value="0">{{ t('save_draft') }}</button>
+    <button type="submit" class="btn btn-primary" name="publish" value="1"><i class="icon-trophy"></i> {{ t('create_open_signups') }}</button>
+    {% else %}
+    <button type="submit" class="btn btn-primary">{{ t('save_changes') }}</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var field = document.getElementById('pointsField');
+  function sync() {
+    var f = document.querySelector('input[name="format"]:checked');
+    field.hidden = !f || f.value !== 'americano';
+  }
+  document.querySelectorAll('input[name="format"]').forEach(function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+{% endblock %}

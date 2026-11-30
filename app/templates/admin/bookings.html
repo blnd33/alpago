@@ -96,7 +96,7 @@
                     {% for booking in bookings %}
                     <tr>
                         <td>{{ booking.id }}</td>
-                        <td>{{ booking.customer_name }}</td>
+                        <td>{{ booking.customer_name }}{% if booking.series_id %} <i class="icon-repeat alp-muted" title="{{ t('part_of_series') }}" aria-label="{{ t('part_of_series') }}"></i>{% endif %}</td>
                         <td>{{ booking.customer_phone }}</td>
                         <td>{{ booking.stadium.name if booking.stadium else '-' }}</td>
 

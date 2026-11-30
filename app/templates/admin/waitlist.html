@@ -1,0 +1,139 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('waitlist') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
+    <h1>{{ t('waitlist') }}</h1>
+    <p>{{ t('waitlist_admin_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-primary" href="{{ url_for('public.waitlist') }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('public_page') }}</a>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#wlModal"><i class="icon-plus"></i> {{ t('add_to_waitlist') }}</button>
+  </div>
+</header>
+
+<nav class="d-flex gap-2 mb-3 flex-wrap" aria-label="{{ t('filter') }}">
+  {% for key, label in [('active', t('wl_view_active')), ('booked', t('wl_view_booked')), ('all', t('wl_view_all'))] %}
+  <a class="btn btn-sm {{ 'btn-primary' if view == key else 'btn-outline-secondary' }}" href="{{ url_for('admin.waitlist', view=key) }}"
+     {% if view == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>{{ t('customer') }}</th><th>{{ t('date') }}</th><th>{{ t('court') }}</th><th>{{ t('status') }}</th><th>{{ t('joined') }}</th><th class="text-end">{{ t('actions') }}</th></tr>
+      </thead>
+      <tbody>
+      {% for e in entries %}
+        {% set st = e.display_status %}
+        <tr class="{{ 'table-success' if st == 'notified' }}">
+          <td>{{ e.customer_name }}<div class="small alp-muted"><bdi>{{ e.customer_phone }}</bdi>{% if e.note %} · {{ e.note }}{% endif %}</div></td>
+          <td class="alp-num">{{ e.day.strftime('%a %d %b') }}<div class="small alp-muted">{{ e.time_label }}</div></td>
+          <td>{{ e.court_label or t('any_court') }}
+            {% if st == 'notified' and e.notified_court %}<div class="small alp-muted">{{ t('free_on') }} {{ e.notified_court.name }}</div>{% endif %}</td>
+          <td>
+            <span class="alp-pill alp-pill--{{ {'waiting': 'pending', 'notified': 'success', 'booked': 'confirmed', 'cancelled': 'cancelled', 'expired': 'inactive'}[st] }}">{{ t('wl_status_' ~ st) }}</span>
+            {% if e.booking_id %}<div class="small"><a href="{{ url_for('admin.booking_detail', booking_id=e.booking_id) }}">{{ e.booking.code if e.booking else '' }}</a></div>{% endif %}
+          </td>
+          <td class="small alp-muted">{{ e.created_at.strftime('%d %b %H:%M') if e.created_at }}<div>{{ t('source_' ~ e.source) }}</div></td>
+          <td class="text-end">
+            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+              {% if links.get(e.id) %}
+              <a class="btn btn-sm {{ 'btn-success' if st == 'notified' else 'btn-outline-secondary' }}" href="{{ links[e.id] }}" target="_blank" rel="noopener" title="WhatsApp"><i class="icon-message-circle"></i><span class="d-none d-xxl-inline"> WhatsApp</span></a>
+              {% endif %}
+              {% if st == 'waiting' %}
+              <form method="post" action="{{ url_for('admin.check_waitlist_entry', entry_id=e.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit" title="{{ t('check_now') }}"><i class="icon-refresh-cw"></i></button>
+              </form>
+              {% endif %}
+              {% if st in ('waiting', 'notified') %}
+              <form method="post" action="{{ url_for('admin.update_waitlist_entry', entry_id=e.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="booked">
+                <button class="btn btn-sm btn-outline-primary" type="submit"><i class="icon-calendar-check"></i> {{ t('mark_booked') }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.update_waitlist_entry', entry_id=e.id) }}"
+                    data-alp-confirm="{{ t('wl_remove_confirm') }}" data-alp-danger data-alp-ok="{{ t('remove') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="cancelled">
+                <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="{{ t('remove') }}"><i class="icon-x"></i></button>
+              </form>
+              {% elif st == 'cancelled' and e.day >= today %}
+              <form method="post" action="{{ url_for('admin.update_waitlist_entry', entry_id=e.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="waiting">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">{{ t('restore') }}</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6"><div class="alp-empty"><i class="icon-bell"></i>{{ t('wl_empty') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small alp-muted mt-2">{{ t('waitlist_admin_hint') }}</p>
+
+<div class="modal fade" id="wlModal" tabindex="-1" aria-labelledby="wlModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="{{ url_for('admin.add_waitlist_entry') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title" id="wlModalTitle">{{ t('add_to_waitlist') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-name">{{ t('customer') }}</label>
+            <input type="text" id="wl-name" name="name" class="form-control" maxlength="100" required>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-phone">{{ t('phone') }}</label>
+            <input type="tel" id="wl-phone" name="phone" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-court">{{ t('court') }}</label>
+            <select id="wl-court" name="stadium_id" class="form-select">
+              <option value="">{{ t('any_court') }}</option>
+              {% for c in courts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-day">{{ t('date') }}</label>
+            <input type="date" id="wl-day" name="day" class="form-control" min="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-hour">{{ t('time') }}</label>
+            <select id="wl-hour" name="start_hour" class="form-select">
+              {% for h in hours %}<option value="{{ h }}" {{ 'selected' if h == 20 }}>{{ h|hour }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="wl-duration">{{ t('duration') }}</label>
+            <select id="wl-duration" name="duration" class="form-select">
+              {% for d in range(1, 4) %}<option value="{{ d }}">{{ d }} {{ t('hours_short') }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="wl-note">{{ t('notes') }}</label>
+            <input type="text" id="wl-note" name="note" class="form-control" maxlength="300">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ t('cancel') }}</button>
+        <button type="submit" class="btn btn-primary">{{ t('add_to_waitlist') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

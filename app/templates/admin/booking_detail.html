@@ -105,6 +105,8 @@
                     <h6>
                         {% if booking.source == 'tapane' %}
                             <span class="badge bg-dark">Tapane</span>
+                        {% elif booking.source == 'admin' %}
+                            <span class="badge bg-secondary">{{ t('source_admin') }}</span>
                         {% else %}
                             <span class="badge bg-primary">
                                 {% if current_lang == 'ku' %}وێبسایت{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
@@ -112,6 +114,15 @@
                         {% endif %}
                     </h6>
                 </div>
+
+                {% if booking.series %}
+                <div class="col-12">
+                    <div class="alp-card alp-card--cream p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span><i class="icon-repeat"></i> {{ t('part_of_series') }}: {{ t('every') }} {{ t('weekday_' ~ booking.series.weekday) }} · <span class="alp-num">{{ booking.series.time_label }}</span></span>
+                        <a class="alp-link" href="{{ url_for('admin.booking_series_detail', series_id=booking.series_id) }}">{{ t('view_series') }} <span class="alp-arrow">→</span></a>
+                    </div>
+                </div>
+                {% endif %}
 
                 <div class="col-md-6">
                     <p class="text-muted mb-1">{% if current_lang == 'ku' %}ژمارەی دەرەکی{% elif current_lang == 'ar' %}المعرف الخارجي{% else %}External Booking ID{% endif %}</p>

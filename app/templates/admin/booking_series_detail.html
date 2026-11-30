@@ -1,0 +1,62 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('recurring_bookings') }}{% endblock %}
+
+{% block content %}
+{% set upcoming = series.upcoming_bookings() %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow"><a href="{{ url_for('admin.booking_series_list') }}">{{ t('recurring_bookings') }}</a></span>
+    <h1>{{ series.customer_name }}</h1>
+    <p>{{ t('every') }} {{ t('weekday_' ~ series.weekday) }} · <span class="alp-num">{{ series.time_label }}</span> · {{ series.stadium.name if series.stadium else '—' }}
+      · <bdi>{{ series.customer_phone }}</bdi></p>
+  </div>
+  <div class="alp-page-head__actions">
+    <form method="post" action="{{ url_for('admin.extend_booking_series', series_id=series.id) }}" class="d-flex gap-2 align-items-center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="visually-hidden" for="extendWeeks">{{ t('weeks') }}</label>
+      <input type="number" id="extendWeeks" name="weeks" value="4" min="1" max="26" class="form-control" style="width: 80px">
+      <button class="btn btn-outline-primary" type="submit"><i class="icon-calendar-plus"></i> {{ t('add_weeks') }}</button>
+    </form>
+    {% if upcoming %}
+    <form method="post" action="{{ url_for('admin.cancel_booking_series', series_id=series.id) }}"
+          data-alp-confirm="{{ t('series_cancel_confirm').replace('{n}', upcoming|length|string) }}" data-alp-danger data-alp-ok="{{ t('cancel_remaining') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="from_day" value="{{ today.isoformat() }}">
+      <button class="btn btn-outline-danger" type="submit"><i class="icon-calendar-x"></i> {{ t('cancel_remaining') }}</button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+
+<section class="alp-stats" aria-label="{{ t('summary') }}">
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('weeks') }}</div><div class="alp-stat__value">{{ series.weeks }}</div>
+    <div class="alp-stat__meta">{{ t('from') }} {{ series.first_day.strftime('%d %b %Y') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('to_come') }}</div><div class="alp-stat__value">{{ upcoming|length }}</div>
+    <div class="alp-stat__meta">{{ t('active_bookings') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('skipped') }}</div><div class="alp-stat__value">{{ weeks|selectattr('booking', 'none')|list|length }}</div>
+    <div class="alp-stat__meta">{{ t('skipped_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('series_value') }}</div><div class="alp-stat__value"><span>{{ total|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('price_per_session') }}: {{ (series.price_per_session|iqd) if series.price_per_session else t('court_price') }}</div></div>
+</section>
+
+<div class="card mt-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>#</th><th>{{ t('date') }}</th><th>{{ t('booking') }}</th><th>{{ t('status') }}</th><th class="text-end">{{ t('amount') }}</th></tr></thead>
+      <tbody>
+      {% for w in weeks %}
+        {% set b = w.booking %}
+        <tr class="{{ 'opacity-50' if w.day < today }}">
+          <td class="alp-muted">{{ loop.index }}</td>
+          <td class="alp-num">{{ w.day.strftime('%a %d %b %Y') }}</td>
+          <td>{% if b %}<a class="alp-num" href="{{ url_for('admin.booking_detail', booking_id=b.id) }}">{{ b.code }}</a>{% else %}<span class="alp-muted">{{ t('skipped_meta') }}</span>{% endif %}</td>
+          <td>{% if b %}<span class="alp-pill alp-pill--{{ b.status }}">{{ b.get_status_text(current_lang) }}</span>{% else %}<span class="alp-pill alp-pill--warning">{{ t('skipped') }}</span>{% endif %}</td>
+          <td class="text-end alp-num">{{ b.final_price|iqd if b else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if series.notes %}<p class="small alp-muted mt-3">{{ series.notes }}</p>{% endif %}
+{% endblock %}

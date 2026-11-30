@@ -156,6 +156,11 @@ ADMIN_STRINGS = {
     'module_training': ('Coaching & academy', 'التدريب والأكاديمية', 'ڕاهێنان و ئەکادیمی'),
 }
 
+# Venue operations (closures, waitlist, recurring, split payment, tournaments, stock)
+from app.translations_ops import OPS_STRINGS  # noqa: E402
+ADMIN_STRINGS.update(OPS_STRINGS)
+ADMIN_STRINGS.setdefault('module_tournaments', ('Tournaments', 'البطولات', 'پاڵەوانێتی'))
+
 _LANG_INDEX = {'en': 0, 'ar': 1, 'ku': 2}
 
 

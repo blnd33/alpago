@@ -103,6 +103,9 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 }
 [dir="rtl"] .status-badge, [dir="rtl"] .pos-status { text-transform: none; letter-spacing: 0; font-size: 12px !important; }
 .status-available { background: var(--alp-success-tint) !important; color: var(--alp-success-ink) !important; border-color: rgba(110,127,92,.45) !important; }
+.status-closed { background: var(--alp-cream) !important; color: var(--alp-taupe-text) !important; border-color: var(--alp-sand) !important; }
+.pos-tile.is-closed { background: repeating-linear-gradient(135deg, var(--alp-white) 0 10px, var(--alp-ivory-deep) 10px 20px); }
+.pos-tile__closure { color: var(--alp-warning-ink); margin-top: 8px; }
 .status-occupied { background: var(--alp-espresso) !important; color: var(--alp-ivory) !important; border-color: var(--alp-espresso) !important; }
 
 /* ---------- Barcode / search ---------- */

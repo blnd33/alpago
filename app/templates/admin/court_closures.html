@@ -1,0 +1,159 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('court_closures') }}{% endblock %}
+
+{% macro hour_select(name, value, label, allow_24=False) -%}
+  <label class="form-label" for="{{ name }}">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}" class="form-select">
+    {% for h in hours %}<option value="{{ h }}" {{ 'selected' if value == h }}>{{ h|hour }}</option>{% endfor %}
+    {% if allow_24 %}<option value="24">24:00</option>{% endif %}
+  </select>
+{%- endmacro %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_venue') }}</span>
+    <h1>{{ t('court_closures') }}</h1>
+    <p>{{ t('closures_intro') }}</p>
+  </div>
+</header>
+
+<div class="row g-4">
+  <div class="col-xl-5">
+    <form class="card" method="post" action="{{ url_for('admin.add_court_closure') }}" id="closureForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-body">
+        <h2 class="h4 mb-3">{{ t('close_a_court') }}</h2>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="stadium_id">{{ t('court') }}</label>
+            <select id="stadium_id" name="stadium_id" class="form-select">
+              <option value="">{{ t('all_courts') }}</option>
+              {% for c in courts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-7">
+            <label class="form-label" for="start_date">{{ t('from') }}</label>
+            <input type="date" id="start_date" name="start_date" class="form-control" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-sm-5">{{ hour_select('start_hour', default_start, t('time')) }}</div>
+          <div class="col-sm-7">
+            <label class="form-label" for="end_date">{{ t('until') }}</label>
+            <input type="date" id="end_date" name="end_date" class="form-control" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-sm-5">{{ hour_select('end_hour', default_end, t('time'), allow_24=True) }}</div>
+          <div class="col-sm-7">
+            <label class="form-label" for="reason">{{ t('reason') }}</label>
+            <input type="text" id="reason" name="reason" class="form-control" maxlength="200" placeholder="{{ t('closure_reason_ph') }}">
+          </div>
+          <div class="col-sm-5">
+            <label class="form-label" for="kind">{{ t('type') }}</label>
+            <select id="kind" name="kind" class="form-select">
+              <option value="maintenance">{{ t('maintenance') }}</option>
+              <option value="event">{{ t('private_event') }}</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <p class="small alp-muted mb-0" id="closureSummary" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer d-flex justify-content-end bg-transparent">
+        <button type="submit" class="btn btn-primary"><i class="icon-construction"></i> {{ t('close_court') }}</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-7">
+    <div class="alp-section-title mt-0"><h2>{{ t('current_upcoming') }}</h2></div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>{{ t('court') }}</th><th>{{ t('from') }}</th><th>{{ t('until') }}</th><th>{{ t('reason') }}</th><th></th></tr></thead>
+          <tbody>
+          {% for b in upcoming %}
+            <tr>
+              <td>
+                {{ b.court_name or t('all_courts') }}
+                {% if b.is_current %}<div><span class="alp-pill alp-pill--danger">{{ t('closed_now') }}</span></div>{% endif %}
+              </td>
+              <td class="alp-num">{{ b.start_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.start_at.strftime('%H:%M') }}</div></td>
+              <td class="alp-num">{{ b.end_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.end_at.strftime('%H:%M') }}</div></td>
+              <td>{{ b.reason or (t('maintenance') if b.kind == 'maintenance' else t('private_event')) }}
+                {% if b.tournament_id %}<div class="small"><a href="{{ url_for('admin.tournament_detail', tournament_id=b.tournament_id) }}">{{ t('tournament') }} →</a></div>{% endif %}
+              </td>
+              <td class="text-end">
+                {% if not b.tournament_id %}
+                <form method="post" action="{{ url_for('admin.delete_court_closure', block_id=b.id) }}"
+                      data-alp-confirm="{{ t('reopen_confirm') }}" data-alp-ok="{{ t('reopen') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="icon-lock-open"></i> {{ t('reopen') }}</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5"><div class="alp-empty"><i class="icon-circle-check"></i>{{ t('no_closures') }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if affected %}
+    <div class="alp-section-title"><h2>{{ t('bookings_inside_closures') }}</h2>
+      <span class="alp-pill alp-pill--warning">{{ affected|length }}</span></div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>{{ t('code') }}</th><th>{{ t('customer') }}</th><th>{{ t('court') }}</th><th>{{ t('date') }}</th><th>{{ t('status') }}</th></tr></thead>
+          <tbody>
+          {% for bk, blk in affected %}
+            <tr>
+              <td><a class="alp-num" href="{{ url_for('admin.booking_detail', booking_id=bk.id) }}">{{ bk.code }}</a></td>
+              <td>{{ bk.customer_name }}<div class="small alp-muted"><bdi>{{ bk.customer_phone }}</bdi></div></td>
+              <td>{{ bk.stadium.name if bk.stadium else '—' }}</td>
+              <td class="alp-num">{{ bk.display_date_str }}<div class="small alp-muted">{{ bk.start_time.strftime('%H:%M') }}–{{ bk.end_time.strftime('%H:%M') if bk.end_time }}</div></td>
+              <td><span class="alp-pill alp-pill--{{ bk.status }}">{{ bk.get_status_text(current_lang) }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="small alp-muted mt-2">{{ t('affected_hint') }}</p>
+    {% endif %}
+
+    {% if past %}
+    <details class="mt-4">
+      <summary class="alp-label" style="cursor:pointer">{{ t('past_closures') }} ({{ past|length }})</summary>
+      <ul class="list-unstyled small alp-muted mt-3 mb-0">
+        {% for b in past %}
+        <li class="py-1 border-bottom">{{ b.court_name or t('all_courts') }} · {{ b.start_at.strftime('%d %b %H:%M') }} – {{ b.end_at.strftime('%d %b %H:%M') }}{% if b.reason %} · {{ b.reason }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var startDate = $('start_date'), endDate = $('end_date'), out = $('closureSummary');
+  function summary() {
+    var s = new Date(startDate.value + 'T00:00:00'), e = new Date(endDate.value + 'T00:00:00');
+    if (isNaN(s) || isNaN(e)) { out.textContent = ''; return; }
+    s.setHours(+$('start_hour').value); e.setHours(+$('end_hour').value);
+    var hrs = Math.round((e - s) / 36e5);
+    out.textContent = hrs > 0 ? {{ t('closure_length')|tojson }}.replace('{n}', hrs) : {{ t('closure_end_after')|tojson }};
+    out.classList.toggle('text-danger', hrs <= 0);
+  }
+  startDate.addEventListener('change', function () { if (endDate.value < startDate.value) endDate.value = startDate.value; summary(); });
+  ['end_date', 'start_hour', 'end_hour'].forEach(function (id) { $(id).addEventListener('change', summary); });
+  summary();
+})();
+</script>
+{% endblock %}

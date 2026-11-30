@@ -1,0 +1,124 @@
+{# Schedule, standings and bracket for a tournament.
+   Needs: t, entries (id -> entry), standings, bracket, courts (id -> court), editable (bool). #}
+<style>
+  .tb-round { margin-bottom: 28px; }
+  .tb-round__head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--alp-espresso); padding-bottom: 6px; margin-bottom: 10px; }
+  .tb-round__head h3 { font-size: 20px; margin: 0; font-weight: 400; }
+  .tb-match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px 14px; align-items: center;
+              padding: 12px 14px; border: 1px solid var(--alp-sand); background: var(--alp-white); margin-bottom: 8px; }
+  .tb-match.is-played { background: var(--alp-ivory); }
+  .tb-side { min-width: 0; }
+  .tb-side strong { font-weight: 500; display: block; overflow-wrap: anywhere; }
+  .tb-side.is-winner strong { color: var(--alp-espresso); }
+  .tb-side.is-winner strong::after { content: " ✓"; color: var(--alp-success-ink); }
+  .tb-side--b { text-align: end; }
+  .tb-score { font-family: var(--alp-font-display); font-size: 26px; text-align: center; white-space: nowrap; min-width: 84px; }
+  .tb-score input { width: 58px; text-align: center; display: inline-block; padding: 4px; font-size: 16px; }
+  .tb-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--alp-taupe-text);
+             letter-spacing: .12em; text-transform: uppercase; }
+  [dir="rtl"] .tb-meta { letter-spacing: 0; font-size: 12px; }
+  .tb-bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 18px; overflow-x: auto; padding-bottom: 8px; }
+  .tb-bracket .tb-col { display: flex; flex-direction: column; gap: 10px; }
+  .tb-bracket .tb-col__matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+  .tb-bracket .tb-match { grid-template-columns: 1fr auto; margin: 0; }
+  .tb-bracket .tb-side--b { text-align: start; }
+  .tb-bracket .tb-score { grid-row: 1 / span 2; grid-column: 2; font-size: 20px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .tb-tbd { color: var(--alp-taupe-text); font-style: italic; }
+  .tb-standings td, .tb-standings th { white-space: nowrap; }
+  .tb-standings tr.is-top td { font-weight: 500; }
+  @media (max-width: 575.98px) {
+    .tb-match { grid-template-columns: 1fr auto; }
+    .tb-side--b { text-align: start; grid-column: 1; }
+    .tb-score { grid-column: 2; grid-row: 1 / span 2; }
+  }
+</style>
+
+{% macro side(m, which, label) -%}
+  {% set win = m.winner_side() == which %}
+  <div class="tb-side tb-side--{{ which }} {{ 'is-winner' if win }}">
+    {% if label %}<strong>{{ label }}</strong>{% else %}<strong class="tb-tbd">{{ t('to_be_decided') if tr.format == 'knockout' and m.status != 'bye' else '—' }}</strong>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro match_card(m) -%}
+  {% set la = m.side_label('a', entries) %}
+  {% set lb = m.side_label('b', entries) %}
+  <div class="tb-match {{ 'is-played' if m.status == 'played' }}" id="m{{ m.id }}">
+    {% if editable and m.status != 'bye' and m.is_ready %}
+    <form method="post" action="{{ url_for('admin.tournament_score', tournament_id=tr.id, match_id=m.id) }}" class="contents" style="display: contents">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ side(m, 'a', la) }}
+      <div class="tb-score">
+        <label class="visually-hidden" for="sa{{ m.id }}">{{ la }}</label>
+        <input class="form-control alp-num" id="sa{{ m.id }}" name="score_a" type="number" min="0" max="99" inputmode="numeric" value="{{ m.score_a if m.score_a is not none }}">
+        <span aria-hidden="true">–</span>
+        <label class="visually-hidden" for="sb{{ m.id }}">{{ lb }}</label>
+        <input class="form-control alp-num" id="sb{{ m.id }}" name="score_b" type="number" min="0" max="99" inputmode="numeric" value="{{ m.score_b if m.score_b is not none }}">
+      </div>
+      {{ side(m, 'b', lb) }}
+      <div class="tb-meta">
+        <span>{{ courts[m.stadium_id].name if m.stadium_id in courts else '' }}</span>
+        <span class="d-flex gap-2">
+          {% if m.status == 'played' %}<button class="btn btn-sm btn-link p-0" type="submit" name="action" value="clear">{{ t('clear') }}</button>{% endif %}
+          <button class="btn btn-sm btn-primary py-0" type="submit">{{ t('save') }}</button>
+        </span>
+      </div>
+    </form>
+    {% else %}
+      {{ side(m, 'a', la) }}
+      <div class="tb-score alp-num">
+        {% if m.status == 'played' %}{{ m.score_a }} – {{ m.score_b }}{% elif m.status == 'bye' %}<span class="small alp-muted">{{ t('bye') }}</span>{% else %}<span class="alp-muted">vs</span>{% endif %}
+      </div>
+      {{ side(m, 'b', lb) }}
+      <div class="tb-meta"><span>{{ courts[m.stadium_id].name if m.stadium_id in courts else '' }}</span><span>{{ t('match_played') if m.status == 'played' else '' }}</span></div>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{% if tr.format == 'knockout' %}
+  <div class="tb-bracket">
+    {% for name, ms in bracket %}
+    <div class="tb-col">
+      <div class="alp-label mb-1">{{ t('round_' ~ name|lower|replace(' ', '_')|replace('-', '_')) if name in ('Final', 'Semi-finals', 'Quarter-finals') else name }}</div>
+      <div class="tb-col__matches">{% for m in ms %}{{ match_card(m) }}{% endfor %}</div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  {% if standings %}
+  <div class="table-responsive mb-4">
+    <table class="table tb-standings align-middle mb-0">
+      <thead><tr>
+        <th>#</th><th>{{ t('player') if tr.format == 'americano' else t('team') }}</th><th class="text-end">{{ t('played_short') }}</th>
+        <th class="text-end">{{ t('won_short') }}</th>{% if tr.format != 'americano' %}<th class="text-end">{{ t('lost_short') }}</th>{% endif %}
+        <th class="text-end">{{ t('points') if tr.format == 'americano' else t('games') }}</th><th class="text-end">+/−</th>
+      </tr></thead>
+      <tbody>
+      {% for r in standings %}
+        <tr class="{{ 'is-top' if r.rank <= 3 and r.played }}">
+          <td class="alp-num">{{ r.rank }}</td>
+          <td>{{ r.entry.display_name }}</td>
+          <td class="text-end alp-num">{{ r.played }}</td>
+          <td class="text-end alp-num">{{ r.won }}</td>
+          {% if tr.format != 'americano' %}<td class="text-end alp-num">{{ r.lost }}</td>{% endif %}
+          <td class="text-end alp-num"><strong>{{ r['for'] }}</strong></td>
+          <td class="text-end alp-num">{{ '%+d' % r.diff }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% for r, ms in tr.rounds() %}
+  <section class="tb-round">
+    <div class="tb-round__head"><h3>{{ t('round') }} {{ r }}</h3>
+      {% if tr.format == 'americano' %}
+        {% set playing = [] %}{% for m in ms %}{% for i in m.side_ids('a') + m.side_ids('b') %}{% set _ = playing.append(i) %}{% endfor %}{% endfor %}
+        {% set resting = tr.active_entries|rejectattr('id', 'in', playing)|map(attribute='display_name')|list %}
+        {% if resting %}<span class="small alp-muted">{{ t('resting') }}: {{ resting|join(', ') }}</span>{% endif %}
+      {% endif %}
+    </div>
+    {% for m in ms %}{{ match_card(m) }}{% endfor %}
+  </section>
+  {% endfor %}
+{% endif %}

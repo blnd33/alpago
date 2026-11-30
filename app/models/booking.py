@@ -41,7 +41,8 @@ class Booking(db.Model):
     status = db.Column(db.String(20), default='pending')
 
     # External integration fields (Tapane)
-    source = db.Column(db.String(20), nullable=False, default='website')  # website | tapane
+    source = db.Column(db.String(20), nullable=False, default='website')  # website | tapane | admin | series
+    series_id = db.Column(db.Integer, db.ForeignKey('booking_series.id', ondelete='SET NULL'), nullable=True, index=True)
     external_booking_id = db.Column(db.String(120), nullable=True, index=True)
     external_status = db.Column(db.String(50), nullable=True)
     last_synced_at = db.Column(db.DateTime, nullable=True)
@@ -131,6 +132,7 @@ class Booking(db.Model):
             'final_price': self.final_price,
             'status': self.status,
             'source': self.source,
+            'series_id': self.series_id,
             'external_booking_id': self.external_booking_id,
             'external_status': self.external_status,
             'last_synced_at': str(self.last_synced_at) if self.last_synced_at else None,

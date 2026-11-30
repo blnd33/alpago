@@ -75,6 +75,34 @@ with app.app_context():
     admin_id, staff_id, sess_id = admin.id, staff.id, sess.id
     booking_id = Booking.query.first().id
 
+    # Venue operations fixtures: closure, waitlist entry, recurring series, tournament, split bill
+    from datetime import date, datetime, time, timedelta
+    from app.models import CourtBlock, WaitlistEntry, Tournament, TournamentEntry, POSPayment
+    from app.services.series_service import create as create_series
+    from app.services.tournament_service import generate_draw
+    from app.models.stadium import Stadium
+    soon = date.today() + timedelta(days=5)
+    db.session.add(CourtBlock(stadium_id=2, start_at=datetime.combine(soon, time(9)),
+                              end_at=datetime.combine(soon, time(12)), reason='Smoke closure'))
+    wl = WaitlistEntry(stadium_id=1, day=soon, start_hour=20, customer_name='Smoke Wait', customer_phone='07501230000')
+    db.session.add(wl)
+    series, _, _ = create_series(db.session.get(Stadium, 1), 'Smoke Group', '07507770000', soon + timedelta(days=1), 21, 1, 3)
+    tour = Tournament(name='Smoke Americano', format='americano', day=soon, court_ids='1,2', status='open', entry_fee=10000)
+    db.session.add(tour); db.session.flush()
+    for i in range(8):
+        db.session.add(TournamentEntry(tournament_id=tour.id, player1=f'Smoke P{i}', phone=f'0750000{i:04d}'))
+    db.session.flush()
+    generate_draw(tour, 3)
+    split = POSSession(session_type='stadium', stadium_id=3, start_time=datetime.now() - timedelta(minutes=60),
+                       end_time=datetime.now(), status='paid', payment_method='split', play_time_minutes=60,
+                       play_time_price=40000, total_amount=40000)
+    db.session.add(split); db.session.flush()
+    db.session.add_all([POSPayment(session_id=split.id, payer='A', method='cash', amount=30000),
+                        POSPayment(session_id=split.id, payer='B', method='card', amount=10000)])
+    db.session.commit()
+    wl_token, series_id, tour_id, split_id = wl.token, series.id, tour.id, split.id
+    tour_match_id = tour.matches[0].id
+
     skip_prefix = ('/static', '/tapane', '/booking/', '/store/')
     pages = []
     for rule in app.url_map.iter_rules():
@@ -87,6 +115,9 @@ with app.app_context():
         pages.append(rule.rule)
     pages += [f'/admin/booking/{booking_id}', f'/pos/receipt/{sess_id}', f'/admin/invoices/{sess_id}',
               f'/pos/session/{sess_id}', '/admin/bookings?date=2026-11-29', '/admin/api/timeline',
+              f'/admin/recurring/{series_id}', f'/admin/tournaments/{tour_id}', f'/admin/tournaments/{tour_id}/edit',
+              f'/pos/receipt/{split_id}', f'/admin/invoices/{split_id}', '/admin/waitlist?view=all',
+              '/waitlist', f'/waitlist/{wl_token}', '/tournaments', f'/tournaments/{tour_id}',
               '/admin/api/live-dashboard', '/admin/dashboard/live-data', '/', '/sw.js', '/robots.txt', '/nope-404']
 
 with app.test_client() as c:
@@ -104,7 +135,7 @@ for lang in ('ar', 'ku'):
             sess_tx['_fresh'] = True
             sess_tx['lang'] = lang
         for url in sorted(set(pages)):
-            if url.startswith(('/admin', '/pos')):
+            if url.startswith(('/admin', '/pos', '/waitlist', '/tournaments')):
                 check(c, url, expect=(200, 302), label=f'[admin-{lang}] ')
 
 with app.test_client() as c:
@@ -151,10 +182,42 @@ with app.test_client() as c:
                '[post] status change returns customer notify info')
         expect(d.get('message', '').startswith('Booking ALP-'), '[post] status message is English with booking code')
 
+# Venue operations flows
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    from datetime import date, timedelta
+    day = (date.today() + timedelta(days=5)).isoformat()
+    slots = c.get(f'/booking/api/availability?stadium_id=2&date={day}').get_json() or []
+    expect(any(x.get('is_blocked') and x['hour'] == 10 for x in slots), '[ops] closed court hour is unavailable')
+    r = c.post('/booking/api/create-booking', json={'stadium_id': 2, 'date': day, 'start_hour': 10, 'duration_hours': 1,
+                                                    'customer_name': 'X', 'customer_phone': '0750'})
+    expect(r.status_code == 409, '[ops] booking a closed court is refused')
+    r = c.post('/booking/api/create-booking', json={'stadium_id': 1, 'date': day, 'start_hour': 20, 'duration_hours': 1,
+                                                    'customer_name': 'Holder', 'customer_phone': '07500000099'})
+    held = (r.get_json() or {}).get('booking_id')
+    r = c.post(f'/admin/api/booking/{held}/reject', json={'reason': 'smoke'})
+    expect((r.get_json() or {}).get('waitlist_notified', 0) >= 1, '[ops] freed slot notifies the waitlist')
+    r = c.post(f'/admin/tournaments/{tour_id}/matches/{tour_match_id}', data={'score_a': '14', 'score_b': '10'})
+    with app.app_context():
+        from app.models import TournamentMatch
+        m = db.session.get(TournamentMatch, tour_match_id)
+        expect(r.status_code == 302 and m.status == 'played' and m.tournament.status == 'live', '[ops] tournament score saved')
+    r = c.post('/admin/api/recurring/preview', json={'stadium_id': '1', 'first_day': day, 'start_hour': '18',
+                                                     'duration': '1', 'weeks': '4'})
+    expect((r.get_json() or {}).get('success') and len(r.get_json()['rows']) == 4, '[ops] recurring preview')
+    with app.app_context():
+        s = db.session.get(POSSession, split_id)
+        expect(s.payment_breakdown() == {'cash': 30000.0, 'card': 10000.0}, '[ops] split bill breakdown')
+
 with app.test_client() as c:
     check(c, '/admin/dashboard', expect=(302,), label='[anon] ')
     check(c, '/pos/', expect=(302,), label='[anon] ')
     check(c, '/auth/login', label='[anon] ')
+    check(c, '/tournaments', label='[anon] ')
+    check(c, '/waitlist', label='[anon] ')
+    check(c, '/admin/waitlist', expect=(302,), label='[anon] ')
 
 shutil.rmtree(tmp, ignore_errors=True)
 print('\n%d failure(s)' % len(failures))

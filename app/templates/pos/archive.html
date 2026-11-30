@@ -494,6 +494,7 @@
               ('all',  'fas fa-border-all',         L('الكل')),
               ('cash', 'fas fa-money-bill-wave',    L('نقدي')),
               ('card', 'fas fa-credit-card',        L('بطاقة')),
+              ('split', 'icon-users',               t('split_bill')),
               ('debt', 'fas fa-file-invoice-dollar',L('دين'))
             ] %}
             <a href="{{ url_for('pos.archive', period=period, session_type=session_type, payment=pm, search=search) }}"
@@ -638,6 +639,8 @@
                 <span class="badge card"><i class="fas fa-credit-card"></i> {{ L('بطاقة') }}</span>
               {% elif s.payment_method == 'debt' %}
                 <span class="badge debt"><i class="fas fa-file-invoice-dollar"></i> {{ L('دين') }}</span>
+              {% elif s.payment_method == 'split' %}
+                <span class="badge card"><i class="icon-users"></i> {{ t('split_bill') }}</span>
               {% else %}
                 <span class="cell-muted">—</span>
               {% endif %}
