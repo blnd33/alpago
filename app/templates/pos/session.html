@@ -277,6 +277,15 @@
 
   /* Split the bill */
   .split-panel { border-top: 1px solid var(--border); padding-top: 1rem; }
+  .pos-member { border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--alp-radius); padding: .7rem .8rem; margin-bottom: .9rem; }
+  .pos-member.is-attached { border-style: solid; background: var(--bg-surface, transparent); }
+  .pos-member__eyebrow { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .2rem; }
+  [dir="rtl"] .pos-member__eyebrow { letter-spacing: 0; }
+  .pos-member__name { font-weight: 500; color: var(--text-primary); overflow-wrap: anywhere; }
+  .pos-member__meta { font-size: .8rem; color: var(--text-muted); }
+  .pos-member__balance { font-weight: 500; color: var(--primary); }
+  .pos-member__prepaid { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .8rem; color: var(--success); }
+  .pos-credit-panel { border: 1px solid var(--border); border-radius: var(--alp-radius); padding: .6rem .75rem; }
   .split-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr); gap: .5rem; }
   @media (max-width: 575.98px) { .split-row { grid-template-columns: 1fr 1fr; } .split-row input[name=split_payer] { grid-column: 1 / -1; } }
 
@@ -427,6 +436,57 @@
         </span>
       </div>
 
+      <!-- Membership card -->
+      {% if members_enabled %}
+      <section class="pos-member {{ 'is-attached' if card }}" aria-label="{{ t('membership_card') }}">
+        {% if card %}
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div style="min-width:0">
+            <div class="pos-member__eyebrow"><i class="icon-wallet"></i> {{ t('membership_card') }}</div>
+            <div class="pos-member__name">{{ card.name }}</div>
+            <div class="pos-member__meta"><bdi>{{ card.card_number }}</bdi>{% if card.plan %} · {{ card.plan }}{% endif %}</div>
+          </div>
+          <div class="text-end">
+            <div class="pos-member__eyebrow">{{ t('credit_balance') }}</div>
+            <div class="pos-member__balance alp-num">{{ card.balance|iqd }}</div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          {% if card.court_pct and session.session_type == 'stadium' %}<span class="alp-pill alp-pill--success">{{ t('court_short') }} −{{ card.court_pct }}%</span>{% endif %}
+          {% if card.lounge_pct %}<span class="alp-pill alp-pill--success">{{ t('lounge_short') }} −{{ card.lounge_pct }}%</span>{% endif %}
+          {% if card.free_hours and session.session_type == 'stadium' %}<span class="alp-pill alp-pill--warning">{{ card.free_hours }} × {{ t('free_hour') }}</span>{% endif %}
+          {% if card.has_pin %}<span class="alp-pill">{{ t('pin_protected') }}</span>{% endif %}
+        </div>
+        {% if prepaid %}
+        <div class="pos-member__prepaid mt-2">
+          <i class="icon-circle-check"></i>
+          <span>{{ t('prepaid_booking_linked')|replace('{code}', prepaid.code)|replace('{h}', prepaid.duration_hours|string) }}</span>
+          <form method="post" action="{{ url_for('pos.member_unlink_prepaid', session_id=session.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-link btn-sm p-0">{{ t('unlink') }}</button>
+          </form>
+        </div>
+        {% endif %}
+        <div class="d-flex gap-3 mt-2 small">
+          <a class="alp-link" href="{{ url_for('pos.cards', id=card.id) }}">{{ t('top_up') }} →</a>
+          <form method="post" action="{{ url_for('pos.member_detach', session_id=session.id) }}" class="d-inline ms-auto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-link btn-sm p-0 text-danger">{{ t('remove_card') }}</button>
+          </form>
+        </div>
+        {% else %}
+        <form class="pos-member__find" id="cardAttachForm" method="post" action="{{ url_for('pos.member_attach', session_id=session.id) }}" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="pos-member__eyebrow" for="cardQuery"><i class="icon-wallet"></i> {{ t('membership_card') }}</label>
+          <div class="input-group input-group-sm">
+            <input type="text" name="q" id="cardQuery" class="form-control" dir="ltr" placeholder="{{ t('card_scan_ph') }}">
+            <button type="submit" class="btn btn-outline-primary">{{ t('attach_card') }}</button>
+          </div>
+        </form>
+        {% endif %}
+      </section>
+      {% endif %}
+
       <!-- Play time (stadium only) -->
       {% if session.session_type == 'stadium' %}
       <div class="play-time-alert">
@@ -495,6 +555,11 @@
       <div class="summary-row d-none" id="autoDiscountRow" style="color:var(--success);">
         <span><i class="fas fa-tag me-1"></i>{{ L('خصم تلقائي') }}</span>
         <span id="autoDiscountAmount">-0 IQD</span>
+      </div>
+
+      <div class="summary-row d-none" id="memberDiscountRow" style="color:var(--success);">
+        <span><i class="icon-wallet me-1"></i>{{ t('member_discount') }}</span>
+        <span id="memberDiscountAmount">-0 IQD</span>
       </div>
 
       <hr style="border-width:2px;border-color:var(--border-strong);">
@@ -616,6 +681,10 @@
                   <span>{{ L('خصم تلقائي') }}</span>
                   <span id="modalAutoDiscount">-0 IQD</span>
                 </div>
+                <div class="summary-row d-none" id="modalMemberDiscountRow" style="color:var(--success);">
+                  <span>{{ t('member_discount') }}</span>
+                  <span id="modalMemberDiscount">-0 IQD</span>
+                </div>
                 <div class="summary-row d-none" id="modalManualDiscountRow" style="color:var(--warning);">
                   <span>{{ L('خصم يدوي') }}</span>
                   <span id="modalManualDiscount">-0 IQD</span>
@@ -656,9 +725,39 @@
                   <button type="button" class="payment-method-btn payment-method" data-method="split">
                     <i class="icon-users"></i>{{ t('split_bill') }}
                   </button>
+                  {% if card %}
+                  <button type="button" class="payment-method-btn payment-method" data-method="credit">
+                    <i class="icon-wallet"></i>{{ t('card_credit') }}
+                  </button>
+                  {% endif %}
                 </div>
                 <input type="hidden" name="payment_method" id="paymentMethod" value="cash">
               </div>
+
+              {% if card %}
+              {% if card.free_hours and session.session_type == 'stadium' %}
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="use_free_hour" value="1" id="useFreeHour">
+                <label class="form-check-label" for="useFreeHour">{{ t('use_free_hour') }}
+                  <span class="alp-muted small">({{ card.free_hours }} {{ t('available') }})</span></label>
+              </div>
+              {% endif %}
+              <div class="pos-credit-panel mb-3" id="creditPanel" hidden>
+                <div class="d-flex justify-content-between small">
+                  <span>{{ t('credit_balance') }}</span><strong class="alp-num">{{ card.balance|iqd }}</strong>
+                </div>
+                <div class="d-flex justify-content-between small">
+                  <span>{{ t('credit_after') }}</span><strong class="alp-num" id="creditAfter"></strong>
+                </div>
+                <div class="small mt-1" id="creditShort" hidden style="color:var(--alp-danger-ink)">{{ t('not_enough_credit') }}</div>
+              </div>
+              {% if card.has_pin %}
+              <div class="mb-3" id="pinField" hidden>
+                <label class="form-label" for="cardPin">{{ t('card_pin') }}</label>
+                <input type="password" name="card_pin" id="cardPin" class="form-control" inputmode="numeric" maxlength="6" autocomplete="off" disabled>
+              </div>
+              {% endif %}
+              {% endif %}
             </div>
           </div>
 
@@ -714,6 +813,27 @@ const discountPercentage = {{ settings.discount_percentage if settings else 0 }}
 const discountStartHour  = {{ settings.discount_start_hour if settings else 12 }};
 const discountEndHour    = {{ settings.discount_end_hour if settings else 16 }};
 let ordersTotal          = {{ session.get_orders_total() }};
+
+// Membership card on the bill (mirrors membership_service.pos_member_discount)
+const Card = {{ (card or None)|tojson }};
+const prepaidHours  = {{ prepaid_hours or 0 }};
+const prepaidGrace  = {{ prepaid_grace or 0 }};
+const freeHourPrice = {{ free_hour_price or 0 }};
+const playFrozenPrice = {{ (session.play_time_price or 0) if session.end_time else 'null' }};
+function memberDiscount(playPrice, autoDisc) {
+  if (!Card) return 0;
+  let play = sessionType === 'stadium' ? Math.max(0, playPrice - autoDisc) : 0, total = 0;
+  const free = document.getElementById('useFreeHour');
+  if (free && free.checked && play > 0) { const f = Math.min(play, freeHourPrice || play); total += f; play -= f; }
+  if (Card.court_pct && play > 0) total += Math.round(play * Card.court_pct / 100);
+  if (Card.lounge_pct && ordersTotal > 0) total += Math.round(ordersTotal * Card.lounge_pct / 100);
+  return total;
+}
+function billableHours(mins) {
+  if (!prepaidHours) return Math.max(1, Math.ceil(mins / 60));
+  const extra = mins - prepaidHours * 60;
+  return extra <= prepaidGrace ? 0 : Math.ceil(extra / 60);
+}
 
 let currentTimePrice    = 0;
 let currentHours        = 0;
@@ -785,8 +905,8 @@ function updateTimer() {
   if (el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 
   const totalMins = h * 60 + m;
-  currentHours     = Math.max(1, Math.ceil(totalMins / 60));
-  currentTimePrice = currentHours * pricePerHour;
+  currentHours     = billableHours(totalMins);
+  currentTimePrice = (playFrozenPrice !== null && isPlayFinished) ? playFrozenPrice : currentHours * pricePerHour;
 
   const startHour = startTime.getHours();
   currentAutoDiscount = 0;
@@ -802,7 +922,9 @@ function updateTimer() {
     autoRow?.classList.add('d-none');
   }
 
-  const grandTotal = Math.max(0, currentTimePrice + ordersTotal - currentAutoDiscount);
+  const mDisc = memberDiscount(currentTimePrice, currentAutoDiscount);
+  showMemberRow('memberDiscountRow', 'memberDiscountAmount', mDisc);
+  const grandTotal = Math.max(0, currentTimePrice + ordersTotal - currentAutoDiscount - mDisc);
 
   const el2 = id => document.getElementById(id);
   if (el2('playTimeText'))     el2('playTimeText').textContent     = currentHours + ' ' + {{ L('ساعة')|tojson }};
@@ -811,19 +933,33 @@ function updateTimer() {
   if (el2('totalAmount'))      el2('totalAmount').textContent      = fmt(grandTotal) + ' IQD';
 }
 
+function showMemberRow(rowId, amountId, amount) {
+  const row = document.getElementById(rowId), out = document.getElementById(amountId);
+  if (out) out.textContent = '-' + fmt(amount) + ' IQD';
+  if (row) row.classList.toggle('d-none', amount <= 0);
+}
+
 if (sessionType === 'stadium') {
   updateTimer();
   setInterval(updateTimer, 1000);
 } else {
+  const mDisc = memberDiscount(0, 0);
+  showMemberRow('memberDiscountRow', 'memberDiscountAmount', mDisc);
   const ta = document.getElementById('totalAmount');
-  if (ta) ta.textContent = fmt(ordersTotal) + ' IQD';
+  if (ta) ta.textContent = fmt(Math.max(0, ordersTotal - mDisc)) + ' IQD';
 }
 
 // ── Modal Totals ──────────────────────────────────────────
+function billTotal() {
+  const manual = parseInt(document.getElementById('manualDiscountInput')?.value || '0', 10) || 0;
+  return Math.max(0, Math.round(currentTimePrice + ordersTotal - currentAutoDiscount - memberDiscount(currentTimePrice, currentAutoDiscount) - manual));
+}
+
 function updateModalTotals() {
   const manual   = parseInt(document.getElementById('manualDiscountInput')?.value || '0', 10) || 0;
   const subtotal = currentTimePrice + ordersTotal;
-  const grand    = Math.max(0, subtotal - currentAutoDiscount - manual);
+  const grand    = billTotal();
+  showMemberRow('modalMemberDiscountRow', 'modalMemberDiscount', memberDiscount(currentTimePrice, currentAutoDiscount));
 
   const el = id => document.getElementById(id);
   if (el('modalSubtotal'))      el('modalSubtotal').textContent      = fmt(subtotal) + ' IQD';
@@ -832,7 +968,33 @@ function updateModalTotals() {
 
   const mr = el('modalManualDiscountRow');
   if (mr) mr.classList.toggle('d-none', manual <= 0);
+  updateCredit();
 }
+
+// ── Pay with card credit ─────────────────────────────────
+function updateCredit() {
+  if (!Card) return;
+  const method = document.getElementById('paymentMethod')?.value;
+  const onCredit = method === 'credit';
+  const splitCredit = method === 'split' && Array.from(document.querySelectorAll('#splitRows [name=split_method]')).some(s => s.value === 'credit');
+  let due = 0;
+  if (onCredit) due = billTotal();
+  if (splitCredit) document.querySelectorAll('#splitRows .split-row').forEach(r => {
+    if (r.querySelector('[name=split_method]').value === 'credit') due += parseFloat(r.querySelector('[name=split_amount]').value) || 0;
+  });
+  const panel = document.getElementById('creditPanel'), pin = document.getElementById('pinField');
+  if (panel) panel.hidden = !(onCredit || splitCredit);
+  if (pin) { pin.hidden = !(onCredit || splitCredit); pin.querySelector('input').disabled = !(onCredit || splitCredit); }
+  const short = due > Card.balance;
+  const after = document.getElementById('creditAfter');
+  if (after) after.textContent = fmt(Math.max(0, Card.balance - due)) + ' IQD';
+  const sh = document.getElementById('creditShort');
+  if (sh) sh.hidden = !short;
+  const btn = document.getElementById('confirmPayBtn');
+  if (btn && (onCredit || splitCredit) && short) btn.disabled = true;
+  else if (btn && onCredit) btn.disabled = false;
+}
+document.getElementById('useFreeHour')?.addEventListener('change', () => { updateModalTotals(); Split.refresh(); });
 
 // ── Cart Actions (server-side) ────────────────────────────
 function addToCart(productId) {
@@ -914,6 +1076,7 @@ document.querySelectorAll('.payment-method').forEach(btn => {
     const pm = document.getElementById('paymentMethod');
     if (pm) pm.value = this.dataset.method;
     Split.toggle(this.dataset.method === 'split');
+    updateCredit();
   });
 });
 
@@ -923,13 +1086,11 @@ const Split = (function () {
   const countEl = document.getElementById('splitCount'), leftEl = document.getElementById('splitLeft');
   const confirmBtn = document.getElementById('confirmPayBtn');
   const T = { player: {{ t('player')|tojson }}, cash: {{ L('نقدي')|tojson }}, card: {{ L('بطاقة')|tojson }},
-              left: {{ t('split_left')|tojson }}, over: {{ t('split_over')|tojson }}, ok: {{ t('split_ok')|tojson }} };
+              left: {{ t('split_left')|tojson }}, over: {{ t('split_over')|tojson }}, ok: {{ t('split_ok')|tojson }},
+              credit: {{ t('card_credit')|tojson }} };
   let count = 4, on = false, edited = false;
 
-  function total() {
-    const manual = parseInt(document.getElementById('manualDiscountInput')?.value || '0', 10) || 0;
-    return Math.max(0, Math.round(currentTimePrice + ordersTotal - currentAutoDiscount - manual));
-  }
+  function total() { return billTotal(); }
   function row(i, amount) {
     const div = document.createElement('div');
     div.className = 'split-row';
@@ -937,8 +1098,10 @@ const Split = (function () {
       '<input type="text" name="split_payer" class="form-control form-control-sm" maxlength="100" placeholder="' + T.player + ' ' + (i + 1) + '" aria-label="' + T.player + ' ' + (i + 1) + '">' +
       '<input type="number" name="split_amount" class="form-control form-control-sm alp-num" min="0" step="250" inputmode="numeric" value="' + amount + '" aria-label="IQD">' +
       '<select name="split_method" class="form-select form-select-sm" aria-label="' + T.cash + ' / ' + T.card + '">' +
-        '<option value="cash">' + T.cash + '</option><option value="card">' + T.card + '</option></select>';
+        '<option value="cash">' + T.cash + '</option><option value="card">' + T.card + '</option>' +
+        (Card ? '<option value="credit">' + T.credit + '</option>' : '') + '</select>';
     div.querySelector('[name=split_amount]').addEventListener('input', function () { edited = true; update(); });
+    div.querySelector('[name=split_method]').addEventListener('change', update);
     return div;
   }
   function equal() {
@@ -964,6 +1127,7 @@ const Split = (function () {
     leftEl.textContent = diff === 0 ? T.ok : (diff > 0 ? T.left : T.over).replace('{n}', fmt(Math.abs(diff)) + ' IQD');
     leftEl.style.color = diff === 0 ? 'var(--alp-success-ink)' : 'var(--alp-danger-ink)';
     confirmBtn.disabled = diff !== 0;
+    if (diff === 0) updateCredit();
   }
   document.getElementById('splitLess').addEventListener('click', () => { if (count > 2) { count--; equal(); } });
   document.getElementById('splitMore').addEventListener('click', () => { if (count < 12) { count++; equal(); } });
@@ -1020,6 +1184,8 @@ if (barcodeInput) {
     saveState();
     const self = this;
 
+    if (isCardCode(barcode)) { self.value = ''; attachCard(barcode); return; }
+
     fetch('/pos/scan-barcode', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1050,9 +1216,30 @@ document.querySelectorAll('.modal').forEach(modal => {
   });
 });
 
+// ── Membership card: scan it or type its code / phone ────
+function isCardCode(code) { return /^ALP-?M-?[A-Z0-9]{6}$/i.test(code.replace(/\s/g, '')); }
+function attachCard(q) {
+  {% if members_enabled %}
+  fetch({{ url_for('pos.member_attach', session_id=session.id)|tojson }}, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ q })
+  })
+  .then(r => r.json())
+  .then(d => { if (d.success) window.location.reload(); else { Alp.toast(d.message, 'warning'); focusBarcode(); } })
+  .catch(() => alert({{ L('حدث خطأ في الاتصال')|tojson }}));
+  {% else %}
+  Alp.toast({{ t('members_off')|tojson }}, 'warning');
+  {% endif %}
+}
+document.getElementById('cardAttachForm')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  const q = this.querySelector('[name=q]').value.trim();
+  if (q) attachCard(q);
+});
+
 // ── Debt Modal ────────────────────────────────────────────
 function openDebtModal() {
-  let total = ordersTotal;
+  let total = ordersTotal - memberDiscount(currentTimePrice, currentAutoDiscount);
   if (sessionType === 'stadium') total += currentTimePrice - currentAutoDiscount;
   const el = document.getElementById('debtTotalAmount');
   if (el) el.textContent = fmt(total);

@@ -263,10 +263,15 @@ def lounge_progress(member):
 # POS: what a member saves on a bill, and what happens once it is paid
 # ---------------------------------------------------------------------------
 def pos_member_discount(session, member, use_free_hour=False, hour_price=0):
-    """(discount_amount, note, reward_to_use) for a bill with a card attached."""
+    """(discount_amount, note, reward_to_use) for a bill with a card attached.
+
+    Court discount and the free-hour reward apply to court time only (not gaming
+    stations); the lounge discount applies to products on any bill.
+    """
     if not member or not member.can_use:
         return 0, '', None
-    play = max(0.0, float(session.play_time_price or 0) - float(session.auto_discount or 0))
+    is_court = session.session_type == 'stadium'
+    play = max(0.0, float(session.play_time_price or 0) - float(session.auto_discount or 0)) if is_court else 0.0
     products = float(session.get_orders_total() or 0)
     parts, total = [], 0.0
     reward = None
@@ -316,6 +321,104 @@ def after_pos_payment(session, member, reward=None):
         out['lounge_stamps'] = stamps
         out['lounge_reward'] = reward_credit
     return out
+
+
+def pos_summary(member):
+    """What the cashier needs to see about an attached card."""
+    if not member:
+        return None
+    return {'id': member.id, 'name': member.name, 'phone': member.phone, 'card_number': member.card_number,
+            'balance': int(member.balance or 0), 'status': member.display_status, 'can_use': member.can_use,
+            'has_pin': member.has_pin, 'plan': member.plan.name if member.plan else None,
+            'free_hours': len(member.available_rewards('court_hour')),
+            'court_pct': court_discount(member)[0], 'lounge_pct': lounge_discount(member)[0],
+            'expires_on': member.expires_on.strftime('%d %b %Y') if member.expires_on else None}
+
+
+# ---------------------------------------------------------------------------
+# POS: a court booking the member already paid online with card credit
+# ---------------------------------------------------------------------------
+PREPAID_GRACE_MINUTES = 10   # overtime past a prepaid booking that is not charged
+
+
+def prepaid_booking_for(session, member):
+    """The member's credit-paid booking on this court that this session is playing, if any.
+
+    Matches a confirmed member booking on the same court whose time is around the
+    session start (up to an hour early, any time before the booking ends), not yet
+    linked to another POS bill.
+    """
+    from app.models.booking import Booking
+    from app.models.pos_session import POSSession
+    from app.services.slots import booking_span
+    if not member or session.session_type != 'stadium' or not session.stadium_id:
+        return None
+    started = session.start_time or datetime.now()
+    taken = {sid for (sid,) in db.session.query(POSSession.prepaid_booking_id)
+             .filter(POSSession.prepaid_booking_id.isnot(None), POSSession.id != session.id).all()}
+    best, best_gap = None, None
+    for b in Booking.query.filter(Booking.member_id == member.id, Booking.stadium_id == session.stadium_id,
+                                  Booking.status == 'confirmed',
+                                  Booking.date.between(started.date() - timedelta(days=1),
+                                                       started.date() + timedelta(days=1))).all():
+        if b.id in taken:
+            continue
+        start, end = booking_span(b)
+        if start - timedelta(hours=1) <= started < end:
+            gap = abs((start - started).total_seconds())
+            if best is None or gap < best_gap:
+                best, best_gap = b, gap
+    return best
+
+
+def prepaid_hours(session):
+    booking = session.prepaid_booking if session.prepaid_booking_id else None
+    return max(0, int(booking.duration_hours or 0)) if booking else 0
+
+
+def billable_hours(minutes, prepaid=0):
+    """Hours to charge: at least one, rounded up; prepaid hours (plus a short grace) come off."""
+    minutes = max(0, int(minutes or 0))
+    if not prepaid:
+        return max(1, int(math.ceil(minutes / 60.0)))
+    extra = minutes - prepaid * 60
+    if extra <= PREPAID_GRACE_MINUTES:
+        return 0
+    return int(math.ceil(extra / 60.0))
+
+
+# ---------------------------------------------------------------------------
+# POS: paying with card credit
+# ---------------------------------------------------------------------------
+def check_pos_credit(member, amount, pin=None):
+    """Raise CardError unless the card can pay `amount` now (usable, PIN, enough credit)."""
+    amount = float(amount or 0)
+    if not member:
+        raise CardError('Attach a membership card to pay with card credit.')
+    _require_usable(member)
+    check_pin(member, pin)
+    if amount > float(member.balance or 0) + 0.005:
+        raise CardError(f'Not enough credit: {int(member.balance or 0):,} IQD on the card, {int(amount):,} IQD needed.')
+
+
+def pos_credit_paid(session):
+    """Credit taken from the card for this POS bill (spends minus refunds already posted)."""
+    rows = CardTransaction.query.filter_by(pos_session_id=session.id).filter(
+        CardTransaction.kind.in_(('spend', 'refund'))).all()
+    return -sum(float(t.credit_change or 0) for t in rows)
+
+
+def refund_pos_credit(session, amount, note, user_id=None, commit=False):
+    """Put money from a POS bill back on its card (returns, exchanges)."""
+    member = db.session.get(Member, session.member_id) if session.member_id else None
+    amount = float(amount or 0)
+    if not member or not amount:
+        return None
+    if amount > 0:
+        return post(member, 'refund', credit_change=amount, note=note, pos_session_id=session.id,
+                    user_id=user_id, commit=commit)
+    return post(member, 'spend', credit_change=amount, note=note, pos_session_id=session.id,
+                user_id=user_id, commit=commit)
 
 
 # ---------------------------------------------------------------------------

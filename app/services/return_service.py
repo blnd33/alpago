@@ -35,6 +35,19 @@ def _money(value):
         return 0
 
 
+def _settle_on_card(session_obj, amount, pos_return, user_id=None, undo=False):
+    """Refund (amount > 0) to, or charge (amount < 0) from, the card attached to the bill."""
+    from app.services import membership_service as ms
+    if not session_obj.member_id:
+        raise ReturnError('This invoice has no membership card to settle on. Choose cash or card.')
+    label = 'Return undone' if undo else ('Return' if amount > 0 else 'Exchange')
+    try:
+        ms.refund_pos_credit(session_obj, _money(amount), note=f'{label} on POS bill #{session_obj.id}',
+                             user_id=user_id, commit=False)
+    except ms.CardError as exc:
+        raise ReturnError(str(exc))
+
+
 def find_session_debt(session_obj):
     """
     إيجاد الدين المرتبط بجلسة POS (عند الدفع بالآجل).
@@ -275,6 +288,10 @@ def process_invoice_return(session_obj, return_items=None, exchange_items=None,
             price=line['line']['price']
         ))
 
+    # ── 6b) Settled on the membership card: credit goes back on (or comes off) the card ──
+    if pos_return.refund_method == 'credit' and balance != 0:
+        _settle_on_card(session_obj, balance, pos_return, user_id)
+
     # ── 7) تعديل الدين إذا كانت الفاتورة آجلة ───────────────────────
     if (session_obj.payment_method or '') == 'debt' and balance != 0:
         debt = find_session_debt(session_obj)
@@ -318,6 +335,10 @@ def revert_invoice_return(pos_return):
             product = item.product
             if product and product.stock is not None:
                 product.stock += int(item.quantity or 0)
+
+    # Undo a card settlement
+    if pos_return.refund_method == 'credit' and _money(pos_return.balance) != 0:
+        _settle_on_card(session_obj, -_money(pos_return.balance), pos_return, pos_return.user_id, undo=True)
 
     # عكس أثر الدين
     if (session_obj.payment_method or '') == 'debt' and _money(pos_return.balance) != 0:

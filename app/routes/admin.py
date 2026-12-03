@@ -2590,7 +2590,7 @@ def reports():
     orders = Order.query.filter(Order.created_at >= start_datetime, Order.created_at <= end_datetime, Order.status.in_(['confirmed', 'completed', 'delivered'])).all()
     total_orders = len(orders)
     order_revenue = sum(o.total_price or 0 for o in orders)
-    pos_revenue = pos_cash = pos_card = total_pos_sessions = active_pos_sessions = 0
+    pos_revenue = pos_cash = pos_card = pos_credit = total_pos_sessions = active_pos_sessions = 0
     pos_gross_revenue = pos_refunded = pos_exchanged = pos_returns_count = 0
     if POSSession:
         pos_sessions = POSSession.query.filter(POSSession.created_at >= start_datetime, POSSession.created_at <= end_datetime, POSSession.status == 'paid').all()
@@ -2600,12 +2600,22 @@ def reports():
         # split bills count each part under its own method
         pos_cash = sum(s.payment_breakdown().get('cash', 0) for s in pos_sessions)
         pos_card = sum(s.payment_breakdown().get('card', 0) for s in pos_sessions)
+        pos_credit = sum(s.payment_breakdown().get('credit', 0) for s in pos_sessions)
         pos_gross_revenue = sum(s.total_amount or 0 for s in pos_sessions)
         pos_refunded = sum(s.get_refunded_total() for s in pos_sessions)
         pos_exchanged = sum(s.get_exchange_total() for s in pos_sessions)
         pos_returns_count = sum(len(s.get_returns()) for s in pos_sessions)
         active_pos_sessions = POSSession.query.filter_by(status='active').count()
     total_revenue = booking_revenue + order_revenue + pos_revenue
+    # Membership cards: money received for card sales, renewals and top-ups. Not added to
+    # revenue (that is counted when the credit is spent on a bill or booking); shown so the
+    # cash drawer adds up.
+    from app.models.membership import CardTransaction
+    card_rows = CardTransaction.query.filter(CardTransaction.created_at >= start_datetime,
+                                             CardTransaction.created_at <= end_datetime,
+                                             CardTransaction.money_in > 0).all()
+    card_money_cash = sum(t.money_in or 0 for t in card_rows if t.method == 'cash')
+    card_money_card = sum(t.money_in or 0 for t in card_rows if t.method == 'card')
     manual_debts = ManualDebt.query.filter(ManualDebt.date >= from_date, ManualDebt.date <= to_date).order_by(ManualDebt.date.desc(), ManualDebt.id.desc()).all()
     manual_debt_count = len(manual_debts)
     manual_debt_total = sum((d.amount or 0) for d in manual_debts)
@@ -2630,7 +2640,8 @@ def reports():
         total_bookings=total_bookings, booking_revenue=booking_revenue,
         total_orders=total_orders, order_revenue=order_revenue,
         total_pos_sessions=total_pos_sessions, active_pos_sessions=active_pos_sessions,
-        pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card,
+        pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit,
+        card_money_cash=card_money_cash, card_money_card=card_money_card,
         pos_gross_revenue=pos_gross_revenue, pos_refunded=pos_refunded,
         pos_exchanged=pos_exchanged, pos_returns_count=pos_returns_count,
         total_revenue=total_revenue, activities=activities,

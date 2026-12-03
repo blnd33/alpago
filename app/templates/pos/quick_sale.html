@@ -226,6 +226,15 @@
     color: #fff;
   }
 
+  /* ─── Membership card ─── */
+  .pos-member { border: 1px dashed var(--border-strong); border-radius: var(--alp-radius); padding: .6rem .75rem; margin-bottom: .75rem; }
+  .pos-member.is-attached { border-style: solid; }
+  .pos-member__eyebrow { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .2rem; }
+  [dir="rtl"] .pos-member__eyebrow { letter-spacing: 0; }
+  .pos-member__name { font-weight: 500; color: var(--text-primary); overflow-wrap: anywhere; }
+  .pos-member__meta { font-size: .8rem; color: var(--text-muted); }
+  .pos-member__balance { font-weight: 500; color: var(--primary); }
+
   /* ─── Total Bar ─── */
   .total-bar {
     background: var(--bg-surface);
@@ -440,6 +449,38 @@
         </div>
       </div>
 
+      <!-- Membership card -->
+      {% if members_enabled %}
+      <section class="pos-member" id="qsMember" aria-label="{{ t('membership_card') }}">
+        <form id="qsCardForm" autocomplete="off">
+          <label class="pos-member__eyebrow" for="qsCardQuery"><i class="icon-wallet"></i> {{ t('membership_card') }}</label>
+          <div class="input-group input-group-sm">
+            <input type="text" id="qsCardQuery" class="form-control" dir="ltr" placeholder="{{ t('card_scan_ph') }}">
+            <button type="submit" class="btn btn-outline-primary">{{ t('attach_card') }}</button>
+          </div>
+        </form>
+        <div id="qsCardInfo" hidden>
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div style="min-width:0">
+              <div class="pos-member__eyebrow"><i class="icon-wallet"></i> {{ t('membership_card') }}</div>
+              <div class="pos-member__name" id="qsCardName"></div>
+              <div class="pos-member__meta"><bdi id="qsCardNumber"></bdi></div>
+            </div>
+            <div class="text-end">
+              <div class="pos-member__eyebrow">{{ t('credit_balance') }}</div>
+              <div class="pos-member__balance alp-num" id="qsCardBalance"></div>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mt-2" id="qsCardPills"></div>
+          <div class="mt-2" id="qsPinWrap" hidden>
+            <label class="visually-hidden" for="qsCardPin">{{ t('card_pin') }}</label>
+            <input type="password" id="qsCardPin" class="form-control form-control-sm" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="{{ t('card_pin') }}">
+          </div>
+          <div class="text-end mt-1"><button type="button" class="btn btn-link btn-sm p-0 text-danger" id="qsCardRemove">{{ t('remove_card') }}</button></div>
+        </div>
+      </section>
+      {% endif %}
+
       <!-- Discount Input -->
       <div class="discount-section">
         <label class="form-label mb-1" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">
@@ -471,6 +512,10 @@
           <span id="discountLabel">{{ L('خصم') }}</span>
           <span id="discountDisplay">− 0 IQD</span>
         </div>
+        <div class="total-breakdown discount-line" id="memberDiscountRow" style="display:none;">
+          <span>{{ t('member_discount') }} <span id="memberDiscountPct"></span></span>
+          <span id="memberDiscountDisplay">− 0 IQD</span>
+        </div>
         <div class="total-final-row">
           <span class="total-label">{{ L('الإجمالي') }}</span>
           <span class="total-amount" id="totalAmount">0 IQD</span>
@@ -488,6 +533,12 @@
           <span style="font-size:0.85rem;">{{ L('بطاقة') }}</span>
         </button>
       </div>
+
+      {% if members_enabled %}
+      <button type="button" class="btn btn-outline-primary w-100 mb-2" onclick="checkout('credit')" id="creditBtn" hidden disabled>
+        <i class="icon-wallet me-2"></i>{{ t('pay_with_card_credit') }}
+      </button>
+      {% endif %}
 
       <button type="button" class="btn btn-danger w-100" onclick="openDebtModal()" id="debtBtn" disabled>
         <i class="fas fa-user-clock me-2"></i>{{ L('تسجيل كدين') }}
@@ -550,6 +601,7 @@
 {% block extra_js %}
 <script>
 let cart = [];
+let member = null;   // membership card on this sale (POS lookup summary)
 let discountType = 'pct';
 let lastScanned = "";
 let lastScanAt = 0;
@@ -644,6 +696,9 @@ function updateCartUI() {
   const hasItems     = cart.length > 0;
 
   [cashBtn, cardBtn, clearBtn, debtBtn].forEach(b => { if (b) b.disabled = !hasItems; });
+  updateCreditButton(0);
+  const memberRow = document.getElementById('memberDiscountRow');
+  if (memberRow) memberRow.style.display = 'none';
 
   if (!hasItems) {
     cartItems.innerHTML = `
@@ -697,9 +752,19 @@ function updateCartUI() {
   cartItems.innerHTML = html;
   itemsCount.textContent = String(totalQty);
 
-  // Discount calculation
+  // Discount calculation (manual discount + member lounge discount, as the server does)
   const discountAmt = getDiscountAmount(subtotal);
-  const finalTotal  = subtotal - discountAmt;
+  const memberAmt   = memberDiscountFor(subtotal);
+  const finalTotal  = Math.max(0, subtotal - discountAmt - memberAmt);
+
+  if (memberAmt > 0) {
+    memberRow.style.display = 'flex';
+    document.getElementById('memberDiscountPct').textContent = member.lounge_pct + '%';
+    document.getElementById('memberDiscountDisplay').textContent = '− ' + formatNumber(memberAmt) + ' IQD';
+    subtotalRow.style.display = 'flex';
+    document.getElementById('subtotalDisplay').textContent = formatNumber(subtotal) + ' IQD';
+  }
+  updateCreditButton(finalTotal);
 
   if (discountAmt > 0) {
     const discVal = parseFloat(document.getElementById('discountValue')?.value) || 0;
@@ -710,7 +775,7 @@ function updateCartUI() {
       discountType === 'pct' ? {{ L('خصم')|tojson }} + ' ' + discVal + '%' : {{ L('خصم ثابت')|tojson }};
     document.getElementById('discountDisplay').textContent = '− ' + formatNumber(discountAmt) + ' IQD';
   } else {
-    subtotalRow.style.display = 'none';
+    if (!memberAmt) subtotalRow.style.display = 'none';
     discountRow.style.display = 'none';
   }
 
@@ -771,7 +836,8 @@ function checkout(method) {
   const debtBtn = document.getElementById('debtBtn');
   if (debtBtn) debtBtn.disabled = true;
 
-  const btn = document.getElementById(method === 'cash' ? 'cashBtn' : 'cardBtn');
+  if (method === 'credit' && !member) return;
+  const btn = document.getElementById({ cash: 'cashBtn', card: 'cardBtn', credit: 'creditBtn' }[method]);
   const origHTML = btn ? btn.innerHTML : '';
   if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
@@ -784,7 +850,9 @@ function checkout(method) {
       items: cart.map(i => ({ product_id: i.product_id, quantity: i.quantity })),
       payment_method: method,
       discount_type: discountType,
-      discount_value: discountValue
+      discount_value: discountValue,
+      member_id: member ? member.id : null,
+      card_pin: method === 'credit' ? (document.getElementById('qsCardPin')?.value || '') : ''
     })
   })
   .then(r => r.json())
@@ -804,6 +872,61 @@ function checkout(method) {
     if (debtBtn) debtBtn.disabled = false;
   });
 }
+
+// ── Membership card ──────────────────────────────────────
+function memberDiscountFor(subtotal) {
+  return member && member.lounge_pct ? Math.round(subtotal * member.lounge_pct / 100) : 0;
+}
+function updateCreditButton(total) {
+  const b = document.getElementById('creditBtn');
+  if (!b) return;
+  b.hidden = !member;
+  b.disabled = !member || !cart.length || total > member.balance;
+  b.title = member && total > member.balance ? {{ t('not_enough_credit')|tojson }} : '';
+}
+function isCardCode(code) { return /^ALP-?M-?[A-Z0-9]{6}$/i.test(code.replace(/\s/g, '')); }
+function setMember(m) {
+  member = m;
+  const box = document.getElementById('qsMember');
+  if (!box) return;
+  box.classList.toggle('is-attached', !!m);
+  document.getElementById('qsCardForm').hidden = !!m;
+  document.getElementById('qsCardInfo').hidden = !m;
+  if (m) {
+    document.getElementById('qsCardName').textContent = m.name;
+    document.getElementById('qsCardNumber').textContent = m.card_number + (m.plan ? ' · ' + m.plan : '');
+    document.getElementById('qsCardBalance').textContent = formatNumber(m.balance) + ' IQD';
+    const pills = document.getElementById('qsCardPills');
+    pills.innerHTML = '';
+    if (m.lounge_pct) {
+      const p = document.createElement('span');
+      p.className = 'alp-pill alp-pill--success';
+      p.textContent = {{ t('lounge_short')|tojson }} + ' −' + m.lounge_pct + '%';
+      pills.appendChild(p);
+    }
+    document.getElementById('qsPinWrap').hidden = !m.has_pin;
+    document.getElementById('qsCardPin').value = '';
+  } else {
+    document.getElementById('qsCardQuery').value = '';
+  }
+  updateCartUI();
+}
+function lookupCard(q) {
+  fetch('{{ url_for('pos.member_lookup') }}?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+    .then(r => r.json())
+    .then(d => {
+      if (d.success) { setMember(d.member); showToast(d.member.name + ' · ' + d.member.card_number, 'success'); }
+      else showToast(d.message, 'error');
+      focusBarcode();
+    })
+    .catch(() => showToast({{ L('فشل الاتصال بالسيرفر')|tojson }}, 'danger'));
+}
+document.getElementById('qsCardForm')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  const q = document.getElementById('qsCardQuery').value.trim();
+  if (q) lookupCard(q);
+});
+document.getElementById('qsCardRemove')?.addEventListener('click', () => setMember(null));
 
 // ── Debt ──────────────────────────────────────────────────
 function openDebtModal() {
@@ -919,6 +1042,11 @@ if (barcodeInput) {
 
     const scrollY = getScrollY();
     this.value = '';
+
+    if (isCardCode(barcode)) {
+      {% if members_enabled %}lookupCard(barcode);{% else %}showToast({{ t('members_off')|tojson }}, 'error');{% endif %}
+      return;
+    }
 
     fetch('/pos/scan-barcode', {
       method: 'POST',

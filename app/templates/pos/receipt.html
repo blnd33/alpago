@@ -57,7 +57,9 @@
 {% set exchange_order_ids = session.get_exchange_order_ids() %}
 {% set from_invoices = request.args.get('back') == 'invoices' %}
 {% set back_url = url_for('admin.invoice_detail', session_id=session.id) if from_invoices else url_for('pos.index') %}
+{% set member_discount = session.member_discount or 0 %}
 {% set discount_total = (session.auto_discount or 0) + (session.manual_discount or 0) %}
+{% set pay_labels = {'cash': t('cash'), 'card': t('card'), 'credit': t('card_credit')} %}
 
 <div class="rc-wrap">
   <div class="rc-side no-print">
@@ -116,20 +118,37 @@
       {% if discount_total > 0 %}
       <tr><td>{{ t('discount') }}</td><td><bdi>-{{ discount_total|iqd(unit=False) }}</bdi></td></tr>
       {% endif %}
+      {% if member_discount > 0 %}
+      <tr><td>{{ t('member_discount') }}</td><td><bdi>-{{ member_discount|iqd(unit=False) }}</bdi></td></tr>
+      {% endif %}
       {% if has_returns %}
       <tr><td>{{ t('original_total') }}</td><td><bdi>{{ session.total_amount|iqd(unit=False) }}</bdi></td></tr>
       {% if refunded > 0 %}<tr><td>{{ t('refund_value') }}</td><td><bdi>-{{ refunded|iqd(unit=False) }}</bdi></td></tr>{% endif %}
       {% if exchanged > 0 %}<tr><td>{{ t('exchange_items') }}</td><td><bdi>+{{ exchanged|iqd(unit=False) }}</bdi></td></tr>{% endif %}
       {% endif %}
-      <tr class="rc-grand {{ 'has-sep' if has_returns or discount_total > 0 }}"><td>{{ t('net_total') }}</td><td><bdi>{{ net_total|iqd(unit=False) }} IQD</bdi></td></tr>
+      <tr class="rc-grand {{ 'has-sep' if has_returns or discount_total > 0 or member_discount > 0 }}"><td>{{ t('net_total') }}</td><td><bdi>{{ net_total|iqd(unit=False) }} IQD</bdi></td></tr>
     </table>
 
     {% if session.is_split and session.payment_parts() %}
     <div class="rc-sec">
       <div class="rc-sec-title">— {{ t('split_bill') }} —</div>
       {% for p in session.payment_parts() %}
-      <div class="rc-line"><span>{{ p.payer }} · {{ t('cash') if p.method == 'cash' else t('card') }}</span><span><bdi>{{ p.amount|iqd(unit=False) }}</bdi></span></div>
+      <div class="rc-line"><span>{{ p.payer }} · {{ pay_labels.get(p.method, p.method) }}</span><span><bdi>{{ p.amount|iqd(unit=False) }}</bdi></span></div>
       {% endfor %}
+    </div>
+    {% endif %}
+    {% if card %}
+    <div class="rc-sec">
+      <div class="rc-sec-title">— {{ t('membership_card') }} —</div>
+      <div class="rc-line"><span>{{ card.member.name }}</span><span><bdi>{{ card.member.card_number }}</bdi></span></div>
+      {% if session.discount_note and member_discount > 0 %}<div class="rc-line"><span>{{ session.discount_note }}</span><span></span></div>{% endif %}
+      {% if card.credit_paid > 0 %}
+      <div class="rc-line"><span>{{ t('paid_from_credit') }}</span><span><bdi>{{ card.credit_paid|iqd(unit=False) }}</bdi></span></div>
+      {% endif %}
+      <div class="rc-line"><span>{{ t('credit_balance') }}</span><span><bdi>{{ card.balance|iqd(unit=False) }}</bdi></span></div>
+      {% if card.court.on %}<div class="rc-line"><span>{{ t('court_stamps') }}</span><span><bdi>{{ card.court.have }}/{{ card.court.target }}</bdi></span></div>{% endif %}
+      {% if card.lounge.on %}<div class="rc-line"><span>{{ t('lounge_stamps') }}</span><span><bdi>{{ card.lounge.have }}/{{ card.lounge.target }}</bdi></span></div>{% endif %}
+      {% if card.free_hours %}<div class="rc-line"><span>{{ t('free_hour') }}</span><span><bdi>{{ card.free_hours }}</bdi></span></div>{% endif %}
     </div>
     {% endif %}
 

@@ -211,6 +211,191 @@ with app.test_client() as c:
         s = db.session.get(POSSession, split_id)
         expect(s.payment_breakdown() == {'cash': 30000.0, 'card': 10000.0}, '[ops] split bill breakdown')
 
+# Membership cards at the POS: attach, member prices, pay with credit, split, quick sale,
+# prepaid online booking, returns to the card, top-up and selling at the counter.
+with app.app_context():
+    from datetime import date, datetime, time, timedelta
+    from app.models import Product
+    from app.models.membership import Member, MembershipPlan, CardTransaction, LoyaltyReward
+    from app.services import membership_service as ms
+    st = Settings.query.first()
+    st.module_members = True
+    st.loyalty_court_on = st.loyalty_lounge_on = True
+    st.discount_percentage = 0  # keep happy hour out of the arithmetic below
+    plan = MembershipPlan(name='Smoke Gold', price=50000, validity_days=365, court_discount=10, lounge_discount=20,
+                          included_credit=0, style='olive')
+    db.session.add(plan)
+    prod = Product(name_ku='Smoke Water', name_en='Smoke Water', price=10000, stock=100, is_active=True, show_in_pos=True)
+    db.session.add(prod)
+    db.session.commit()
+    mem = ms.sell_card('Card Smoke', '07509998877', plan=plan, topup=200000, pin='1234')
+    mem_id, card_no, prod_id, prod_price = mem.id, mem.card_number, prod.id, float(prod.price or 0)
+    court_price = float(db.session.get(Stadium, 1).price_per_hour or st.price_per_hour or 40000)
+    # A court with no open bill for each flow
+    for sid in (1, 2, 3):
+        for open_s in POSSession.query.filter_by(stadium_id=sid, status='active').all():
+            db.session.delete(open_s)
+    db.session.commit()
+
+
+def bal():
+    with app.app_context():
+        return float(db.session.get(Member, mem_id).balance)
+
+
+def open_bill(c, stadium_id, card=None, minutes=70):
+    c.post('/pos/start-session', data={'session_type': 'stadium', 'location_id': stadium_id, 'card': card or ''})
+    with app.app_context():
+        so = POSSession.query.filter_by(stadium_id=stadium_id, status='active').order_by(POSSession.id.desc()).first()
+        so.start_time = datetime.now() - timedelta(minutes=minutes)
+        db.session.commit()
+        return so.id
+
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+
+    # 1. Scan the card when starting a court: member attached, page shows it
+    sid = open_bill(c, 1, card=card_no)
+    with app.app_context():
+        expect(db.session.get(POSSession, sid).member_id == mem_id, '[cards] card attached when the session starts')
+    r = c.post(f'/pos/session/{sid}/add-item', data={'product_id': prod_id, 'quantity': 2})
+    body = c.get(f'/pos/session/{sid}').get_data(as_text=True)
+    expect(card_no in body and 'data-method="credit"' in body, '[cards] bill page shows the card and card-credit payment')
+
+    # 2. Wrong PIN is refused and nothing is charged
+    before = bal()
+    c.post(f'/pos/session/{sid}/close', data={'payment_method': 'credit', 'card_pin': '0000', 'manual_discount': '0'})
+    with app.app_context():
+        expect(db.session.get(POSSession, sid).status == 'active' and bal() == before, '[cards] wrong PIN refused, no charge')
+
+    # 3. Right PIN: member prices, paid from credit, stamps
+    r = c.post(f'/pos/session/{sid}/close', data={'payment_method': 'credit', 'card_pin': '1234', 'manual_discount': '0'})
+    with app.app_context():
+        so = db.session.get(POSSession, sid)
+        products = prod_price * 2
+        want_disc = round(2 * court_price * 0.10) + round(products * 0.20)
+        want_total = 2 * court_price + products - want_disc
+        expect(so.status == 'paid' and so.payment_method == 'credit', '[cards] bill paid with card credit')
+        expect(abs(so.member_discount - want_disc) < 1 and abs(so.total_amount - want_total) < 1,
+               f'[cards] member discount {so.member_discount} (want {want_disc}), total {so.total_amount} (want {want_total})')
+        expect(abs((before - bal()) - so.total_amount) < 1 and abs(ms.pos_credit_paid(so) - so.total_amount) < 1,
+               '[cards] credit taken equals the bill')
+        expect(db.session.get(Member, mem_id).court_stamps == 1, '[cards] court stamp added')
+        expect(so.payment_breakdown() == {'credit': so.total_amount}, '[cards] reports see the credit payment')
+    rc = c.get(f'/pos/receipt/{sid}').get_data(as_text=True)
+    expect(card_no in rc, '[cards] receipt shows the card')
+    # paying the same bill twice does nothing
+    b2 = bal()
+    c.post(f'/pos/session/{sid}/close', data={'payment_method': 'credit', 'card_pin': '1234'})
+    expect(bal() == b2, '[cards] a paid bill cannot be charged again')
+
+    # 4. Split: part cash, part card credit
+    sid2 = open_bill(c, 2, minutes=30)
+    r = c.post(f'/pos/session/{sid2}/member', json={'q': '07509998877'}, headers={'Accept': 'application/json'})
+    expect((r.get_json() or {}).get('success'), '[cards] attach by phone number')
+    b2 = bal()
+    with app.app_context():
+        so = db.session.get(POSSession, sid2)
+        total2 = court_price - round(court_price * 0.10)
+    c.post(f'/pos/session/{sid2}/close', data={
+        'payment_method': 'split', 'card_pin': '1234', 'split_payer': ['A', 'B'], 'split_method': ['cash', 'credit'],
+        'split_amount': [str(int(total2 - 10000)), '10000']})
+    with app.app_context():
+        so = db.session.get(POSSession, sid2)
+        expect(so.status == 'paid' and abs((b2 - bal()) - 10000) < 1, '[cards] split takes only the credit part from the card')
+        expect(abs(so.payment_breakdown().get('credit', 0) - 10000) < 1, '[cards] split breakdown has the credit part')
+
+    # 5. Not enough credit is refused
+    with app.app_context():
+        m = db.session.get(Member, mem_id)
+        ms.adjust(m, -(m.balance - 1000), 'smoke: almost empty')
+    sid3 = open_bill(c, 3, card=card_no)
+    c.post(f'/pos/session/{sid3}/close', data={'payment_method': 'credit', 'card_pin': '1234'})
+    with app.app_context():
+        expect(db.session.get(POSSession, sid3).status == 'active', '[cards] not enough credit is refused')
+        m = db.session.get(Member, mem_id)
+        ms.adjust(m, 200000, 'smoke: refill')
+
+    # 6. Free hour reward on the bill
+    with app.app_context():
+        db.session.add(LoyaltyReward(member_id=mem_id, kind='court_hour'))
+        db.session.commit()
+    c.post(f'/pos/session/{sid3}/close', data={'payment_method': 'cash', 'use_free_hour': '1'})
+    with app.app_context():
+        so = db.session.get(POSSession, sid3)
+        expect(so.status == 'paid' and so.total_amount < 2 * court_price - 1 and
+               LoyaltyReward.query.filter_by(member_id=mem_id, status='used', pos_session_id=sid3).count() == 1,
+               '[cards] free hour used on the bill')
+
+    # 7. Quick sale with the lounge discount, paid from credit
+    r = c.get(f'/pos/members/api/lookup?q={card_no}')
+    expect((r.get_json() or {}).get('member', {}).get('lounge_pct') == 20, '[cards] quick-sale card lookup')
+    b3 = bal()
+    r = c.post('/pos/quick-sale/checkout', json={'items': [{'product_id': prod_id, 'quantity': 1}], 'payment_method': 'credit',
+                                                 'member_id': mem_id, 'card_pin': '1234'})
+    d = r.get_json() or {}
+    want = prod_price - round(prod_price * 0.20)
+    expect(d.get('success') and abs(d.get('total', 0) - want) < 1 and abs((b3 - bal()) - want) < 1,
+           '[cards] quick sale: lounge discount and paid from credit')
+    qs_id = d.get('session_id')
+    r = c.post('/pos/quick-sale/checkout', json={'items': [{'product_id': prod_id, 'quantity': 1}], 'payment_method': 'credit',
+                                                 'member_id': mem_id, 'card_pin': '9999'})
+    expect(r.status_code == 400, '[cards] quick sale wrong PIN refused')
+
+    # 8. Return a quick-sale item to the card, then undo it
+    if qs_id and prod_price:
+        with app.app_context():
+            item = db.session.get(POSSession, qs_id).get_all_items()[0]
+            item_id = item.id
+        b4 = bal()
+        c.post(f'/admin/invoices/{qs_id}/return', data={'mode': 'partial', f'qty_{item_id}': '1', 'refund_method': 'credit'})
+        with app.app_context():
+            from app.models.pos_return import POSReturn
+            ret = POSReturn.query.filter_by(session_id=qs_id).first()
+            expect(ret is not None and abs((bal() - b4) - want) < 1, '[cards] return refunded to the card')
+            ret_id = ret.id if ret else None
+        if ret_id:
+            c.post(f'/admin/invoices/return/{ret_id}/undo')
+            expect(abs(bal() - b4) < 1, '[cards] undoing the return takes the credit back')
+
+    # 9. Prepaid online booking: linked when the card is scanned, its hour is not charged again
+    with app.app_context():
+        now = datetime.now()
+        from app.models.booking import Booking as B
+        bk = B(stadium_id=1, customer_name='Card Smoke', customer_phone='07509998877', date=now.date(),
+               start_time=time(now.hour), end_time=time((now.hour + 1) % 24), duration_hours=1,
+               original_price=court_price, final_price=court_price, status='confirmed', source='member',
+               member_id=mem_id, paid_from_credit=court_price)
+        db.session.add(bk)
+        db.session.commit()
+        bk_id = bk.id
+    sid4 = open_bill(c, 1, card=card_no, minutes=55)
+    with app.app_context():
+        expect(db.session.get(POSSession, sid4).prepaid_booking_id == bk_id, '[cards] prepaid booking linked to the bill')
+    c.post(f'/pos/session/{sid4}/close', data={'payment_method': 'cash'})
+    with app.app_context():
+        so = db.session.get(POSSession, sid4)
+        expect(so.status == 'paid' and (so.play_time_price or 0) == 0 and db.session.get(B, bk_id).status == 'completed',
+               '[cards] prepaid hour not charged, booking completed')
+
+    # 10. Counter: Cards page, top-up, sell a card
+    expect(c.get(f'/pos/cards?q={card_no}').status_code == 200, '[cards] cards page finds the card')
+    b5 = bal()
+    c.post(f'/pos/cards/{mem_id}/topup', data={'amount': '25000', 'method': 'cash'})
+    expect(abs((bal() - b5) - 25000) < 1, '[cards] top-up at the POS')
+    c.post('/pos/cards/sell', data={'name': 'Counter Smoke', 'phone': '07501112233', 'plan_id': '', 'paid_method': 'cash'})
+    with app.app_context():
+        expect(Member.query.filter_by(phone='07501112233').count() == 1, '[cards] card sold at the POS')
+
+with app.test_client() as c:  # staff with POS access only can still use the counter screen
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(staff_id)
+        sess_tx['_fresh'] = True
+    check(c, f'/pos/cards?q={card_no}', label='[staff] ')
+
 with app.test_client() as c:
     check(c, '/admin/dashboard', expect=(302,), label='[anon] ')
     check(c, '/pos/', expect=(302,), label='[anon] ')

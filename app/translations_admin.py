@@ -159,6 +159,8 @@ ADMIN_STRINGS = {
 # Venue operations (closures, waitlist, recurring, split payment, tournaments, stock)
 from app.translations_ops import OPS_STRINGS  # noqa: E402
 ADMIN_STRINGS.update(OPS_STRINGS)
+from app.translations_members import MEMBER_STRINGS  # noqa: E402
+ADMIN_STRINGS.update(MEMBER_STRINGS)
 ADMIN_STRINGS.setdefault('module_tournaments', ('Tournaments', 'البطولات', 'پاڵەوانێتی'))
 
 _LANG_INDEX = {'en': 0, 'ar': 1, 'ku': 2}

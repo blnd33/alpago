@@ -165,6 +165,13 @@
             <label class="form-label" for="pos-cust-phone">{{ t('phone_opt') }}</label>
             <input type="tel" name="customer_phone" id="pos-cust-phone" class="form-control" dir="ltr" autocomplete="off">
           </div>
+          {% if module_on('members') %}
+          <div class="col-12">
+            <label class="form-label" for="pos-card">{{ t('membership_card') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+            <input type="text" name="card" id="pos-card" class="form-control" dir="ltr" autocomplete="off" placeholder="{{ t('card_scan_ph') }}">
+            <div class="form-text">{{ t('start_card_hint') }}</div>
+          </div>
+          {% endif %}
         </div>
       </div>
       <div class="modal-footer">

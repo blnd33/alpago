@@ -26,6 +26,9 @@
     <nav class="pos-bar__nav" aria-label="POS">
         <a href="{{ url_for('pos.index') }}" class="{{ 'is-active' if ep in ('pos.index', 'pos.session_detail') }}"><i class="icon-layout-grid"></i><span class="pos-label">{{ t('pos_floor') }}</span></a>
         <a href="{{ url_for('pos.quick_sale') }}" class="{{ 'is-active' if ep == 'pos.quick_sale' }}"><i class="icon-zap"></i><span class="pos-label">{{ t('quick_sale') }}</span></a>
+        {% if module_on('members') %}
+        <a href="{{ url_for('pos.cards') }}" class="{{ 'is-active' if ep.startswith('pos.card') }}"><i class="icon-wallet"></i><span class="pos-label">{{ t('pos_cards_nav') }}</span></a>
+        {% endif %}
         <a href="{{ url_for('pos.archive') }}" class="{{ 'is-active' if ep == 'pos.archive' }}"><i class="icon-archive"></i><span class="pos-label">{{ t('pos_archive') }}</span></a>
     </nav>
     <div class="pos-bar__right">

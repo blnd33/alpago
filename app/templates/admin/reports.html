@@ -67,7 +67,25 @@
                     <i class="fas fa-money-bill-wave me-1 text-success"></i>{{ "{:,.0f}".format(pos_cash) }}
                     &nbsp;|&nbsp;
                     <i class="fas fa-credit-card me-1 text-info"></i>{{ "{:,.0f}".format(pos_card) }}
+                    {% if pos_credit %}
+                    &nbsp;|&nbsp;
+                    <i class="icon-wallet me-1"></i>{{ t('card_credit') }} {{ "{:,.0f}".format(pos_credit) }}
+                    {% endif %}
                 </small>
+                {% if card_money_cash or card_money_card %}
+                <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="icon-wallet me-1"></i>{{ t('card_sales_topups') }}</span>
+                        <span class="fw-bold">{{ "{:,.0f}".format(card_money_cash + card_money_card) }}</span>
+                    </div>
+                    <div class="text-muted">
+                        <i class="fas fa-money-bill-wave me-1 text-success"></i>{{ "{:,.0f}".format(card_money_cash) }}
+                        &nbsp;|&nbsp;
+                        <i class="fas fa-credit-card me-1 text-info"></i>{{ "{:,.0f}".format(card_money_card) }}
+                        · {{ t('card_sales_topups_hint') }}
+                    </div>
+                </div>
+                {% endif %}
 
                 {% if (pos_refunded|default(0)) > 0 or (pos_exchanged|default(0)) > 0 %}
                 <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">

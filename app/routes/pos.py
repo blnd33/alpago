@@ -60,7 +60,9 @@ def compute_play_time_and_price(session: POSSession, settings: Settings):
     minutes = int((end_point - session.start_time).total_seconds() // 60)
     minutes = max(0, minutes)
 
-    billable_hours = max(1, int(math.ceil(minutes / 60.0)))
+    # A court booking already paid online with card credit covers its hours.
+    from app.services.membership_service import billable_hours as _billable, prepaid_hours
+    billable_hours = _billable(minutes, prepaid_hours(session))
 
     price_per_hour = 0.0
     try:
@@ -242,6 +244,11 @@ def start_session():
     db.session.commit()
 
     flash(_tr('تم بدء الجلسة بنجاح ✅'), 'success')
+    card_code = (request.form.get('card') or '').strip()
+    if card_code and members_on():
+        from app.routes.pos_members import attach_card
+        ok, message = attach_card(session_obj, card_code)
+        flash(message, 'success' if ok else 'warning')
     return redirect(url_for('pos.session_detail', session_id=session_obj.id))
 
 
@@ -264,6 +271,9 @@ def session_detail(session_id):
 
     play_minutes, play_price = compute_play_time_and_price(session_obj, settings)
 
+    from app.services import membership_service as ms
+    member = _session_member(session_obj)
+
     return render_template(
         'pos/session.html',
         session=session_obj,
@@ -272,7 +282,13 @@ def session_detail(session_id):
         settings=settings,
         stadium_price_per_hour=station_price,
         play_minutes=play_minutes,
-        play_price=play_price
+        play_price=play_price,
+        members_enabled=members_on(),
+        card=ms.pos_summary(member),
+        prepaid=session_obj.prepaid_booking if member and session_obj.prepaid_booking_id else None,
+        prepaid_hours=ms.prepaid_hours(session_obj) if member else 0,
+        prepaid_grace=ms.PREPAID_GRACE_MINUTES,
+        free_hour_price=station_hour_price(session_obj, settings),
     )
 
 
@@ -429,50 +445,96 @@ def update_quantity(session_id):
 @pos_bp.route('/session/<int:session_id>/close', methods=['POST'])
 @login_required
 def close_session(session_id):
+    from app.services import membership_service as ms
     session_obj = POSSession.query.get_or_404(session_id)
     settings = Settings.query.first()
 
+    if session_obj.status != 'active':
+        flash(_tr('الجلسة ليست فعّالة'), 'warning')
+        return redirect(url_for('pos.receipt', session_id=session_obj.id))
+
+    member = _session_member(session_obj)
     payment_method  = request.form.get('payment_method', 'cash')
     manual_discount = float(request.form.get('manual_discount', 0) or 0)
     discount_note   = (request.form.get('discount_note') or '').strip()
+    use_free_hour   = request.form.get('use_free_hour') == '1'
+    card_pin        = (request.form.get('card_pin') or '').strip()
 
     split_parts = None
     if payment_method == 'split':
-        split_parts = parse_split_parts(request.form)
+        split_parts = parse_split_parts(request.form, allow_credit=member is not None)
         if not split_parts:
             flash('Split the bill between at least two people, each with an amount.', 'warning')
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+    elif payment_method == 'credit':
+        if member is None:
+            flash('Attach a membership card to pay with card credit.', 'warning')
             return redirect(url_for('pos.session_detail', session_id=session_obj.id))
     elif payment_method not in ('cash', 'card'):
         payment_method = 'cash'
 
     session_obj.payment_method  = payment_method
     session_obj.manual_discount = manual_discount
-    session_obj.discount_note   = discount_note
 
     # time calc
     if session_obj.session_type == 'stadium':
-        already_has_fixed_play = bool(getattr(session_obj, "play_time_price", 0) or 0) and bool(session_obj.end_time)
+        already_has_fixed_play = bool(session_obj.end_time)
         if not already_has_fixed_play:
             session_obj.end_time = datetime.now()
-            play_minutes, play_price = compute_play_time_and_price(session_obj, settings)
-            if hasattr(session_obj, "play_time_minutes"):
-                session_obj.play_time_minutes = play_minutes
-            if hasattr(session_obj, "play_time_price"):
-                session_obj.play_time_price = play_price
-        else:
-            if not session_obj.end_time:
-                session_obj.end_time = datetime.now()
+        play_minutes, play_price = compute_play_time_and_price(session_obj, settings)
+        session_obj.play_time_minutes = play_minutes
+        session_obj.play_time_price = play_price
     else:
         session_obj.end_time = datetime.now()
 
-    # auto discount (time window)
+    session_obj.auto_discount = compute_auto_discount(session_obj, settings)
+
+    # Membership card: member discounts and the free-hour reward
+    reward, member_note = _apply_member_discount(session_obj, member, settings, use_free_hour=use_free_hour)
+    session_obj.discount_note = ' · '.join(x for x in (discount_note, member_note) if x)[:200] or None
+
+    session_obj.calculate_total()
+    total = session_obj.total_amount
+
+    allocated = allocate_split(split_parts, total) if split_parts else []
+    if payment_method == 'credit':
+        credit_due = float(total or 0)
+    else:
+        credit_due = float(sum(a for _, m, a in allocated if m == 'credit'))
+    if credit_due > 0:
+        try:
+            ms.check_pos_credit(member, credit_due, card_pin)
+        except ms.CardError as exc:
+            db.session.rollback()
+            flash(str(exc), 'warning')
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+
+    for order in session_obj.orders:
+        order.status = 'delivered'
+
+    session_obj.status = 'paid'
+    for payer, method, amount in allocated:
+        db.session.add(POSPayment(session_id=session_obj.id, payer=payer, method=method, amount=amount))
+    if credit_due > 0:
+        ms.spend(member, credit_due, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
+                 check_pin_now=False, pos_session_id=session_obj.id, user_id=current_user.id, commit=False)
+    if session_obj.prepaid_booking and session_obj.prepaid_booking.status == 'confirmed':
+        session_obj.prepaid_booking.status = 'completed'
+    db.session.commit()
+
+    _after_member_payment(session_obj, member, reward)
+
+    flash(_tr('تم إغلاق الجلسة بنجاح ✅'), 'success')
+    return redirect(url_for('pos.receipt', session_id=session_obj.id))
+
+
+def compute_auto_discount(session_obj, settings):
+    """Happy-hour discount on play time when the session started inside the discount window."""
     discount_percentage = int(getattr(settings, "discount_percentage", 0) or 0)
     discount_start      = getattr(settings, "discount_start_hour", None)
     discount_end        = getattr(settings, "discount_end_hour", None)
     discount_start      = 12 if discount_start is None else int(discount_start)
     discount_end        = 16 if discount_end is None else int(discount_end)
-
-    auto_discount = 0
     try:
         play_price_for_discount = int(getattr(session_obj, "play_time_price", 0) or 0)
         start_hour = session_obj.start_time.hour if session_obj.start_time else datetime.now().hour
@@ -481,30 +543,65 @@ def close_session(session_id):
         else:  # window crosses midnight, e.g. 22 -> 2
             in_window = start_hour >= discount_start or start_hour < discount_end
         if in_window and discount_percentage > 0 and play_price_for_discount > 0:
-            auto_discount = int(round(play_price_for_discount * (discount_percentage / 100.0), 0))
+            return int(round(play_price_for_discount * (discount_percentage / 100.0), 0))
     except Exception:
-        auto_discount = 0
+        pass
+    return 0
 
-    if hasattr(session_obj, "auto_discount"):
-        session_obj.auto_discount = auto_discount
 
-    for order in session_obj.orders:
-        order.status = 'delivered'
+# ==================== MEMBERSHIP CARD HELPERS ====================
+def members_on():
+    s = Settings.query.first()
+    return bool(s.module_on('members')) if s else True
 
-    session_obj.status = 'paid'
-    session_obj.calculate_total()
-    if split_parts:
-        for payer, method, amount in allocate_split(split_parts, session_obj.total_amount):
-            db.session.add(POSPayment(session_id=session_obj.id, payer=payer, method=method, amount=amount))
-    db.session.commit()
 
-    flash(_tr('تم إغلاق الجلسة بنجاح ✅'), 'success')
-    return redirect(url_for('pos.receipt', session_id=session_obj.id))
+def _session_member(session_obj):
+    """The card attached to this bill, if the Members module is on."""
+    if not session_obj.member_id or not members_on():
+        return None
+    return session_obj.member
+
+
+def station_hour_price(session_obj, settings):
+    price = 0.0
+    if session_obj.session_type == 'stadium' and session_obj.stadium:
+        price = float(session_obj.stadium.price_per_hour or 0)
+    elif session_obj.session_type == 'gaming' and session_obj.gaming_station:
+        price = float(session_obj.gaming_station.price_per_hour or 0)
+    return price or float(getattr(settings, 'price_per_hour', 0) or 0) or 40000.0
+
+
+def _apply_member_discount(session_obj, member, settings, use_free_hour=False):
+    """Set session.member_discount from the card. Returns (free-hour reward to use, note)."""
+    from app.services import membership_service as ms
+    if member is None:
+        session_obj.member_discount = 0
+        return None, ''
+    amount, note, reward = ms.pos_member_discount(session_obj, member, use_free_hour=use_free_hour,
+                                                  hour_price=station_hour_price(session_obj, settings))
+    session_obj.member_discount = amount
+    return reward, note
+
+
+def _after_member_payment(session_obj, member, reward=None):
+    """Stamps and the used free hour, once the bill is paid. Never blocks the receipt."""
+    if member is None:
+        return {}
+    from app.services import membership_service as ms
+    try:
+        return ms.after_pos_payment(session_obj, member, reward=reward)
+    except Exception as exc:
+        db.session.rollback()
+        print('Membership stamps error:', exc)
+        return {}
 
 
 # ==================== SPLIT PAYMENT HELPERS ====================
-def parse_split_parts(form):
-    """[(payer, method, amount)] from the payment form, or None when it is not a usable split."""
+def parse_split_parts(form, allow_credit=False):
+    """[(payer, method, amount)] from the payment form, or None when it is not a usable split.
+
+    With a membership card on the bill a part can be paid from card credit ('credit').
+    """
     names = form.getlist('split_payer')
     methods = form.getlist('split_method')
     amounts = form.getlist('split_amount')
@@ -516,7 +613,8 @@ def parse_split_parts(form):
             amount = 0
         if amount <= 0:
             continue
-        method = methods[i] if i < len(methods) and methods[i] in ('cash', 'card') else 'cash'
+        allowed = ('cash', 'card', 'credit') if allow_credit else ('cash', 'card')
+        method = methods[i] if i < len(methods) and methods[i] in allowed else 'cash'
         payer = (names[i] if i < len(names) else '').strip()[:100] or f'Player {len(parts) + 1}'
         parts.append((payer, method, amount))
     return parts if len(parts) >= 2 else None
@@ -571,6 +669,10 @@ def finish_session_as_debt(session_id):
         else:
             session_obj.end_time = datetime.now()
 
+        # A member who pays later still gets their member prices (no free hour on credit, no stamps).
+        _, member_note = _apply_member_discount(session_obj, _session_member(session_obj), settings)
+        if member_note:
+            session_obj.discount_note = member_note[:200]
         session_obj.calculate_total()
         total_amount = int(session_obj.total_amount or 0)
 
@@ -661,7 +763,15 @@ def receipt(session_id):
     for order in session_obj.orders:
         all_items.extend(order.items)
 
-    return render_template('pos/receipt.html', session=session_obj, items=all_items, settings=settings)
+    card = None
+    if session_obj.member_id and session_obj.member:
+        from app.services import membership_service as ms
+        m = session_obj.member
+        card = {'member': m, 'credit_paid': ms.pos_credit_paid(session_obj), 'balance': m.balance,
+                'court': ms.court_progress(m), 'lounge': ms.lounge_progress(m),
+                'free_hours': len(m.available_rewards('court_hour'))}
+
+    return render_template('pos/receipt.html', session=session_obj, items=all_items, settings=settings, card=card)
 
 
 # ==================== QUICK SALE ====================
@@ -670,12 +780,15 @@ def receipt(session_id):
 def quick_sale():
     products   = Product.query.filter_by(is_active=True, show_in_pos=True).all()
     categories = Category.query.all()
-    return render_template('pos/quick_sale.html', products=products, categories=categories)
+    return render_template('pos/quick_sale.html', products=products, categories=categories,
+                           members_enabled=members_on())
 
 
 @pos_bp.route('/quick-sale/checkout', methods=['POST'])
 @login_required
 def quick_checkout():
+    from app.services import membership_service as ms
+    from app.models.membership import Member
     payload        = request.json or {}
     items          = payload.get('items', [])
     payment_method = payload.get('payment_method', 'cash')
@@ -684,6 +797,16 @@ def quick_checkout():
 
     if not items:
         return jsonify({'success': False, 'message': _tr('السلة فارغة!')})
+
+    member = None
+    if payload.get('member_id') and members_on():
+        member = db.session.get(Member, int(payload.get('member_id') or 0))
+        if member is None:
+            return jsonify({'success': False, 'message': 'Membership card not found.'}), 404
+    if payment_method == 'credit' and member is None:
+        return jsonify({'success': False, 'message': 'Attach a membership card to pay with card credit.'}), 400
+    if payment_method not in ('cash', 'card', 'credit'):
+        payment_method = 'cash'
 
     # ── stock check ──────────────────────────────────────────
     for it in items:
@@ -700,7 +823,10 @@ def quick_checkout():
         status='paid',
         payment_method=payment_method,
         start_time=datetime.now(),
-        end_time=datetime.now()
+        end_time=datetime.now(),
+        member_id=member.id if member else None,
+        customer_name=member.name if member else None,
+        customer_phone=member.phone if member else None,
     )
     db.session.add(session_obj)
     db.session.flush()
@@ -748,10 +874,23 @@ def quick_checkout():
         session_obj.manual_discount = discount_amount
 
     order.calculate_total()
+    _, member_note = _apply_member_discount(session_obj, member, Settings.query.first())
+    if member_note:
+        session_obj.discount_note = member_note[:200]
     # ✅ calculate_total يطرح manual_discount أصلاً — لا نطرح الخصم مرة ثانية
     session_obj.calculate_total()
 
+    if payment_method == 'credit' and session_obj.total_amount > 0:
+        try:
+            ms.check_pos_credit(member, session_obj.total_amount, (payload.get('card_pin') or '').strip())
+        except ms.CardError as exc:
+            db.session.rollback()
+            return jsonify({'success': False, 'message': str(exc), 'card_error': True}), 400
+        ms.spend(member, session_obj.total_amount, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
+                 check_pin_now=False, pos_session_id=session_obj.id, user_id=current_user.id, commit=False)
+
     db.session.commit()
+    _after_member_payment(session_obj, member)
 
     warnings = [w for w in (stock_dropped(p, b) for p, b in stock_before.values()) if w]
     return jsonify({'success': True, 'session_id': session_obj.id, 'total': session_obj.total_amount,
@@ -1124,3 +1263,7 @@ def archive():
         payment=payment,
         search=search,
     )
+
+
+# Membership cards at the counter: attach a card to a bill, sell cards, top up.
+from app.routes import pos_members  # noqa: E402,F401

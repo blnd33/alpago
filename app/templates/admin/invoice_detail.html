@@ -260,6 +260,7 @@
             {% elif session.payment_method == 'card' %}<span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
             {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
             {% elif session.payment_method == 'split' %}<span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
+            {% elif session.payment_method == 'credit' %}<span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','باڵانسا کارتێ') }}</span>
               {% for p in session.payment_parts() %}<div class="small" style="margin-top:4px">{{ p.payer }} · {{ tr('Cash','نقدي','نەقد') if p.method == 'cash' else tr('Card','بطاقة','کارت') }} · <bdi>{{ p.amount|iqd }}</bdi></div>{% endfor %}
             {% else %}—{% endif %}
           </div>
@@ -597,9 +598,12 @@
           <div style="margin-bottom:10px;">
             <label class="form-lbl">{{ tr('Settlement method','طريقة التسوية','شێوازی پارەدان') }}</label>
             <select name="refund_method" class="form-ctl">
-              <option value="cash" {{ 'selected' if session.payment_method != 'card' and session.payment_method != 'debt' }}>{{ tr('Cash','نقدي','نەقد') }}</option>
+              <option value="cash" {{ 'selected' if session.payment_method not in ('card', 'debt', 'credit') }}>{{ tr('Cash','نقدي','نەقد') }}</option>
               <option value="card" {{ 'selected' if session.payment_method == 'card' }}>{{ tr('Card','بطاقة','کارت') }}</option>
               <option value="debt" {{ 'selected' if session.payment_method == 'debt' }}>{{ tr('Adjust debt','تعديل الدين','گۆڕینی قەرز') }}</option>
+              {% if session.member_id %}
+              <option value="credit" {{ 'selected' if session.payment_method == 'credit' }}>{{ tr('Membership card credit','رصيد بطاقة العضوية','باڵانسا کارتا ئەندامیێ') }}</option>
+              {% endif %}
             </select>
           </div>
 

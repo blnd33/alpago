@@ -1,0 +1,165 @@
+{% extends 'pos/base_pos.html' %}
+{% block title %}{{ t('membership_cards') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .pc-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 991.98px) { .pc-grid { grid-template-columns: 1fr; } }
+  .pc-box { background: var(--bg-card, #fff); border: 1px solid var(--border); border-radius: var(--alp-radius); padding: 1.1rem 1.2rem; }
+  .pc-box + .pc-box { margin-top: 16px; }
+  .pc-box h2 { font-size: 1.1rem; font-weight: 500; margin: 0 0 .8rem; }
+  .pc-art svg { width: 100%; max-width: 380px; height: auto; display: block; border-radius: 14px; }
+  .pc-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; margin: 1rem 0; }
+  .pc-fact { border: 1px solid var(--border); border-radius: var(--alp-radius); padding: .55rem .7rem; }
+  .pc-fact small { display: block; color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+  [dir="rtl"] .pc-fact small { letter-spacing: 0; }
+  .pc-fact strong { font-weight: 500; }
+  .pc-counter { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: .9rem; color: var(--text-secondary); }
+  .pc-counter strong { color: var(--text-primary); font-weight: 500; }
+  .pc-ledger td { font-size: .85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+  <div>
+    <span class="alp-eyebrow">{{ t('pos') }}</span>
+    <h1 class="h3 mb-1">{{ t('membership_cards') }}</h1>
+    <div class="pc-counter" aria-label="{{ t('today') }}">
+      <span>{{ t('today') }}:</span>
+      <span>{{ t('cards_sold') }} <strong>{{ counter.sold }}</strong></span>
+      <span>{{ t('top_ups') }} <strong>{{ counter.topups }}</strong></span>
+      <span>{{ t('cash') }} <strong class="alp-num">{{ counter.cash|iqd }}</strong></span>
+      <span>{{ t('card') }} <strong class="alp-num">{{ counter.card|iqd }}</strong></span>
+    </div>
+  </div>
+  <form method="get" class="d-flex gap-2" role="search" autocomplete="off">
+    <label class="visually-hidden" for="pcQuery">{{ t('card_scan_ph') }}</label>
+    <input type="search" name="q" id="pcQuery" value="{{ q }}" class="form-control" dir="ltr" placeholder="{{ t('card_scan_ph') }}" autofocus style="min-width: 240px">
+    <button class="btn btn-primary" type="submit"><i class="icon-search"></i> {{ t('find_card') }}</button>
+  </form>
+</header>
+
+<div class="pc-grid">
+  <div>
+    {% if m %}
+    <section class="pc-box" aria-labelledby="pcName">
+      <div class="d-flex flex-wrap gap-4">
+        <div class="pc-art" style="flex: 1 1 260px">{{ art|safe }}</div>
+        <div style="flex: 1 1 220px; min-width: 0">
+          <h2 id="pcName" class="mb-1">{{ m.name }}</h2>
+          <div class="alp-muted small"><bdi>{{ m.card_number }}</bdi> · <bdi>{{ m.phone }}</bdi></div>
+          <div class="mt-2">
+            {% set st = m.display_status %}
+            <span class="alp-pill alp-pill--{{ {'active': 'active', 'frozen': 'inactive', 'expired': 'warning'}[st] }}">{{ t('card_status_' ~ st) }}</span>
+            {% if m.expires_on %}<span class="small alp-muted ms-1">{{ t('valid_until') }} {{ m.expires_on.strftime('%d %b %Y') }}</span>{% endif %}
+          </div>
+          <div class="pc-facts">
+            <div class="pc-fact"><small>{{ t('credit_balance') }}</small><strong class="alp-num">{{ m.balance|iqd }}</strong></div>
+            {% if court.on %}<div class="pc-fact"><small>{{ t('court_stamps') }}</small><strong>{{ court.have }}/{{ court.target }}</strong></div>{% endif %}
+            {% if lounge.on %}<div class="pc-fact"><small>{{ t('lounge_stamps') }}</small><strong>{{ lounge.have }}/{{ lounge.target }}</strong></div>{% endif %}
+            <div class="pc-fact"><small>{{ t('free_hour') }}</small><strong>{{ summary.free_hours }}</strong></div>
+          </div>
+          <div class="d-flex flex-wrap gap-1">
+            {% if summary.court_pct %}<span class="alp-pill alp-pill--success">{{ t('court_short') }} −{{ summary.court_pct }}%</span>{% endif %}
+            {% if summary.lounge_pct %}<span class="alp-pill alp-pill--success">{{ t('lounge_short') }} −{{ summary.lounge_pct }}%</span>{% endif %}
+            {% if m.has_pin %}<span class="alp-pill">{{ t('pin_protected') }}</span>{% endif %}
+          </div>
+          {% if can_manage %}
+          <a class="alp-link d-inline-block mt-3" href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ t('open_in_admin') }} <span class="alp-arrow">→</span></a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="pc-box" aria-labelledby="pcLedgerTitle">
+      <h2 id="pcLedgerTitle">{{ t('card_activity') }}</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 pc-ledger">
+          <tbody>
+          {% for tx in ledger %}
+            <tr>
+              <td>{{ tx.note or tx.kind }}<div class="small alp-muted"><bdi>{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</bdi></div></td>
+              <td class="text-end alp-num text-nowrap" style="color: {{ 'var(--success)' if tx.credit_change > 0 else 'inherit' }}">{{ '+' if tx.credit_change > 0 }}{{ tx.credit_change|iqd(unit=False) }}</td>
+              <td class="text-end alp-num alp-muted text-nowrap">{{ tx.balance_after|iqd(unit=False) }}</td>
+            </tr>
+          {% else %}
+            <tr><td class="alp-muted">{{ t('no_card_activity') }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% else %}
+    <section class="pc-box">
+      <h2>{{ t('find_card') }}</h2>
+      <p class="alp-muted mb-0">{{ t('pos_cards_intro') }}</p>
+    </section>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if m %}
+    <section class="pc-box" aria-labelledby="pcTopupTitle">
+      <h2 id="pcTopupTitle">{{ t('top_up') }}</h2>
+      {% if m.can_use %}
+      <form method="post" action="{{ url_for('pos.card_topup', member_id=m.id) }}" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-sm-7">
+          <label class="form-label" for="tAmount">{{ t('amount') }} (IQD)</label>
+          <input type="number" name="amount" id="tAmount" class="form-control alp-num" min="1000" step="1000" inputmode="numeric" required>
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            {% for v in (10000, 25000, 50000, 100000) %}
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-amount="{{ v }}">{{ v|iqd(unit=False) }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-sm-5">
+          <label class="form-label" for="tMethod">{{ t('paid_with') }}</label>
+          <select name="method" id="tMethod" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select>
+        </div>
+        {% if bonus[0] %}
+        <div class="col-12 small" style="color: var(--success)">{{ bonus[1].title }}: +{{ bonus[0] }}% {{ t('bonus_credit') }}</div>
+        {% endif %}
+        <div class="col-12"><button type="submit" class="btn btn-primary w-100"><i class="icon-plus"></i> {{ t('add_credit') }}</button></div>
+      </form>
+      {% else %}
+      <p class="alp-muted mb-0">{{ t('card_not_usable') }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="pc-box" aria-labelledby="pcSellTitle">
+      <h2 id="pcSellTitle">{{ t('sell_card') }}</h2>
+      <form method="post" action="{{ url_for('pos.card_sell') }}" class="row g-2" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-sm-6"><label class="form-label" for="sName">{{ t('name') }}</label>
+          <input id="sName" name="name" class="form-control" maxlength="100" required></div>
+        <div class="col-sm-6"><label class="form-label" for="sPhone">{{ t('phone') }}</label>
+          <input id="sPhone" name="phone" type="tel" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+        <div class="col-12"><label class="form-label" for="sPlan">{{ t('card_type') }}</label>
+          <select id="sPlan" name="plan_id" class="form-select">
+            {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} · {{ p.price|iqd }}{% if p.included_credit %} ({{ t('includes_credit') }} {{ p.included_credit|iqd }}){% endif %}</option>
+            {% else %}<option value="">{{ t('default_card') }}</option>{% endfor %}
+          </select></div>
+        <div class="col-sm-6"><label class="form-label" for="sTopup">{{ t('first_topup') }}</label>
+          <input id="sTopup" name="topup" type="number" min="0" step="1000" class="form-control alp-num" placeholder="0" inputmode="numeric"></div>
+        <div class="col-sm-6"><label class="form-label" for="sPaid">{{ t('paid_with') }}</label>
+          <select id="sPaid" name="paid_method" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select></div>
+        <div class="col-sm-6"><label class="form-label" for="sPin">{{ t('card_pin') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+          <input id="sPin" name="pin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" autocomplete="off"></div>
+        <div class="col-12"><button type="submit" class="btn btn-primary w-100">{{ t('create_card') }}</button></div>
+        <p class="small alp-muted mb-0">{{ t('pos_sell_hint') }}</p>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('[data-amount]').forEach(function (b) {
+  b.addEventListener('click', function () { var i = document.getElementById('tAmount'); i.value = b.dataset.amount; i.focus(); });
+});
+</script>
+{% endblock %}

@@ -382,7 +382,7 @@
               ('card','Card','بطاقة','کارت'),
               ('split','Split','مقسّم','دابەشکری'),
               ('debt','Debt','دين','قەرز')
-            ] %}
+            ] + ([('credit','Card credit','رصيد البطاقة','باڵانسا کارتێ')] if module_on('members') else []) %}
             <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=v, returned=returned, search=search) }}"
                class="pill {{ 'active' if payment == v }}">{{ tr(en, ar, ku) }}</a>
             {% endfor %}
@@ -492,6 +492,8 @@
                 <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
               {% elif s.payment_method == 'split' %}
                 <span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
+              {% elif s.payment_method == 'credit' %}
+                <span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','باڵانسا کارتێ') }}</span>
               {% else %}<span class="cell-muted">—</span>{% endif %}
             </td>
             <td><span class="cell-mono">{{ s.get_all_items()|length }}</span></td>
