@@ -11,8 +11,8 @@ Flask-Login==0.6.3
 Flask-Migrate==4.1.0
 Flask-SQLAlchemy==3.1.1
 Flask-WTF==1.2.2
-fonttools==4.69.1
-fpdf2==2.9.0
+fonttools==4.65.0
+fpdf2==2.8.9
 greenlet==3.3.1
 gunicorn==23.0.0; sys_platform != "win32"
 idna==3.11
@@ -28,7 +28,7 @@ pywebpush==2.0.3
 requests==2.32.5
 SQLAlchemy==2.0.46
 typing_extensions==4.15.0
-uharfbuzz==0.57.0
+uharfbuzz==0.56.4
 urllib3==2.6.3
 Werkzeug==3.1.5
 WTForms==3.2.1
