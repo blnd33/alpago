@@ -538,6 +538,36 @@ with app.test_client() as c:
     expect(r.mimetype == 'application/pdf' and 'attachment' in r.headers.get('Content-Disposition', ''), '[report] download')
 os.environ.pop('SMTP_HOST', None)
 
+# Owner phone dashboard
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    r = c.get('/admin/owner')
+    expect(r.status_code == 200 and b'manifest_owner.json' in r.data and b'owLive' in r.data, '[owner] page renders')
+    r = c.get('/admin/owner/api/live')
+    d = r.get_json() or {}
+    expect(r.status_code == 200 and d.get('success') and 'no-store' in r.headers.get('Cache-Control', ''), '[owner] live api')
+    expect(all(k in d for k in ('today', 'curve', 'feed', 'courts', 'heat', 'top', 'week')), '[owner] api has every section')
+    td = d.get('today', {})
+    expect(td.get('total') == sum(td.get('sources', {}).values()), '[owner] today total = sum of sources')
+    expect(len(d['heat']['grid']) == 7 and all(len(row) == len(d['heat']['hours']) for row in d['heat']['grid']), '[owner] heat map 7 x hours')
+    expect(len(d['curve']['today']) == len(d['curve']['hours']) == len(d['curve']['last_week']), '[owner] curve lengths match')
+    expect(d['week']['this']['revenue'] >= td['total'] and len(d['week']['this']['daily']) == 7, '[owner] week includes today')
+    expect(len(d['courts']) >= 1 and all(x['state'] in ('playing', 'booked', 'lesson', 'closed', 'free') for x in d['courts']), '[owner] court states')
+    with c.session_transaction() as sess_tx:
+        sess_tx['lang'] = 'ar'
+    r = c.get('/admin/owner')
+    expect(r.status_code == 200 and 'اليوم حتى الآن'.encode() in r.data and b'dir="rtl"' in r.data, '[owner] arabic page')
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(staff_id)
+        sess_tx['_fresh'] = True
+    check(c, '/admin/owner', expect=(302,), label='[staff-denied] ')
+    check(c, '/admin/owner/api/live', expect=(302, 403), label='[staff-denied] ')
+with app.test_client() as c:
+    check(c, '/admin/owner', expect=(302,), label='[anon] ')
+
 with app.test_client() as c:  # staff with POS access only can still use the counter screen
     with c.session_transaction() as sess_tx:
         sess_tx['_user_id'] = str(staff_id)

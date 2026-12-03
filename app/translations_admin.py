@@ -163,6 +163,8 @@ from app.translations_members import MEMBER_STRINGS  # noqa: E402
 ADMIN_STRINGS.update(MEMBER_STRINGS)
 from app.translations_lessons import LESSON_STRINGS  # noqa: E402
 ADMIN_STRINGS.update(LESSON_STRINGS)
+from app.translations_owner import OWNER_STRINGS  # noqa: E402
+ADMIN_STRINGS.update(OWNER_STRINGS)
 ADMIN_STRINGS.setdefault('module_tournaments', ('Tournaments', 'البطولات', 'پاڵەوانێتی'))
 
 _LANG_INDEX = {'en': 0, 'ar': 1, 'ku': 2}

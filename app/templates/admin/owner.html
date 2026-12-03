@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ t('ow_title') }} · {{ site_name }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3A2E25">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest_owner.json') }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ site_name }} Owner">
+  {% include 'partials/head_assets.html' %}
+  <style>
+    .ow {
+      --now: #A8521A;          /* today / this week  (validated pair, see dataviz check) */
+      --prev: #2B7DA8;         /* last week */
+      --surface: #ffffff; --ink: var(--alp-espresso); --ink-2: #6f6357; --grid: #ece6dd; --axis: #cfc5b8;
+      --good: #1d6b33; --bad: #a8321f;
+      --h0: #f3ece3; --h1: #ecd6c1; --h2: #dfb58f; --h3: #cd8c58; --h4: #a8521a; --h5: #6b3210;
+      font-family: var(--alp-font-body); color: var(--ink); background: var(--alp-ivory); min-height: 100vh;
+    }
+    [dir="rtl"] .ow { font-family: var(--alp-font-ar-body); }
+    .ow-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px;
+              padding: max(12px, env(safe-area-inset-top)) 16px 12px; background: var(--alp-espresso); color: var(--alp-ivory); }
+    .ow-bar a, .ow-bar button { color: var(--alp-ivory); background: none; border: 0; padding: 6px; font-size: 20px; line-height: 1; text-decoration: none; }
+    .ow-bar .ow-brand { font-family: var(--alp-font-display); letter-spacing: .3em; font-size: 13px; text-transform: uppercase; }
+    .ow-live { margin-inline-start: auto; font-size: 12px; display: flex; align-items: center; gap: 6px; opacity: .85; }
+    .ow-dot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8a; box-shadow: 0 0 0 0 rgba(111, 207, 138, .6); animation: owPulse 2.4s infinite; }
+    .ow-live.is-stale .ow-dot { background: #e0a33a; animation: none; }
+    .ow-live.is-busy { opacity: .55; }
+    @keyframes owPulse { 0% { box-shadow: 0 0 0 0 rgba(111, 207, 138, .55); } 70% { box-shadow: 0 0 0 8px rgba(111, 207, 138, 0); } 100% { box-shadow: 0 0 0 0 rgba(111, 207, 138, 0); } }
+    @media (prefers-reduced-motion: reduce) { .ow-dot { animation: none; } }
+    .ow-main { max-width: 620px; margin: 0 auto; padding: 16px 14px max(40px, env(safe-area-inset-bottom)); transition: opacity .2s; }
+    .ow-main.is-loading { opacity: .6; }
+    .ow-card { background: var(--surface); border: 1px solid var(--alp-sand); border-radius: 14px; padding: 18px 16px; margin-bottom: 14px; position: relative; }
+    .ow-card > h2 { font-family: var(--alp-font-body); font-size: 15px; font-weight: 500; margin: 0 0 2px; color: var(--ink); }
+    [dir="rtl"] .ow-card > h2 { font-family: var(--alp-font-ar-body); }
+    .ow-sub { font-size: 12.5px; color: var(--ink-2); margin: 0 0 12px; }
+    .ow-label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+    [dir="rtl"] .ow-label { letter-spacing: 0; }
+    .ow-hero { font-size: clamp(42px, 13vw, 56px); font-weight: 500; line-height: 1.05; margin: 6px 0 4px; letter-spacing: -.01em; }
+    [dir="rtl"] .ow-hero { direction: ltr; text-align: right; }
+    .ow-hero small { font-size: 16px; font-weight: 400; color: var(--ink-2); margin-inline-start: 6px; }
+    .ow-delta { direction: ltr; unicode-bidi: isolate; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
+    .ow-delta.up { color: var(--good); } .ow-delta.down { color: var(--bad); } .ow-delta.flat { color: var(--ink-2); }
+    .ow-rows { list-style: none; padding: 0; margin: 14px 0 0; }
+    .ow-rows li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+    .ow-rows .track { grid-column: 1 / -1; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+    .ow-rows .fill { height: 100%; background: var(--now); border-radius: 3px; }
+    .ow-num { font-variant-numeric: tabular-nums; }
+    .ow-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .ow-chip { background: var(--alp-ivory); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--ink-2); flex: 1 1 calc(50% - 8px); }
+    .ow-chip strong { display: block; color: var(--ink); font-size: 15px; font-weight: 500; }
+    .ow-legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--ink-2); margin-bottom: 8px; }
+    .ow-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .ow-key-line { width: 16px; height: 0; border-top: 2px solid; } .ow-key-line.dash { border-top-style: dashed; }
+    .ow-key-rect { width: 10px; height: 10px; border-radius: 2px; }
+    .ow-chart { position: relative; touch-action: pan-y; }
+    .ow-chart svg { display: block; width: 100%; overflow: visible; direction: ltr; }
+    .ow-chart text { font-family: var(--alp-font-body); font-size: 10.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .ow-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--alp-espresso); color: var(--alp-ivory); border-radius: 8px;
+              padding: 7px 10px; font-size: 12px; line-height: 1.45; white-space: nowrap; transform: translate(-50%, -100%); top: 0; }
+    .ow-tip strong { font-weight: 500; font-size: 13.5px; }
+    .ow-tip .k { display: inline-block; width: 12px; height: 0; border-top: 2px solid; vertical-align: middle; margin-inline-end: 6px; }
+    .ow-tip .lbl { opacity: .75; }
+    .ow-feed { list-style: none; padding: 0; margin: 0; }
+    .ow-feed li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 14px; align-items: baseline; }
+    .ow-feed li:first-child { border-top: 0; }
+    .ow-feed strong { direction: ltr; unicode-bidi: isolate; }
+    .ow-feed time { color: var(--ink-2); font-size: 12.5px; }
+    .ow-feed small { display: block; color: var(--ink-2); font-size: 12px; }
+    .ow-courts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .ow-court { border: 1px solid var(--grid); border-radius: 12px; padding: 12px; border-inline-start: 4px solid var(--axis); }
+    .ow-court strong { font-weight: 500; display: block; }
+    .ow-court .st { font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center; margin: 4px 0 2px; }
+    .ow-court small { display: block; color: var(--ink-2); font-size: 12px; line-height: 1.45; }
+    .ow-court.playing { border-inline-start-color: var(--now); } .ow-court.playing .st { color: var(--now); }
+    .ow-court.booked { border-inline-start-color: var(--prev); } .ow-court.booked .st { color: var(--prev); }
+    .ow-court.lesson { border-inline-start-color: #7a5aa8; } .ow-court.lesson .st { color: #6a4a98; }
+    .ow-court.closed { border-inline-start-color: #9a9087; background: #faf8f5; } .ow-court.closed .st { color: #6f6357; }
+    .ow-court.free .st { color: var(--good); }
+    .ow-heat { display: grid; gap: 2px; direction: ltr; }
+    .ow-heat .c { aspect-ratio: 1 / 1.15; border-radius: 3px; background: var(--h0); cursor: pointer; outline-offset: 1px; }
+    .ow-heat .c:hover, .ow-heat .c:focus-visible { outline: 2px solid var(--alp-espresso); }
+    .ow-heat .rl { font-size: 11px; color: var(--ink-2); display: flex; align-items: center; padding-inline-end: 4px; white-space: nowrap; }
+    .ow-heat .rl.today { color: var(--ink); font-weight: 500; }
+    .ow-heat .cl { font-size: 10px; color: var(--ink-2); text-align: center; overflow: visible; white-space: nowrap; }
+    .ow-ramp { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-2); margin-top: 10px; }
+    .ow-ramp i { width: 18px; height: 10px; border-radius: 2px; display: inline-block; }
+    .ow-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+    .ow-tab { flex: 0 0 auto; border: 1px solid var(--alp-sand); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+    .ow-tab[aria-pressed="true"] { background: var(--alp-espresso); color: var(--alp-ivory); border-color: var(--alp-espresso); }
+    .ow-kpis { width: 100%; font-size: 14px; border-collapse: collapse; margin-top: 12px; }
+    .ow-kpis th { font-weight: 400; color: var(--ink-2); font-size: 12px; text-align: end; padding: 0 0 6px; }
+    .ow-kpis th:first-child { text-align: start; }
+    .ow-kpis td { padding: 7px 0; border-top: 1px solid var(--grid); text-align: end; font-variant-numeric: tabular-nums; }
+    .ow-kpis td:first-child { text-align: start; }
+    .ow-kpis td.d { font-size: 12.5px; font-weight: 500; padding-inline-start: 8px; }
+    .ow-empty { color: var(--ink-2); font-size: 13.5px; padding: 8px 0; }
+    .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  </style>
+</head>
+<body class="ow">
+<header class="ow-bar">
+  <a href="{{ url_for('admin.dashboard') }}" aria-label="{{ t('ow_back') }}"><i class="icon-{{ 'arrow-right' if is_rtl else 'arrow-left' }}"></i></a>
+  <span class="ow-brand">{{ site_name }}</span>
+  <span class="ow-live" id="owLive" aria-live="polite"><span class="ow-dot"></span><span id="owUpdated"></span></span>
+  <button type="button" id="owRefresh" aria-label="{{ t('ow_refresh') }}"><i class="icon-refresh-cw"></i></button>
+</header>
+
+<main class="ow-main" id="owMain">
+  <section class="ow-card" aria-labelledby="owTodayH">
+    <div class="ow-label" id="owTodayH">{{ t('ow_today_so_far') }} · <span id="owDay"></span></div>
+    <div class="ow-hero ow-num" id="owTotal"></div>
+    <div id="owDelta"></div>
+    <ul class="ow-rows" id="owSources"></ul>
+    <div class="ow-chips" id="owChips"></div>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owCurveH">
+    <h2 id="owCurveH">{{ t('ow_through_day') }}</h2>
+    <p class="ow-sub">{{ t('ow_through_day_sub') }}</p>
+    <div class="ow-legend" aria-hidden="true">
+      <span><i class="ow-key-line" style="border-color: var(--now)"></i>{{ t('ow_today') }}</span>
+      <span><i class="ow-key-line dash" style="border-color: var(--prev)"></i><span id="owLastDayName"></span></span>
+    </div>
+    <div class="ow-chart" id="owCurve"></div>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owFeedH">
+    <h2 id="owFeedH">{{ t('ow_latest') }}</h2>
+    <p class="ow-sub">{{ t('ow_latest_sub') }}</p>
+    <ul class="ow-feed" id="owFeed"></ul>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owCourtsH">
+    <h2 id="owCourtsH">{{ t('ow_courts_now') }}</h2>
+    <p class="ow-sub" id="owCourtsSub"></p>
+    <div class="ow-courts" id="owCourts"></div>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owHeatH">
+    <h2 id="owHeatH">{{ t('ow_busy_hours') }}</h2>
+    <p class="ow-sub" id="owHeatSub"></p>
+    <div class="ow-chart"><div class="ow-heat" id="owHeat" role="grid" aria-labelledby="owHeatH"></div></div>
+    <div class="ow-ramp" aria-hidden="true"><span>{{ t('ow_quiet') }}</span>
+      <i style="background: var(--h0)"></i><i style="background: var(--h1)"></i><i style="background: var(--h2)"></i><i style="background: var(--h3)"></i><i style="background: var(--h4)"></i><i style="background: var(--h5)"></i>
+      <span>{{ t('ow_full') }}</span></div>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owTopH">
+    <h2 id="owTopH">{{ t('ow_top_sellers') }}</h2>
+    <p class="ow-sub">{{ t('ow_top_sellers_sub') }}</p>
+    <div class="ow-tabs" id="owTabs"></div>
+    <ul class="ow-rows" id="owTop" style="margin-top: 0"></ul>
+  </section>
+
+  <section class="ow-card" aria-labelledby="owWeekH">
+    <h2 id="owWeekH">{{ t('ow_week_vs') }}</h2>
+    <p class="ow-sub">{{ t('ow_week_vs_sub') }}</p>
+    <div class="ow-legend" aria-hidden="true">
+      <span><i class="ow-key-rect" style="background: var(--now)"></i>{{ t('ow_this_week') }}</span>
+      <span><i class="ow-key-line" style="border-color: var(--prev)"></i>{{ t('ow_last_week') }}</span>
+    </div>
+    <div class="ow-chart" id="owWeek"></div>
+    <table class="ow-kpis" id="owKpis"></table>
+  </section>
+
+  <p class="text-center small" style="color: var(--ink-2)">{{ t('ow_install_hint') }}</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var DATA = {{ data|tojson }};
+  var API = {{ url_for('admin.owner_live_api')|tojson }};
+  var T = {
+    iqd: 'IQD', vsLast: {{ t('ow_vs_last')|tojson }}, noPrev: {{ t('ow_no_prev')|tojson }}, prevFull: {{ t('ow_prev_full')|tojson }},
+    courts: {{ t('ow_src_courts')|tojson }}, till: {{ t('ow_src_till')|tojson }}, store: {{ t('ow_src_store')|tojson }}, lessons: {{ t('ow_src_lessons')|tojson }},
+    cash: {{ t('cash')|tojson }}, card: {{ t('card')|tojson }}, credit: {{ t('card_credit')|tojson }}, debt: {{ t('ow_on_account')|tojson }}, split: {{ t('ow_split')|tojson }},
+    openBills: {{ t('ow_open_bills')|tojson }}, later: {{ t('ow_later_tonight')|tojson }}, bills: {{ t('ow_bills')|tojson }},
+    updated: {{ t('ow_updated')|tojson }}, stale: {{ t('ow_stale')|tojson }}, today: {{ t('ow_today')|tojson }},
+    noMoney: {{ t('ow_no_money')|tojson }}, quickSale: {{ t('ow_quick_sale')|tojson }}, order: {{ t('ow_online_order')|tojson }},
+    playing: {{ t('ow_playing')|tojson }}, booked: {{ t('ow_booked')|tojson }}, lesson: {{ t('ow_lesson')|tojson }}, closed: {{ t('ow_closed')|tojson }}, free: {{ t('ow_free')|tojson }},
+    since: {{ t('ow_since')|tojson }}, until: {{ t('ow_until')|tojson }}, next: {{ t('ow_next')|tojson }}, freeAllNight: {{ t('ow_free_rest')|tojson }}, min: {{ t('ow_min')|tojson }},
+    tablesOpen: {{ t('ow_tables_open')|tojson }}, heatSub: {{ t('ow_heat_sub')|tojson }}, heatBest: {{ t('ow_heat_best')|tojson }}, heatCell: {{ t('ow_heat_cell')|tojson }},
+    all: {{ t('ow_all')|tojson }}, sold: {{ t('ow_sold')|tojson }}, noSales: {{ t('ow_no_sales')|tojson }},
+    revenue: {{ t('ow_revenue')|tojson }}, bookings: {{ t('ow_bookings')|tojson }}, courtHours: {{ t('ow_court_hours')|tojson }},
+    avgBill: {{ t('ow_avg_bill')|tojson }}, lessonsK: {{ t('ow_lessons')|tojson }}, thisWeek: {{ t('ow_this_week')|tojson }}, lastWeek: {{ t('ow_last_week')|tojson }},
+    lastWeekFull: {{ t('ow_last_week_full')|tojson }}, wdShort: [{% for d in range(7) %}{{ t('wd_short_' ~ d)|tojson }}{{ ',' if not loop.last }}{% endfor %}],
+    wd: [{% for d in range(7) %}{{ t('weekday_' ~ d)|tojson }}{{ ',' if not loop.last }}{% endfor %}]
+  };
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+  function compact(n) {
+    n = Math.round(n || 0);
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 1).replace(/\.0$/, '') + 'M';
+    if (Math.abs(n) >= 1e4) return Math.round(n / 1e3) + 'K';
+    return n.toLocaleString('en-US');
+  }
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    var e = Math.pow(10, Math.floor(Math.log10(v)));
+    var steps = [1, 1.2, 1.6, 2, 2.4, 3, 4, 6, 8, 10];
+    for (var i = 0; i < steps.length; i++) if (v <= steps[i] * e) return steps[i] * e;
+    return 10 * e;
+  }
+  function ticks(top) {  // 3 or 4 even steps so labels stay round (500K, 1M, 1.5M, 2M)
+    var lead = top / Math.pow(10, Math.floor(Math.log10(top)));
+    return (lead === 3 || lead === 6) ? 3 : 4;
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function svg(tag, attrs) { var n = document.createElementNS(SVGNS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); return n; }
+  function hourLabel(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function delta(now, before) {
+    var box = el('span', 'ow-delta');
+    if (!before) { box.className += ' flat'; box.textContent = '—'; return box; }
+    var pct = Math.round((now - before) / Math.abs(before) * 100);
+    box.className += pct > 0 ? ' up' : pct < 0 ? ' down' : ' flat';
+    var ic = el('i', pct > 0 ? 'icon-arrow-up-right' : pct < 0 ? 'icon-arrow-down-right' : 'icon-arrow-right');
+    ic.setAttribute('aria-hidden', 'true');
+    box.appendChild(ic);
+    box.appendChild(document.createTextNode((pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '%'));
+    return box;
+  }
+  function tipBox(host) {
+    var t = host.querySelector('.ow-tip');
+    if (!t) { t = el('div', 'ow-tip'); t.hidden = true; t.setAttribute('role', 'status'); host.appendChild(t); }
+    return t;
+  }
+  function tipLine(tip, color, value, label, dashed) {
+    var row = el('div');
+    if (color) { var k = el('span', 'k'); k.style.borderTopColor = color; if (dashed) k.style.borderTopStyle = 'dashed'; row.appendChild(k); }
+    row.appendChild(el('strong', null, value)); row.appendChild(document.createTextNode(' '));
+    row.appendChild(el('span', 'lbl', label)); tip.appendChild(row);
+  }
+  function placeTip(host, tip, x, y) {
+    tip.hidden = false;
+    var w = host.clientWidth, tw = tip.offsetWidth;
+    var cx = Math.max(tw / 2 + 2, Math.min(w - tw / 2 - 2, x));
+    tip.style.left = cx + 'px'; tip.style.top = (y - 8) + 'px';
+  }
+
+  // ---------- today ----------
+  function renderToday(d) {
+    var td = d.today, day = new Date(td.day + 'T12:00:00');
+    $('owDay').textContent = T.wd[td.weekday] + ' ' + day.getDate() + '/' + (day.getMonth() + 1);
+    var total = $('owTotal'); total.textContent = fmt(td.total);
+    total.appendChild(el('small', null, T.iqd));
+    var dl = $('owDelta'); dl.textContent = '';
+    if (td.prev_same_time) {
+      dl.appendChild(delta(td.total, td.prev_same_time));
+      dl.appendChild(el('span', 'ow-sub', ' ' + T.vsLast.replace('{day}', T.wd[td.weekday]).replace('{time}', d.now) + ' (' + fmt(td.prev_same_time) + ')'));
+    } else if (td.prev_full) {
+      dl.appendChild(el('span', 'ow-sub', T.prevFull.replace('{day}', T.wd[td.weekday]).replace('{x}', fmt(td.prev_full))));
+    } else { dl.appendChild(el('span', 'ow-sub', T.noPrev)); }
+    var src = $('owSources'); src.textContent = '';
+    var max = Math.max.apply(null, ['courts', 'till', 'store', 'lessons'].map(function (k) { return td.sources[k]; })) || 1;
+    ['courts', 'till', 'lessons', 'store'].forEach(function (k) {
+      var v = td.sources[k];
+      if (!v && (k === 'store' || k === 'lessons')) return;
+      var li = el('li'); li.appendChild(el('span', null, T[k])); li.appendChild(el('span', 'ow-num', fmt(v)));
+      var tr = el('div', 'track'), f = el('div', 'fill'); f.style.width = (v / max * 100) + '%'; tr.appendChild(f); li.appendChild(tr);
+      src.appendChild(li);
+    });
+    var chips = $('owChips'); chips.textContent = '';
+    function chip(label, value) { var c = el('div', 'ow-chip'); c.appendChild(el('strong', 'ow-num', value)); c.appendChild(document.createTextNode(label)); chips.appendChild(c); }
+    var m = td.methods;
+    chip(T.cash, compact(m.cash));
+    chip(T.card, compact(m.card));
+    if (m.credit) chip(T.credit, compact(m.credit));
+    if (m.debt) chip(T.debt, compact(m.debt));
+    chip(T.openBills.replace('{n}', td.open_count), compact(td.open_total));
+    chip(T.later.replace('{n}', td.later_count), compact(td.later_tonight));
+  }
+
+  // ---------- money through the day (cumulative lines) ----------
+  function renderCurve(d) {
+    var host = $('owCurve'), c = d.curve; host.textContent = '';
+    $('owLastDayName').textContent = T.lastWeekFull.replace('{day}', T.wd[d.today.weekday]);
+    var W = host.clientWidth || 340, H = 180, padL = 40, padR = 12, padT = 14, padB = 22;
+    var n = c.hours.length, vals = c.today.concat(c.last_week).filter(function (v) { return v != null; });
+    var top = niceMax(Math.max.apply(null, vals.concat([1])));
+    var x = function (i) { return padL + (n <= 1 ? 0 : i * (W - padL - padR) / (n - 1)); };
+    var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': $('owCurveH').textContent });
+    for (var g = 0, nt = ticks(top); g <= nt; g++) {
+      var gy = y(top * g / nt);
+      s.appendChild(svg('line', { x1: padL, x2: W - padR, y1: gy, y2: gy, stroke: g ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1 }));
+      var tl = svg('text', { x: padL - 6, y: gy + 3.5, 'text-anchor': 'end' }); tl.textContent = compact(top * g / nt); s.appendChild(tl);
+    }
+    for (var i = 0; i < n; i += 3) {
+      var xl = svg('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }); xl.textContent = hourLabel(c.hours[i]); s.appendChild(xl);
+    }
+    function path(arr) {
+      var dstr = '', started = false;
+      arr.forEach(function (v, i) { if (v == null) return; dstr += (started ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); started = true; });
+      return dstr;
+    }
+    s.appendChild(svg('path', { d: path(c.last_week), fill: 'none', stroke: 'var(--prev)', 'stroke-width': 2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    s.appendChild(svg('path', { d: path(c.today), fill: 'none', stroke: 'var(--now)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    var last = -1; c.today.forEach(function (v, i) { if (v != null) last = i; });
+    if (last >= 0) {
+      s.appendChild(svg('circle', { cx: x(last), cy: y(c.today[last]), r: 4.5, fill: 'var(--now)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+      var lab = svg('text', { x: x(last), y: y(c.today[last]) - 9, 'text-anchor': last > n * .7 ? 'end' : 'middle', style: 'fill: var(--ink); font-weight: 500; font-size: 11px' });
+      lab.textContent = compact(c.today[last]); s.appendChild(lab);
+    }
+    var cross = svg('line', { y1: padT, y2: H - padB, stroke: 'var(--ink-2)', 'stroke-width': 1, opacity: 0 });
+    s.appendChild(cross);
+    var hit = svg('rect', { x: padL - 10, y: 0, width: W - padL - padR + 20, height: H, fill: 'transparent', tabindex: 0, style: 'outline: none' });
+    s.appendChild(hit); host.appendChild(s);
+    var tip = tipBox(host), cur = last >= 0 ? last : 0;
+    function show(i) {
+      cur = Math.max(0, Math.min(n - 1, i));
+      cross.setAttribute('x1', x(cur)); cross.setAttribute('x2', x(cur)); cross.setAttribute('opacity', 1);
+      tip.textContent = '';
+      tip.appendChild(el('div', 'lbl', hourLabel(c.hours[cur]) + '–' + hourLabel((c.hours[cur] + 1) % 24)));
+      if (c.today[cur] != null) tipLine(tip, 'var(--now)', fmt(c.today[cur]), T.today);
+      tipLine(tip, 'var(--prev)', fmt(c.last_week[cur]), $('owLastDayName').textContent, true);
+      tip.hidden = false; placeTip(host, tip, x(cur) * host.clientWidth / W, padT + tip.offsetHeight + 8);  // inside the plot, under the top gridline
+    }
+    function hide() { tip.hidden = true; cross.setAttribute('opacity', 0); }
+    function fromEvent(e) { var r = s.getBoundingClientRect(); var px = (e.clientX - r.left) * W / r.width; return Math.round((px - padL) / ((W - padL - padR) / (n - 1))); }
+    hit.addEventListener('pointermove', function (e) { show(fromEvent(e)); });
+    hit.addEventListener('pointerdown', function (e) { show(fromEvent(e)); });
+    hit.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+    hit.addEventListener('focus', function () { show(cur); });
+    hit.addEventListener('blur', hide);
+    hit.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(cur + (e.key === 'ArrowRight' ? 1 : -1)); }
+    });
+  }
+
+  // ---------- feed ----------
+  function renderFeed(d) {
+    var ul = $('owFeed'); ul.textContent = '';
+    if (!d.feed.length) { ul.appendChild(el('li', 'ow-empty', T.noMoney)); return; }
+    d.feed.forEach(function (r) {
+      var li = el('li'), what;
+      li.appendChild(el('time', 'ow-num', r.time));
+      if (r.source === 'courts') what = r.kind || T.courts;
+      else if (r.source === 'till') what = r.detail || T.quickSale;
+      else if (r.source === 'store') what = T.order;
+      else what = T.lessons + ' · ' + r.kind;
+      var mid = el('div', null, what);
+      var sub = r.source === 'courts' ? r.detail : r.source === 'lessons' ? r.detail : r.source === 'store' ? r.detail : (r.method ? (T[r.method] || r.method) : '');
+      if (sub) mid.appendChild(el('small', null, sub));
+      li.appendChild(mid);
+      li.appendChild(el('strong', 'ow-num', '+' + fmt(r.amount)));
+      ul.appendChild(li);
+    });
+  }
+
+  // ---------- courts now ----------
+  function renderCourts(d) {
+    var box = $('owCourts'); box.textContent = '';
+    var busy = d.courts.filter(function (c) { return c.state === 'playing' || c.state === 'booked' || c.state === 'lesson'; }).length;
+    $('owCourtsSub').textContent = busy + ' / ' + d.courts.length + ' · ' + T.tablesOpen.replace('{n}', d.tables_open);
+    var icons = { playing: 'play', booked: 'calendar-check', lesson: 'graduation-cap', closed: 'construction', free: 'circle-check' };
+    d.courts.forEach(function (c) {
+      var card = el('div', 'ow-court ' + c.state);
+      card.appendChild(el('strong', null, c.name));
+      var st = el('span', 'st'); var ic = el('i', 'icon-' + icons[c.state]); ic.setAttribute('aria-hidden', 'true');
+      st.appendChild(ic); st.appendChild(document.createTextNode(T[c.state])); card.appendChild(st);
+      if (c.who) { var w = el('small'); w.appendChild(el('bdi', null, c.who)); card.appendChild(w); }
+      if (c.state === 'playing' && c.since) card.appendChild(el('small', 'ow-num', T.since.replace('{t}', c.since) + ' · ' + c.minutes + ' ' + T.min));
+      if (c.until && c.state !== 'free') card.appendChild(el('small', 'ow-num', T.until.replace('{t}', c.until)));
+      if (c.next) { var nx = el('small', 'ow-num', T.next.replace('{t}', c.next.time) + ' · '); nx.appendChild(el('bdi', null, T[c.next.who] || c.next.who)); card.appendChild(nx); }
+      else if (c.state === 'free') card.appendChild(el('small', null, T.freeAllNight));
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- busiest hours heat map ----------
+  function level(p) { return p <= 0 ? 0 : p < 20 ? 1 : p < 40 ? 2 : p < 60 ? 3 : p < 80 ? 4 : 5; }
+  function renderHeat(d) {
+    var h = d.heat, grid = $('owHeat'); grid.textContent = '';
+    var hours = h.hours, keep = [];
+    hours.forEach(function (hr, j) { if (h.grid.some(function (row) { return row[j] > 0; }) || keep.length) keep.push(j); });
+    while (keep.length && h.grid.every(function (row) { return row[keep[keep.length - 1]] === 0; })) keep.pop();
+    if (!keep.length) keep = hours.map(function (_, j) { return j; });
+    grid.style.gridTemplateColumns = 'auto repeat(' + keep.length + ', minmax(0, 1fr))';
+    var tip = tipBox(grid.parentNode), host = grid.parentNode;
+    grid.appendChild(el('span'));
+    keep.forEach(function (j, k) { grid.appendChild(el('span', 'cl ow-num', k % 3 === 0 ? String(hours[j]) : '')); });
+    var todayWd = d.today.weekday;
+    for (var wd = 0; wd < 7; wd++) {
+      grid.appendChild(el('span', 'rl' + (wd === todayWd ? ' today' : ''), T.wdShort[wd]));
+      keep.forEach(function (j) {
+        var day = wd, p = h.grid[wd][j], cell = el('span', 'c');
+        cell.style.background = 'var(--h' + level(p) + ')';
+        cell.tabIndex = 0; cell.setAttribute('role', 'gridcell');
+        var text = T.heatCell.replace('{day}', T.wd[day]).replace('{time}', hourLabel(hours[j])).replace('{p}', p);
+        cell.setAttribute('aria-label', text);
+        var showCell = function () {
+          tip.textContent = ''; tipLine(tip, null, p + '%', T.wd[day] + ' ' + hourLabel(hours[j]));
+          var r = cell.getBoundingClientRect(), hr = host.getBoundingClientRect();
+          placeTip(host, tip, r.left - hr.left + r.width / 2, r.top - hr.top);
+        };
+        cell.addEventListener('pointerenter', showCell); cell.addEventListener('pointerdown', showCell); cell.addEventListener('focus', showCell);
+        cell.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') tip.hidden = true; });
+        cell.addEventListener('blur', function () { tip.hidden = true; });
+        grid.appendChild(cell);
+      });
+    }
+    var sub = T.heatSub.replace('{n}', h.weeks);
+    if (h.best && h.best.pct) sub += ' ' + T.heatBest.replace('{day}', T.wd[h.best.weekday]).replace('{time}', hourLabel(h.best.hour)).replace('{p}', h.best.pct);
+    $('owHeatSub').textContent = sub;
+  }
+
+  // ---------- top sellers ----------
+  var topCat = null;
+  function renderTop(d) {
+    var tabs = $('owTabs'), list = $('owTop'), top = d.top;
+    if (topCat === null) { var drink = top.categories.filter(function (c) { return c.drink; })[0]; topCat = drink ? drink.id : 'all'; }
+    if (topCat !== 'all' && !top.categories.some(function (c) { return c.id === topCat; })) topCat = 'all';
+    tabs.textContent = '';
+    [{ id: 'all', name: T.all }].concat(top.categories).forEach(function (c) {
+      var b = el('button', 'ow-tab', c.name); b.type = 'button'; b.setAttribute('aria-pressed', String(c.id === topCat));
+      b.addEventListener('click', function () { topCat = c.id; renderTop(d); });
+      tabs.appendChild(b);
+    });
+    tabs.hidden = !top.categories.length;
+    list.textContent = '';
+    var rows = top.items.filter(function (r) { return topCat === 'all' || r.cat === topCat; }).slice(0, 6);
+    if (!rows.length) { list.appendChild(el('li', 'ow-empty', T.noSales)); return; }
+    var max = rows[0].qty || 1;
+    rows.forEach(function (r) {
+      var li = el('li'); li.appendChild(el('span', null, r.name));
+      li.appendChild(el('span', 'ow-num', r.qty + ' ' + T.sold + ' · ' + compact(r.money)));
+      var tr = el('div', 'track'), f = el('div', 'fill'); f.style.width = (r.qty / max * 100) + '%'; tr.appendChild(f); li.appendChild(tr);
+      list.appendChild(li);
+    });
+  }
+
+  // ---------- this week vs last week ----------
+  function renderWeek(d) {
+    var w = d.week, host = $('owWeek'); host.textContent = '';
+    var W = host.clientWidth || 340, H = 170, padL = 40, padR = 8, padT = 16, padB = 22;
+    var vals = w.this.daily.concat(w.last_daily).filter(function (v) { return v != null; });
+    var top = niceMax(Math.max.apply(null, vals.concat([1])));
+    var slot = (W - padL - padR) / 7, bw = Math.min(24, slot * 0.5);
+    var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); }, base = y(0);
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': $('owWeekH').textContent });
+    for (var g = 0, nt = ticks(top); g <= nt; g++) {
+      var gy = y(top * g / nt);
+      s.appendChild(svg('line', { x1: padL, x2: W - padR, y1: gy, y2: gy, stroke: g ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1 }));
+      var tl = svg('text', { x: padL - 6, y: gy + 3.5, 'text-anchor': 'end' }); tl.textContent = compact(top * g / nt); s.appendChild(tl);
+    }
+    var tip = tipBox(host);
+    for (var i = 0; i < 7; i++) (function (i) {
+      var cx = padL + slot * i + slot / 2, v = w.this.daily[i], lv = w.last_daily[i] || 0;
+      if (v) {
+        var hgt = Math.max(1, base - y(v)), r = Math.min(4, bw / 2, hgt);
+        s.appendChild(svg('path', { fill: 'var(--now)', d: 'M' + (cx - bw / 2) + ',' + base + 'V' + (base - hgt + r) +
+          'Q' + (cx - bw / 2) + ',' + (base - hgt) + ' ' + (cx - bw / 2 + r) + ',' + (base - hgt) + 'H' + (cx + bw / 2 - r) +
+          'Q' + (cx + bw / 2) + ',' + (base - hgt) + ' ' + (cx + bw / 2) + ',' + (base - hgt + r) + 'V' + base + 'Z' }));
+      }
+      if (lv) s.appendChild(svg('line', { x1: cx - bw / 2 - 5, x2: cx + bw / 2 + 5, y1: y(lv), y2: y(lv), stroke: 'var(--prev)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+      var xl = svg('text', { x: cx, y: H - 6, 'text-anchor': 'middle', style: i === w.days_so_far - 1 ? 'fill: var(--ink); font-weight: 500' : '' });
+      xl.textContent = T.wdShort[i]; s.appendChild(xl);
+      if (i === w.days_so_far - 1 && v) {
+        var ly = y(v) - 6; if (lv && Math.abs(ly - y(lv)) < 12) ly = Math.min(ly, y(lv)) - 8;
+        var vl = svg('text', { x: cx, y: ly, 'text-anchor': 'middle', style: 'fill: var(--ink); font-weight: 500; font-size: 11px' });
+        vl.textContent = compact(v); s.appendChild(vl);
+      }
+      var hit = svg('rect', { x: padL + slot * i, y: 0, width: slot, height: H, fill: 'transparent', tabindex: 0, style: 'outline: none' });
+      var show = function () {
+        tip.textContent = ''; tip.appendChild(el('div', 'lbl', T.wd[i]));
+        tipLine(tip, 'var(--now)', v == null ? '—' : fmt(v), T.thisWeek);
+        tipLine(tip, 'var(--prev)', fmt(lv), T.lastWeek);
+        placeTip(host, tip, cx * host.clientWidth / W, Math.min(y(v || 0), y(lv)) * host.clientWidth / W);
+      };
+      hit.addEventListener('pointerenter', show); hit.addEventListener('pointerdown', show); hit.addEventListener('focus', show);
+      hit.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') tip.hidden = true; });
+      hit.addEventListener('blur', function () { tip.hidden = true; });
+      s.appendChild(hit);
+    })(i);
+    host.appendChild(s);
+
+    var t = $('owKpis'); t.textContent = '';
+    var head = el('tr'); ['', T.thisWeek, T.lastWeek, ''].forEach(function (h) { head.appendChild(el('th', null, h)); });
+    var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
+    var body = el('tbody');
+    [[T.revenue, 'revenue', true], [T.bookings, 'bookings'], [T.courtHours, 'court_hours'], [T.bills, 'bills'], [T.avgBill, 'avg_bill', true], [T.lessonsK, 'lessons']]
+      .forEach(function (row) {
+        var a = w.this[row[1]], b = w.last_same[row[1]];
+        if (row[1] === 'lessons' && !a && !b) return;
+        var tr = el('tr'); tr.appendChild(el('td', null, row[0]));
+        tr.appendChild(el('td', null, row[2] ? compact(a) : fmt(a))); tr.appendChild(el('td', null, row[2] ? compact(b) : fmt(b)));
+        var dc = el('td', 'd'); dc.appendChild(delta(a, b)); tr.appendChild(dc);
+        body.appendChild(tr);
+      });
+    t.appendChild(body);
+  }
+
+  // ---------- live refresh ----------
+  function render(d) {
+    DATA = d;
+    renderToday(d); renderCurve(d); renderFeed(d); renderCourts(d); renderHeat(d); renderTop(d); renderWeek(d);
+    $('owUpdated').textContent = T.updated.replace('{t}', d.now);
+    $('owLive').classList.remove('is-stale');
+  }
+  var busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true; $('owLive').classList.add('is-busy');
+    fetch(API, { credentials: 'same-origin', headers: { 'Accept': 'application/json' }, alpSilent: true })
+      .then(function (r) { if (r.redirected || !r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { if (d && d.success) render(d); })
+      .catch(function () { $('owLive').classList.add('is-stale'); $('owUpdated').textContent = T.stale.replace('{t}', DATA.now); })
+      .then(function () { busy = false; $('owLive').classList.remove('is-busy'); });
+  }
+  render(DATA);
+  setInterval(function () { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  $('owRefresh').addEventListener('click', refresh);
+  // Phones fire resize when the address bar hides on scroll; only redraw when the width really changed.
+  var rw, lastW = $('owCurve').clientWidth;
+  window.addEventListener('resize', function () {
+    clearTimeout(rw);
+    rw = setTimeout(function () { var w = $('owCurve').clientWidth; if (w !== lastW) { lastW = w; renderCurve(DATA); renderWeek(DATA); } }, 150);
+  });
+  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.ow-chart')) document.querySelectorAll('.ow-tip').forEach(function (t) { t.hidden = true; }); });
+})();
+</script>
+</body>
+</html>
