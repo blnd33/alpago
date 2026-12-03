@@ -13,6 +13,7 @@ from app.models.pos_return import POSReturn, POSReturnItem
 from app.models.expense import Expense
 from app.models.coach import Coach
 from app.models.coach_training_request import CoachTrainingRequest
+from app.models.coach_lesson import CoachLesson
 from app.models.gaming_station import GamingStation
 from app.models.gaming_booking import GamingBooking
 from app.models.push_subscription import PushSubscription

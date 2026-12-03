@@ -66,6 +66,11 @@ class Settings(db.Model):
     loyalty_lounge_reward = db.Column(db.Integer, default=10000, nullable=False, server_default='10000')  # credit added
     member_online_booking = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
 
+    # Monthly PDF report emailed to the owner on the 1st of each month
+    monthly_report_on = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    report_emails = db.Column(db.String(300))            # comma-separated recipients
+    monthly_report_last = db.Column(db.String(7))        # 'YYYY-MM' of the last month sent
+
     # Products: alert when stock falls to this level (each product can override it)
     low_stock_threshold = db.Column(db.Integer, default=5, nullable=False, server_default='5')
 

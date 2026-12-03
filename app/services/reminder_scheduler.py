@@ -119,5 +119,16 @@ def start_scheduler(app):
         id='booking_reminders',
         replace_existing=True
     )
+    from app.services.monthly_report import run_scheduled
+    scheduler.add_job(
+        func=run_scheduled,
+        args=[app],
+        trigger='cron',
+        minute=7,                     # hourly; sends last month's report once, from 08:00 on the 1st
+        id='monthly_report',
+        replace_existing=True,
+        misfire_grace_time=1800,
+        coalesce=True,
+    )
     scheduler.start()
     return scheduler

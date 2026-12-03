@@ -1,0 +1,73 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ coach.name }} · {{ t('my_schedule') }}{% endblock %}
+{% block manifest %}{% endblock %}
+{% block extra_css %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+  .cs-day { margin-top: 26px; }
+  .cs-day > h2 { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; font-weight: 500; color: var(--alp-taupe-text); margin: 0 0 10px; }
+  [dir="rtl"] .cs-day > h2 { letter-spacing: 0; font-size: 14px; }
+  .cs-day.is-today > h2 { color: var(--alp-espresso); }
+  .cs-item { display: grid; grid-template-columns: 112px 1fr auto; gap: 14px; align-items: center; background: var(--alp-white);
+             border: 1px solid var(--alp-sand); border-inline-start: 3px solid var(--alp-espresso); padding: 12px 16px; margin-bottom: 8px; }
+  .cs-item.is-pending { border-inline-start-color: var(--alp-kummel); }
+  .cs-item.is-done { opacity: .6; }
+  .cs-time { font-family: var(--alp-font-display); font-size: 20px; font-weight: 300; }
+  .cs-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 12px; text-align: center; }
+  .cs-week div { background: var(--alp-white); border: 1px solid var(--alp-sand); padding: 8px 4px; }
+  .cs-week strong { display: block; font-weight: 500; margin-bottom: 4px; }
+  @media (max-width: 560px) { .cs-item { grid-template-columns: 1fr auto; } .cs-time { grid-column: 1 / -1; } .cs-week { grid-template-columns: repeat(4, 1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pub-hero mb-4">
+  <span class="alp-eyebrow">{{ t('my_schedule') }}</span>
+  <h1>{{ coach.name }}</h1>
+  <p>{{ t('coach_schedule_intro').replace('{n}', days|string) }}</p>
+</div>
+
+<section class="alp-stats mb-2" aria-label="{{ t('summary') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
+  <div class="pub-card py-3"><span class="alp-label">{{ t('lessons_coming') }}</span><div class="h3 mb-0 mt-1">{{ stats.upcoming }}</div></div>
+  <div class="pub-card py-3"><span class="alp-label">{{ t('lessons_done_month') }}</span><div class="h3 mb-0 mt-1">{{ stats.month_lessons }}</div></div>
+  <div class="pub-card py-3"><span class="alp-label">{{ t('hours_taught_month') }}</span><div class="h3 mb-0 mt-1">{{ stats.month_hours }}</div></div>
+</section>
+
+{% for d, items in by_day.items() %}
+<section class="cs-day {{ 'is-today' if d == today }}">
+  <h2>{% if d == today %}{{ t('today') }} · {% endif %}{{ t('weekday_' ~ d.weekday()) }} {{ d.day }}/{{ d.month }}</h2>
+  {% for x in items %}
+  <div class="cs-item {{ 'is-pending' if x.status == 'pending' }} {{ 'is-done' if x.status == 'completed' or x.is_past }}">
+    <div class="cs-time alp-num">{{ x.time_label }}</div>
+    <div>
+      <strong>{{ x.player_name }}</strong>{% if x.players > 1 %} · {{ x.players }} {{ t('players_short') }}{% endif %}
+      <div class="small alp-muted">
+        {% if x.court_name %}{{ x.court_name }}{% endif %}{% if x.level %} · {{ t('level_' ~ x.level) }}{% endif %}
+        {% if x.note %}<div>“{{ x.note }}”</div>{% endif %}
+      </div>
+    </div>
+    <div class="text-end">
+      {% if x.status == 'pending' %}<span class="alp-pill alp-pill--pending">{{ t('lesson_status_pending') }}</span>
+      {% elif x.status == 'completed' %}<span class="alp-pill alp-pill--completed">{{ t('lesson_status_completed') }}</span>{% endif %}
+      {% if x.player_phone and not x.is_past %}<div class="mt-1"><a class="small" href="tel:{{ x.player_phone }}" dir="ltr">{{ x.player_phone }}</a></div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<div class="pub-card text-center py-5 mt-4">
+  <i class="icon-calendar-days" style="font-size: 28px" aria-hidden="true"></i>
+  <p class="mt-3 mb-0 alp-muted">{{ t('coach_no_lessons') }}</p>
+</div>
+{% endfor %}
+
+<section class="cs-day mt-5">
+  <h2>{{ t('teaching_hours') }}</h2>
+  <div class="cs-week">
+    {% for d, hrs in weekly %}
+    <div><strong>{{ t('wd_short_' ~ d) }}</strong>{% if hrs %}{% for h in hrs %}<span class="alp-num">{{ h|hour }}</span>{{ '<br>'|safe if not loop.last }}{% endfor %}{% else %}<span class="alp-muted">—</span>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <p class="small alp-muted mt-3">{{ t('coach_hours_change') }}</p>
+</section>
+{% endblock %}

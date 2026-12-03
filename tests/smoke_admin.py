@@ -99,6 +99,16 @@ with app.app_context():
     db.session.add(split); db.session.flush()
     db.session.add_all([POSPayment(session_id=split.id, payer='A', method='cash', amount=30000),
                         POSPayment(session_id=split.id, payer='B', method='card', amount=10000)])
+    # Coach lessons: a coach teaching 17:00-20:00 every day, one pending online lesson
+    from app.models import Coach
+    from app.services import lesson_service
+    coach = Coach(name='Smoke Coach', bio='Smoke bio', takes_lessons=True, lesson_price=30000, phone='07501239999')
+    coach.set_weekly_hours({d: [17, 18, 19] for d in range(7)})
+    coach.ensure_token()
+    db.session.add(coach)
+    db.session.commit()
+    lesson = lesson_service.book(coach, soon, 18, 1, 'Smoke Player', '07501238888', level='beginner')
+    coach_id, coach_token, lesson_id, lesson_token = coach.id, coach.schedule_token, lesson.id, lesson.token
     db.session.commit()
     wl_token, series_id, tour_id, split_id = wl.token, series.id, tour.id, split.id
     tour_match_id = tour.matches[0].id
@@ -118,14 +128,19 @@ with app.app_context():
               f'/admin/recurring/{series_id}', f'/admin/tournaments/{tour_id}', f'/admin/tournaments/{tour_id}/edit',
               f'/pos/receipt/{split_id}', f'/admin/invoices/{split_id}', '/admin/waitlist?view=all',
               '/waitlist', f'/waitlist/{wl_token}', '/tournaments', f'/tournaments/{tour_id}',
-              '/admin/api/live-dashboard', '/admin/dashboard/live-data', '/', '/sw.js', '/robots.txt', '/nope-404']
+              '/admin/api/live-dashboard', '/admin/dashboard/live-data', '/', '/sw.js', '/robots.txt', '/nope-404',
+              f'/admin/coaches/{coach_id}/lessons', '/admin/lessons?view=pending', '/admin/lessons?view=past',
+              '/admin/lessons?view=unpaid', f'/admin/lessons?coach_id={coach_id}',
+              f'/admin/lessons/api/slots?coach_id={coach_id}&day={soon}&hours=2', '/admin/reports/monthly.pdf?month=2026-11',
+              '/coaches', f'/coaches?coach_id={coach_id}', f'/lessons/{lesson_token}', f'/coach/{coach_token}',
+              f'/api/coaches/{coach_id}/slots?day={soon}&hours=1', '/coach/not-a-token', '/training']
 
 with app.test_client() as c:
     with c.session_transaction() as sess_tx:
         sess_tx['_user_id'] = str(admin_id)
         sess_tx['_fresh'] = True
     for url in sorted(set(pages)):
-        check(c, url, expect=(200, 302) if url != '/nope-404' else (404,), label='[admin] ')
+        check(c, url, expect=(404,) if url in ('/nope-404', '/coach/not-a-token') else (200, 302), label='[admin] ')
 
 # Same pages in Arabic and Kurdish (exercises the L()/t() translation paths and RTL templates)
 for lang in ('ar', 'ku'):
@@ -135,7 +150,7 @@ for lang in ('ar', 'ku'):
             sess_tx['_fresh'] = True
             sess_tx['lang'] = lang
         for url in sorted(set(pages)):
-            if url.startswith(('/admin', '/pos', '/waitlist', '/tournaments')):
+            if url.startswith(('/admin', '/pos', '/waitlist', '/tournaments', '/coaches', '/lessons/', f'/coach/{coach_token}')):
                 check(c, url, expect=(200, 302), label=f'[admin-{lang}] ')
 
 with app.test_client() as c:
@@ -389,6 +404,139 @@ with app.test_client() as c:
     c.post('/pos/cards/sell', data={'name': 'Counter Smoke', 'phone': '07501112233', 'plan_id': '', 'paid_method': 'cash'})
     with app.app_context():
         expect(Member.query.filter_by(phone='07501112233').count() == 1, '[cards] card sold at the POS')
+
+# Coach lessons: online booking holds a court, no double booking, staff actions, guest cancel,
+# coach schedule, module switch; then the monthly report (numbers, PDF, scheduled email).
+with app.test_client() as c:
+    from app.models import CoachLesson, CourtBlock as CB
+    from app.services.slots import slot_problem
+    day2 = date.today() + timedelta(days=3)
+    r = c.get(f'/api/coaches/{coach_id}/slots?day={day2}&hours=1').get_json()
+    expect(r['success'] and [x['hour'] for x in r['slots']] == [17, 18, 19], '[lessons] public slots follow the coach hours')
+    r = c.post('/coaches/book', data={'coach_id': coach_id, 'day': day2.isoformat(), 'hour': 17, 'hours': 2,
+                                      'name': 'Lesson Guest', 'phone': '0750 444 5566', 'level': 'intermediate'})
+    expect(r.status_code == 302 and '/lessons/' in r.headers.get('Location', ''), '[lessons] guest books a 2-hour lesson')
+    with app.app_context():
+        lg = CoachLesson.query.filter_by(player_name='Lesson Guest').first()
+        lg_id, lg_token = lg.id, lg.token
+        expect(lg.status == 'pending' and lg.price == 60000 and lg.court_block is not None
+               and lg.court_block.kind == 'lesson', '[lessons] pending, priced per hour, court held')
+        expect(slot_problem(lg.stadium_id, lg.start_at, 1) is not None, '[lessons] the held court is not bookable')
+    r = c.get(f'/api/coaches/{coach_id}/slots?day={day2}&hours=1').get_json()
+    expect([x['hour'] for x in r['slots']] == [19], '[lessons] the coach cannot be double-booked')
+    r = c.post('/coaches/book', data={'coach_id': coach_id, 'day': day2.isoformat(), 'hour': 18, 'hours': 1,
+                                      'name': 'Clash', 'phone': '07500000001'})
+    with app.app_context():
+        expect(CoachLesson.query.filter_by(player_name='Clash').count() == 0, '[lessons] clashing request refused')
+    r = c.post('/coaches/book', data={'coach_id': coach_id, 'day': day2.isoformat(), 'hour': 21, 'hours': 1,
+                                      'name': 'Off Hours', 'phone': '07500000002'})
+    with app.app_context():
+        expect(CoachLesson.query.filter_by(player_name='Off Hours').count() == 0, '[lessons] outside teaching hours refused')
+    page = c.get(f'/lessons/{lg_token}')
+    expect(page.status_code == 200 and 'no-store' in page.headers.get('Cache-Control', ''), '[lessons] status page private')
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    c.post(f'/admin/lessons/{lg_id}/status', data={'action': 'confirm'})
+    c.post(f'/admin/lessons/{lg_id}/paid', data={'amount': '60000', 'method': 'card'})
+    with app.app_context():
+        lg = db.session.get(CoachLesson, lg_id)
+        expect(lg.status == 'confirmed' and lg.paid_amount == 60000 and lg.paid_method == 'card', '[lessons] confirm and take payment')
+    body = c.get(f'/coach/{coach_token}').get_data(as_text=True)
+    expect('Lesson Guest' in body and 'Smoke Player' in body, '[lessons] coach schedule lists their lessons')
+    rep = c.get('/admin/reports').get_data(as_text=True)
+    expect('60,000' in rep, '[lessons] reports count paid lesson money')
+    # staff booking outside the weekly hours, on a chosen court
+    c.post('/admin/lessons', data={'coach_id': coach_id, 'day': day2.isoformat(), 'hour': 21, 'hours': 1, 'name': 'Staff Booked',
+                                   'phone': '07500000003', 'any_time': '1', 'stadium_id': 2, 'price': '25000'})
+    with app.app_context():
+        sb = CoachLesson.query.filter_by(player_name='Staff Booked').first()
+        expect(sb is not None and sb.status == 'confirmed' and sb.stadium_id == 2 and sb.price == 25000,
+               '[lessons] staff books any time on a chosen court')
+        sb_id = sb.id
+    c.post(f'/admin/lessons/{sb_id}/status', data={'action': 'cancel', 'reason': 'Smoke'})
+    with app.app_context():
+        sb = db.session.get(CoachLesson, sb_id)
+        expect(sb.status == 'cancelled' and CB.query.filter_by(lesson_id=sb_id).count() == 0, '[lessons] cancel frees the court')
+    # lesson court blocks are not shown or removable as closures
+    with app.app_context():
+        blk = CB.query.filter_by(lesson_id=lg_id).first().id
+    c.post(f'/admin/court-closures/{blk}/delete')
+    with app.app_context():
+        expect(db.session.get(CB, blk) is not None, '[lessons] a lesson hold cannot be reopened from closures')
+    # coach settings: save hours from the grid
+    form = {'takes_lessons': '1', 'lesson_price': '35000', 'phone': '07501239999', 'h_0_16': '1', 'h_0_17': '1'}
+    c.post(f'/admin/coaches/{coach_id}/lessons', data=form)
+    with app.app_context():
+        co = db.session.get(Coach, coach_id)
+        expect(co.hours_for(0) == [16, 17] and co.hours_for(1) == [] and co.lesson_price == 35000, '[lessons] coach hours saved')
+        co.set_weekly_hours({d: [17, 18, 19] for d in range(7)})
+        db.session.commit()
+
+with app.test_client() as c:  # guest cancels their own lesson
+    c.post(f'/lessons/{lg_token}/cancel')
+    with app.app_context():
+        expect(db.session.get(CoachLesson, lg_id).status == 'cancelled', '[lessons] guest cancels online')
+
+with app.app_context():
+    s = Settings.query.first()
+    s.module_training = False
+    db.session.commit()
+with app.test_client() as c:
+    expect(c.get('/coaches').status_code == 404 and c.get(f'/coach/{coach_token}').status_code == 404,
+           '[lessons] Training module off hides the lesson pages')
+with app.app_context():
+    s = Settings.query.first()
+    s.module_training = True
+    db.session.commit()
+
+# Monthly report
+import smtplib  # noqa: E402
+from app.services import monthly_report as mr  # noqa: E402
+mail_out = []
+
+
+class _FakeSMTP:
+    def __init__(self, *a, **k): pass
+    def ehlo(self): pass
+    def has_extn(self, n): return False
+    def login(self, *a): pass
+    def send_message(self, m): mail_out.append(m)
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+
+
+with app.app_context():
+    y, m = date.today().year, date.today().month
+    data = mr.collect(y, m)
+    expect(data['sources']['lessons'] >= 60000 and len(data['daily']) >= 28, '[report] month numbers include lessons')
+    pdf = mr.build_pdf(data)
+    expect(pdf[:5] == b'%PDF-' and len(pdf) > 5000, '[report] PDF builds')
+smtplib.SMTP = _FakeSMTP
+os.environ.update(SMTP_HOST='smtp.smoke.test', SMTP_FROM='reports@alpago.test')
+with app.app_context():
+    s = Settings.query.first()
+    s.monthly_report_on, s.report_emails, s.monthly_report_last = True, 'owner@alpago.test', None
+    db.session.commit()
+first_of_next = (date.today().replace(day=28) + timedelta(days=4)).replace(day=1)
+mr.run_scheduled(app, now=datetime.combine(first_of_next, time(9, 7)))
+mr.run_scheduled(app, now=datetime.combine(first_of_next, time(10, 7)))
+expect(len(mail_out) == 1 and mail_out[0]['To'] == 'owner@alpago.test', '[report] scheduled email sent once')
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    c.post('/admin/settings', data={'report_section': '1', 'report_emails': 'a@x.test; bad, b@x.test'})
+    with app.app_context():
+        s = Settings.query.first()
+        expect(s.report_emails == 'a@x.test, b@x.test' and not s.monthly_report_on, '[report] settings save recipients and switch')
+    c.post('/admin/reports/monthly/send?month=2026-11')
+    expect(len(mail_out) == 2 and mail_out[1]['To'] == 'a@x.test, b@x.test', '[report] email it now')
+    r = c.get('/admin/reports/monthly.pdf?month=2026-11&download=1')
+    expect(r.mimetype == 'application/pdf' and 'attachment' in r.headers.get('Content-Disposition', ''), '[report] download')
+os.environ.pop('SMTP_HOST', None)
 
 with app.test_client() as c:  # staff with POS access only can still use the counter screen
     with c.session_transaction() as sess_tx:

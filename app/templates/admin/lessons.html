@@ -1,0 +1,228 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('coach_lessons') }}{% endblock %}
+
+{% block content %}
+{% set pill = {'pending': 'pending', 'confirmed': 'confirmed', 'completed': 'completed', 'cancelled': 'cancelled', 'no_show': 'danger'} %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
+    <h1>{{ t('coach_lessons') }}</h1>
+    <p>{{ t('lessons_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-secondary" href="{{ url_for('public.coach_lessons') }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('lessons_public_page') }}</a>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#lessonModal" {% if not coaches %}disabled{% endif %}><i class="icon-calendar-plus"></i> {{ t('book_lesson') }}</button>
+  </div>
+</header>
+
+<section class="alp-stats" aria-label="{{ t('summary') }}">
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('lessons_waiting') }}</div><div class="alp-stat__value">{{ stats.pending }}</div>
+    <div class="alp-stat__meta"><a href="{{ url_for('admin.lessons', view='pending') }}">{{ t('lessons_review') }} →</a></div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('lessons_next_7') }}</div><div class="alp-stat__value">{{ stats.week }}</div>
+    <div class="alp-stat__meta">{{ t('lessons_next_7_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('lesson_money_month') }}</div><div class="alp-stat__value"><span>{{ stats.month_paid|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('lesson_money_month_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('lessons_unpaid') }}</div><div class="alp-stat__value">{{ stats.unpaid }}</div>
+    <div class="alp-stat__meta"><a href="{{ url_for('admin.lessons', view='unpaid') }}">{{ t('lessons_unpaid_meta') }} →</a></div></div>
+</section>
+
+<form class="d-flex flex-wrap gap-2 align-items-center my-4" method="get">
+  {% for key in ('upcoming', 'pending', 'today', 'unpaid', 'past') %}
+  <a class="btn btn-sm {{ 'btn-primary' if view == key else 'btn-outline-secondary' }}" href="{{ url_for('admin.lessons', view=key, coach_id=coach_id or None) }}">{{ t('lessons_view_' ~ key) }}</a>
+  {% endfor %}
+  <input type="hidden" name="view" value="{{ view }}">
+  <label class="visually-hidden" for="fcoach">{{ t('coach') }}</label>
+  <select id="fcoach" name="coach_id" class="form-select form-select-sm ms-auto" style="max-width: 220px" onchange="this.form.submit()">
+    <option value="">{{ t('all_coaches') }}</option>
+    {% for c in coaches %}<option value="{{ c.id }}" {{ 'selected' if coach_id == c.id }}>{{ c.name }}</option>{% endfor %}
+  </select>
+</form>
+
+{% if not coaches|selectattr('takes_lessons')|list %}
+<div class="alert alert-info d-flex gap-2 align-items-start">
+  <i class="icon-graduation-cap mt-1"></i>
+  <div>{{ t('lessons_setup_hint') }} <a href="{{ url_for('admin.manage_coaches') }}">{{ t('coaches') }} →</a></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>{{ t('when') }}</th><th>{{ t('player') }}</th><th>{{ t('coach') }}</th><th class="text-end">{{ t('price') }}</th><th>{{ t('status') }}</th><th class="text-end">{{ t('actions') }}</th></tr></thead>
+      <tbody>
+      {% for x in lessons %}
+        <tr>
+          <td class="alp-num">{{ x.day.strftime('%a %d %b') }}<div class="small alp-muted">{{ x.time_label }}{% if x.court_name %} · {{ x.court_name }}{% endif %}</div></td>
+          <td>{{ x.player_name }}<div class="small alp-muted"><bdi>{{ x.player_phone }}</bdi>{% if x.players > 1 %} · {{ x.players }} {{ t('players_short') }}{% endif %}{% if x.level %} · {{ t('level_' ~ x.level) }}{% endif %}</div>
+            {% if x.note %}<div class="small alp-muted text-truncate" style="max-width: 260px" title="{{ x.note }}">“{{ x.note }}”</div>{% endif %}</td>
+          <td>{{ x.coach.name }}<div class="small alp-muted alp-num">{{ x.code }}{% if x.source == 'website' %} · {{ t('online') }}{% endif %}</div></td>
+          <td class="text-end alp-num">{{ x.price|iqd }}
+            {% if x.is_paid %}<div class="small"><span class="alp-pill alp-pill--paid">{{ t('paid') }} · {{ t(x.paid_method) }}</span></div>{% endif %}</td>
+          <td><span class="alp-pill alp-pill--{{ pill[x.status] }}">{{ t('lesson_status_' ~ x.status) }}</span>
+            {% if x.status == 'cancelled' and x.cancel_reason %}<div class="small alp-muted">{{ x.cancel_reason }}</div>{% endif %}</td>
+          <td class="text-end">
+            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+              {% if x.status == 'pending' %}
+              <form method="post" action="{{ url_for('admin.lesson_status', lesson_id=x.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="btn btn-sm btn-primary" name="action" value="confirm"><i class="icon-check"></i> {{ t('confirm') }}</button>
+              </form>
+              {% endif %}
+              {% if x.status != 'cancelled' and wa[x.id] %}
+              <a class="btn btn-sm btn-outline-secondary" href="{{ wa[x.id] }}" target="_blank" rel="noopener" title="{{ t('send_whatsapp') }}"><i class="icon-message-circle"></i><span class="visually-hidden">{{ t('send_whatsapp') }}</span></a>
+              {% endif %}
+              <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ t('more') }}"><i class="icon-ellipsis"></i></button>
+                <div class="dropdown-menu dropdown-menu-end p-2" style="min-width: 240px">
+                  {% if x.status != 'cancelled' %}
+                  <form method="post" action="{{ url_for('admin.lesson_paid', lesson_id=x.id) }}" class="mb-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                    <label class="form-label small mb-1" for="amt{{ x.id }}">{{ t('amount_received') }}</label>
+                    <div class="input-group input-group-sm">
+                      <input id="amt{{ x.id }}" name="amount" type="number" min="0" step="250" class="form-control" value="{{ x.paid_amount if x.is_paid else x.price }}">
+                      <select name="method" class="form-select" style="max-width: 90px" aria-label="{{ t('payment_method') }}"><option value="cash" {{ 'selected' if x.paid_method != 'card' }}>{{ t('cash') }}</option><option value="card" {{ 'selected' if x.paid_method == 'card' }}>{{ t('card') }}</option></select>
+                      <button class="btn btn-primary" type="submit"><i class="icon-wallet"></i></button>
+                    </div>
+                  </form>
+                  {% endif %}
+                  {% if x.status in ('pending', 'confirmed', 'completed', 'no_show') and x.is_past %}
+                  <form method="post" action="{{ url_for('admin.lesson_status', lesson_id=x.id) }}" class="d-flex gap-1 mb-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                    <button class="btn btn-sm btn-outline-secondary flex-fill" name="action" value="completed" {{ 'disabled' if x.status == 'completed' }}>{{ t('lesson_done') }}</button>
+                    <button class="btn btn-sm btn-outline-secondary flex-fill" name="action" value="no_show" {{ 'disabled' if x.status == 'no_show' }}>{{ t('lesson_no_show') }}</button>
+                  </form>
+                  {% endif %}
+                  {% if x.is_active %}
+                  <form method="post" action="{{ url_for('admin.lesson_status', lesson_id=x.id) }}"
+                        data-alp-confirm="{{ t('lesson_cancel_confirm') }}" data-alp-ok="{{ t('cancel_lesson') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                    <input type="hidden" name="action" value="cancel">
+                    <label class="form-label small mb-1" for="why{{ x.id }}">{{ t('reason') }}</label>
+                    <div class="input-group input-group-sm">
+                      <input id="why{{ x.id }}" name="reason" class="form-control" maxlength="200" placeholder="{{ t('optional') }}">
+                      <button class="btn btn-outline-danger" type="submit">{{ t('cancel_lesson') }}</button>
+                    </div>
+                  </form>
+                  {% endif %}
+                  {% if not x.is_active and x.status == 'cancelled' %}<span class="small alp-muted">{{ t('lesson_cancelled_note') }}</span>{% endif %}
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6"><div class="alp-empty"><i class="icon-graduation-cap"></i>{{ t('no_lessons') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ---- Book a lesson (staff) ---- #}
+<div class="modal fade" id="lessonModal" tabindex="-1" aria-labelledby="lessonTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="post" action="{{ url_for('admin.lesson_create') }}" id="lessonForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title" id="lessonTitle">{{ t('book_lesson') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label" for="l-coach">{{ t('coach') }}</label>
+            <select id="l-coach" name="coach_id" class="form-select" required>
+              {% for c in coaches %}<option value="{{ c.id }}" data-price="{{ c.lesson_price or 0 }}" {{ 'selected' if coach_id == c.id }}>{{ c.name }}{% if not c.takes_lessons %} ({{ t('not_online') }}){% endif %}</option>{% endfor %}
+            </select></div>
+          <div class="col-sm-3"><label class="form-label" for="l-day">{{ t('date') }}</label>
+            <input id="l-day" name="day" type="date" class="form-control" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}" required></div>
+          <div class="col-sm-3"><label class="form-label" for="l-hours">{{ t('duration') }}</label>
+            <select id="l-hours" name="hours" class="form-select"><option value="1">1 {{ t('hour_short') }}</option><option value="2">2 {{ t('hours_short') }}</option></select></div>
+
+          <div class="col-12">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="l-any" name="any_time" value="1">
+              <label class="form-check-label" for="l-any">{{ t('lesson_any_time') }}</label>
+            </div>
+            <div id="l-slots" class="d-flex flex-wrap gap-2" role="radiogroup" aria-label="{{ t('time') }}" aria-live="polite"></div>
+            <select id="l-hour" name="hour" class="form-select mt-2" hidden aria-label="{{ t('time') }}">
+              {% for h in hours %}<option value="{{ h }}">{{ h|hour }}</option>{% endfor %}
+            </select>
+            <div class="form-text" id="l-slot-info"></div>
+          </div>
+
+          <div class="col-sm-6"><label class="form-label" for="l-court">{{ t('court') }}</label>
+            <select id="l-court" name="stadium_id" class="form-select">
+              <option value="">{{ t('any_free_court') }}</option>
+              {% for c in courts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-sm-6"><label class="form-label" for="l-price">{{ t('price') }} (IQD)</label>
+            <input id="l-price" name="price" type="number" min="0" step="250" class="form-control">
+            <div class="form-text">{{ t('lesson_price_hint') }}</div></div>
+          <div class="col-sm-6"><label class="form-label" for="l-name">{{ t('player_name') }}</label>
+            <input id="l-name" name="name" class="form-control" maxlength="100" required></div>
+          <div class="col-sm-6"><label class="form-label" for="l-phone">{{ t('phone') }}</label>
+            <input id="l-phone" name="phone" type="tel" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+          <div class="col-sm-4"><label class="form-label" for="l-players">{{ t('players') }}</label>
+            <select id="l-players" name="players" class="form-select">{% for n in range(1, 5) %}<option>{{ n }}</option>{% endfor %}</select></div>
+          <div class="col-sm-8"><label class="form-label" for="l-level">{{ t('level') }}</label>
+            <select id="l-level" name="level" class="form-select"><option value="">—</option>
+              {% for lv in ('beginner', 'intermediate', 'advanced') %}<option value="{{ lv }}">{{ t('level_' ~ lv) }}</option>{% endfor %}</select></div>
+          <div class="col-12"><label class="form-label" for="l-note">{{ t('note') }}</label>
+            <input id="l-note" name="note" class="form-control" maxlength="300"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ t('close') }}</button>
+        <button type="submit" class="btn btn-primary" id="l-submit"><i class="icon-calendar-check"></i> {{ t('book_lesson') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var coach = $('l-coach'), day = $('l-day'), hours = $('l-hours'), any = $('l-any'), slots = $('l-slots'),
+      hourSel = $('l-hour'), info = $('l-slot-info'), price = $('l-price'), submit = $('l-submit');
+  if (!coach) return;
+  var T = { none: {{ t('lesson_no_slots')|tojson }}, off: {{ t('lesson_coach_off')|tojson }}, any: {{ t('lesson_any_hint')|tojson }} };
+  var picked = null;
+
+  function setPrice() {
+    var opt = coach.options[coach.selectedIndex];
+    price.value = (+(opt && opt.dataset.price) || 0) * (+hours.value || 1);
+  }
+  function load() {
+    setPrice();
+    if (any.checked) {
+      slots.innerHTML = ''; hourSel.hidden = false; hourSel.disabled = false; info.textContent = T.any; submit.disabled = false;
+      return;
+    }
+    hourSel.hidden = true; hourSel.disabled = true; picked = null; submit.disabled = true;
+    slots.innerHTML = '<span class="small alp-muted"><i class="icon-spin"></i></span>';
+    fetch('{{ url_for('admin.lesson_slots') }}?coach_id=' + coach.value + '&day=' + day.value + '&hours=' + hours.value)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        slots.innerHTML = '';
+        if (!d.teaching || !d.teaching.length) { info.textContent = T.off; return; }
+        if (!d.slots.length) { info.textContent = T.none; return; }
+        info.textContent = '';
+        d.slots.forEach(function (s) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary'; b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', 'false'); b.textContent = s.label; b.title = s.court;
+          b.addEventListener('click', function () {
+            slots.querySelectorAll('button').forEach(function (x) { x.classList.remove('btn-primary'); x.classList.add('btn-outline-secondary'); x.setAttribute('aria-checked', 'false'); });
+            b.classList.remove('btn-outline-secondary'); b.classList.add('btn-primary'); b.setAttribute('aria-checked', 'true');
+            picked = s.hour; hourSel.value = s.hour; hourSel.disabled = false; submit.disabled = false; info.textContent = s.court;
+          });
+          slots.appendChild(b);
+        });
+      })
+      .catch(function () { slots.innerHTML = ''; info.textContent = T.none; });
+  }
+  [coach, day, hours, any].forEach(function (el) { el.addEventListener('change', load); });
+  $('lessonModal').addEventListener('show.bs.modal', load);
+})();
+</script>
+{% endblock %}

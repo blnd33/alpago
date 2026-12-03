@@ -1,0 +1,144 @@
+"""Public coach lessons: pick a coach and a time, follow the request, and each
+coach's private schedule link (/coach/<token>).
+
+Endpoints live on the public blueprint as public.coach* and public.lesson*, so
+the Training module switch turns all of them off together.
+"""
+from datetime import date, datetime, timedelta
+
+from flask import render_template, request, redirect, url_for, flash, jsonify, abort, make_response
+
+from app import db
+from app.models.coach import Coach
+from app.models.coach_lesson import CoachLesson
+from app.routes.public_ops import public_bp, _day
+from app.services import lesson_service as ls
+from app.utils.hours import venue_hours
+from app.utils.rate_limit import rate_limit
+
+GUEST_CANCEL_HOURS = 3     # guests can cancel online until this many hours before the lesson
+SCHEDULE_DAYS = 14         # days shown on the coach's private schedule
+
+
+def _int(v, default=None):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _private(resp):
+    """Pages reached by a secret link: never cached or indexed."""
+    resp = make_response(resp)
+    resp.headers['Cache-Control'] = 'no-store'
+    resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    resp.headers['Referrer-Policy'] = 'no-referrer'
+    return resp
+
+
+@public_bp.route('/coaches')
+def coach_lessons():
+    coaches = ls.bookable_coaches()
+    chosen = None
+    if request.args.get('coach_id'):
+        chosen = next((c for c in coaches if c.id == _int(request.args.get('coach_id'))), None)
+    if chosen is None and len(coaches) == 1:
+        chosen = coaches[0]
+    days = {c.id: [(d.isoformat(), d.weekday()) for d in ls.upcoming_days(c)] for c in coaches}
+    return render_template('public/coaches.html', coaches=coaches, chosen=chosen, days=days,
+                           max_hours=ls.MAX_HOURS, prefill_day=request.args.get('day') or '')
+
+
+@public_bp.route('/api/coaches/<int:coach_id>/slots')
+@rate_limit(limit=90, per_seconds=60, scope='coach_slots')
+def coach_slots(coach_id):
+    coach = db.session.get(Coach, coach_id)
+    day = _day(request.args.get('day'))
+    if not coach or not coach.bookable or not day or day < date.today() \
+            or day > date.today() + timedelta(days=ls.BOOK_AHEAD_DAYS):
+        return jsonify({'success': False, 'slots': []})
+    hours = max(1, min(ls.MAX_HOURS, _int(request.args.get('hours'), 1)))
+    starts = ls.lesson_starts(coach, day, hours)
+    return jsonify({'success': True, 'price': (coach.lesson_price or 0) * hours,
+                    'slots': [{'hour': h, 'label': f'{st:%H:%M}', 'end': f'{st + timedelta(hours=hours):%H:%M}'}
+                              for h, st, _court in starts]})
+
+
+@public_bp.route('/coaches/book', methods=['POST'])
+@rate_limit(limit=6, per_seconds=600, scope='coach_book')
+def coach_book():
+    f = request.form
+    coach = db.session.get(Coach, _int(f.get('coach_id'), 0))
+    if (f.get('website') or '').strip():          # honeypot: bots fill every field
+        return redirect(url_for('public.coach_lessons'))
+    try:
+        lesson = ls.book(coach, _day(f.get('day')), f.get('hour'), _int(f.get('hours'), 1), f.get('name'),
+                         f.get('phone'), players=_int(f.get('players'), 1), level=f.get('level'), note=f.get('note'))
+    except ls.LessonError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('public.coach_lessons', coach_id=f.get('coach_id') or None, day=f.get('day') or None))
+    return redirect(url_for('public.lesson_status', token=lesson.token, new=1))
+
+
+def _lesson_or_404(token):
+    lesson = CoachLesson.query.filter_by(token=token).first()
+    if not lesson:
+        abort(404)
+    return lesson
+
+
+def _guest_can_cancel(lesson):
+    return lesson.is_active and lesson.start_at - datetime.now() >= timedelta(hours=GUEST_CANCEL_HOURS)
+
+
+@public_bp.route('/lessons/<token>')
+def lesson_status(token):
+    lesson = _lesson_or_404(token)
+    return _private(render_template('public/lesson_status.html', lesson=lesson, is_new=request.args.get('new') == '1',
+                                    can_cancel=_guest_can_cancel(lesson), cancel_hours=GUEST_CANCEL_HOURS,
+                                    venue_wa=ls.wa_number(ls.settings().whatsapp or ls.settings().phone)))
+
+
+@public_bp.route('/lessons/<token>/cancel', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='lesson_cancel')
+def lesson_cancel(token):
+    lesson = _lesson_or_404(token)
+    if not _guest_can_cancel(lesson):
+        flash(f'Lessons can be cancelled online until {GUEST_CANCEL_HOURS} hours before they start. '
+              f'Please message us on WhatsApp.', 'warning')
+        return redirect(url_for('public.lesson_status', token=token))
+    ls.cancel(lesson, 'Cancelled by the player')
+    try:
+        from app.services.notify import notify_admins
+        notify_admins(title='Lesson cancelled by player',
+                      message=f'{lesson.player_name} · {lesson.coach.name} · {lesson.day:%d %b} {lesson.start_at:%H:%M}',
+                      url='/admin/lessons', ntype='lesson_request')
+    except Exception as exc:
+        print('Notify error:', exc)
+    flash('Your lesson is cancelled.', 'success')
+    return redirect(url_for('public.lesson_status', token=token))
+
+
+@public_bp.route('/coach/<token>')
+def coach_schedule(token):
+    coach = Coach.query.filter_by(schedule_token=token).first()
+    if not coach or not token:
+        abort(404)
+    today = date.today()
+    rows = coach.lessons.filter(CoachLesson.status.in_(('pending', 'confirmed', 'completed')),
+                                CoachLesson.day >= today - timedelta(days=1),
+                                CoachLesson.day < today + timedelta(days=SCHEDULE_DAYS)) \
+        .order_by(CoachLesson.start_at).all()
+    by_day = {}
+    for x in rows:
+        if x.day >= today:
+            by_day.setdefault(x.day, []).append(x)
+    order = venue_hours(ls.settings())
+    month_start = today.replace(day=1)
+    month_lessons = coach.lessons.filter(CoachLesson.status == 'completed', CoachLesson.day >= month_start).all()
+    stats = {'month_lessons': len(month_lessons), 'month_hours': sum(x.hours for x in month_lessons),
+             'upcoming': sum(1 for x in rows if x.is_active and x.start_at >= datetime.now())}
+    return _private(render_template('public/coach_schedule.html', coach=coach, by_day=by_day, today=today,
+                                    stats=stats, days=SCHEDULE_DAYS,
+                                    weekly=[(d, [h for h in order if h in coach.hours_for(d)]) for d in range(7)]))

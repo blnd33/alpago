@@ -1,0 +1,222 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('coach_lessons') }}{% endblock %}
+{% block description %}{{ t('lessons_public_intro') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .lc-coaches { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .lc-coach { position: relative; display: flex; gap: 14px; align-items: center; background: var(--alp-white); border: 1px solid var(--alp-sand);
+              padding: 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .lc-coach input { position: absolute; opacity: 0; pointer-events: none; }
+  .lc-coach img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .lc-coach strong { display: block; font-weight: 500; font-size: 17px; }
+  .lc-coach small { color: var(--alp-taupe-text); }
+  .lc-coach:hover { border-color: var(--alp-taupe); }
+  .lc-coach:has(input:checked) { border-color: var(--alp-espresso); box-shadow: inset 0 0 0 1px var(--alp-espresso); }
+  .lc-coach:has(input:focus-visible) { outline: 2px solid var(--alp-kummel); outline-offset: 2px; }
+  .lc-bio { color: var(--alp-taupe-text); font-size: 15px; margin: 14px 0 0; max-width: 62ch; }
+  .lc-step { margin-top: 30px; }
+  .lc-step > h2 { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; font-weight: 500; color: var(--alp-taupe-text); margin: 0 0 12px; }
+  [dir="rtl"] .lc-step > h2 { letter-spacing: 0; font-size: 14px; }
+  .lc-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+  .lc-chips.is-wrap { flex-wrap: wrap; overflow: visible; }
+  .lc-chip { flex: 0 0 auto; border: 1px solid var(--alp-sand); background: var(--alp-white); color: var(--alp-espresso);
+             padding: 9px 14px; min-width: 64px; text-align: center; font-size: 14px; line-height: 1.25; cursor: pointer; }
+  .lc-chip small { display: block; font-size: 11px; color: var(--alp-taupe-text); text-transform: uppercase; letter-spacing: .08em; }
+  .lc-chip:hover { border-color: var(--alp-taupe); }
+  .lc-chip[aria-checked="true"] { background: var(--alp-espresso); border-color: var(--alp-espresso); color: var(--alp-ivory); }
+  .lc-chip[aria-checked="true"] small { color: var(--alp-ivory-muted, #d9cfc2); }
+  .lc-chip:focus-visible { outline: 2px solid var(--alp-kummel); outline-offset: 2px; }
+  .lc-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+            border-top: 1px solid var(--alp-sand); margin-top: 22px; padding-top: 16px; }
+  .lc-sum strong { font-family: var(--alp-font-display); font-size: 28px; font-weight: 300; }
+  .lc-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pub-hero mb-4">
+  <span class="alp-eyebrow">{{ t('coach_lessons') }}</span>
+  <h1>{{ t('lessons_public_title') }}</h1>
+  <p>{{ t('lessons_public_intro') }}</p>
+</div>
+
+{% if not coaches %}
+  <div class="pub-card text-center py-5">
+    <i class="icon-graduation-cap" style="font-size: 32px" aria-hidden="true"></i>
+    <h2 class="h4 mt-3">{{ t('lessons_none_title') }}</h2>
+    <p class="alp-muted mb-0">{{ t('lessons_none_body') }}</p>
+  </div>
+{% else %}
+<form method="post" action="{{ url_for('public.coach_book') }}" id="lessonForm" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="day" id="f-day">
+  <input type="hidden" name="hour" id="f-hour">
+
+  <section class="lc-step" aria-labelledby="st1">
+    <h2 id="st1">1 · {{ t('choose_coach') }}</h2>
+    <div class="lc-coaches" role="radiogroup" aria-labelledby="st1">
+      {% for c in coaches %}
+      <label class="lc-coach">
+        <input type="radio" name="coach_id" value="{{ c.id }}" {{ 'checked' if chosen and chosen.id == c.id }}
+               data-price="{{ c.lesson_price or 0 }}" data-bio="{{ c.bio or '' }}">
+        {% with coach_obj=c, size=64 %}{% include 'partials/coach_photo.html' %}{% endwith %}
+        <span><strong>{{ c.name }}</strong>
+          <small>{% if c.lesson_price %}{{ c.lesson_price|iqd }} / {{ t('hour') }}{% else %}{{ t('price_at_venue') }}{% endif %}</small></span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="lc-bio" id="coachBio" aria-live="polite"></p>
+  </section>
+
+  <section class="lc-step" aria-labelledby="st2" id="step2" hidden>
+    <h2 id="st2">2 · {{ t('choose_day_time') }}</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3" role="radiogroup" aria-label="{{ t('duration') }}" id="durations">
+      {% for n in range(1, max_hours + 1) %}
+      <button type="button" class="lc-chip" role="radio" aria-checked="{{ 'true' if n == 1 else 'false' }}" data-hours="{{ n }}">{{ n }} {{ t('hour') if n == 1 else t('hours') }}</button>
+      {% endfor %}
+      <input type="hidden" name="hours" id="f-hours" value="1">
+    </div>
+    {% for c in coaches %}
+    <div class="lc-chips" role="radiogroup" aria-label="{{ t('date') }}" data-days-for="{{ c.id }}" hidden>
+      {% for iso, wd in days[c.id] %}{% set dt = iso.split('-') %}
+      <button type="button" class="lc-chip" role="radio" aria-checked="false" data-day="{{ iso }}">
+        <small>{{ t('wd_short_' ~ wd) }}</small>{{ dt[2]|int }}/{{ dt[1]|int }}
+      </button>
+      {% else %}
+      <p class="alp-muted mb-0">{{ t('lessons_no_days') }}</p>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="mt-3">
+      <div class="lc-chips is-wrap" role="radiogroup" aria-label="{{ t('time') }}" id="slots"></div>
+      <p class="small alp-muted mt-2 mb-0" id="slotInfo" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="lc-step" aria-labelledby="st3" id="step3" hidden>
+    <h2 id="st3">3 · {{ t('your_details') }}</h2>
+    <div class="pub-card">
+      <div class="row g-3">
+        <div class="col-sm-6"><label class="form-label" for="f-name">{{ t('your_name') }}</label>
+          <input id="f-name" name="name" class="form-control" maxlength="100" autocomplete="name" required></div>
+        <div class="col-sm-6"><label class="form-label" for="f-phone">{{ t('customer_phone') }}</label>
+          <input id="f-phone" name="phone" type="tel" class="form-control" maxlength="20" autocomplete="tel" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+        <div class="col-sm-4"><label class="form-label" for="f-players">{{ t('players') }}</label>
+          <select id="f-players" name="players" class="form-select">{% for n in range(1, 5) %}<option>{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-sm-8"><label class="form-label" for="f-level">{{ t('your_level') }}</label>
+          <select id="f-level" name="level" class="form-select"><option value="">{{ t('not_sure') }}</option>
+            {% for lv in ('beginner', 'intermediate', 'advanced') %}<option value="{{ lv }}">{{ t('level_' ~ lv) }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label" for="f-note">{{ t('lesson_goal') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
+          <input id="f-note" name="note" class="form-control" maxlength="300" placeholder="{{ t('lesson_goal_ph') }}"></div>
+        <div class="lc-hp" aria-hidden="true"><label for="f-web">Website</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+      </div>
+      <div class="lc-sum">
+        <div><span class="alp-label">{{ t('your_lesson') }}</span><div id="sumText" class="mt-1"></div></div>
+        <div class="text-end"><strong id="sumPrice"></strong><div class="small alp-muted">{{ t('lesson_price_note') }}</div></div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3">
+        <p class="small alp-muted mb-0">{{ t('lesson_request_note') }}</p>
+        <p class="small text-danger w-100 mb-0 order-last" id="formMsg" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-lg" id="f-submit"><i class="icon-calendar-check"></i> {{ t('request_lesson') }}</button>
+      </div>
+    </div>
+  </section>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if coaches %}
+<script>
+(function () {
+  var form = document.getElementById('lessonForm');
+  var $ = function (id) { return document.getElementById(id); };
+  var T = {
+    hour: {{ t('hour')|tojson }}, hours: {{ t('hours')|tojson }}, none: {{ t('lesson_no_slots_public')|tojson }},
+    pick: {{ t('lesson_pick_day')|tojson }}, loading: {{ t('loading')|tojson }}, free: {{ t('price_at_venue')|tojson }},
+    with: {{ t('with')|tojson }}, missing: {{ t('lesson_fill_details')|tojson }},
+    wd: [{% for d in range(7) %}{{ t('weekday_' ~ d)|tojson }}{{ ',' if not loop.last }}{% endfor %}]
+  };
+  var state = { coach: null, day: {{ prefill_day|tojson }}, hours: 1, hour: null, label: '' };
+
+  function iqd(n) { return n ? Number(n).toLocaleString('en-US') + ' IQD' : T.free; }
+  function radio(group, btn) {
+    group.querySelectorAll('[role="radio"]').forEach(function (b) { b.setAttribute('aria-checked', b === btn ? 'true' : 'false'); });
+  }
+  function coachInput() { return form.querySelector('input[name="coach_id"]:checked'); }
+  function summary() {
+    var c = coachInput();
+    if (!c || !state.hour && state.hour !== 0) { $('step3').hidden = true; return; }
+    $('step3').hidden = false;
+    var name = c.closest('label').querySelector('strong').textContent;
+    var d = new Date(state.day + 'T12:00:00');
+    $('sumText').textContent = T.wd[(d.getDay() + 6) % 7] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' · ' + state.label + ' · ' + T.with + ' ' + name;
+    $('sumPrice').textContent = iqd((+c.dataset.price || 0) * state.hours);
+  }
+  function loadSlots() {
+    var slots = $('slots'), info = $('slotInfo'), c = coachInput();
+    state.hour = null; $('f-hour').value = ''; summary(); slots.innerHTML = '';
+    if (!c) return;
+    if (!state.day) { info.textContent = T.pick; return; }
+    info.textContent = T.loading;
+    fetch('{{ url_for('public.coach_slots', coach_id=0) }}'.replace('/0/', '/' + c.value + '/') + '?day=' + state.day + '&hours=' + state.hours)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        info.textContent = d.slots && d.slots.length ? '' : T.none;
+        (d.slots || []).forEach(function (s) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'lc-chip'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+          b.textContent = s.label; b.title = s.label + '–' + s.end;
+          b.addEventListener('click', function () {
+            radio(slots, b); state.hour = s.hour; state.label = s.label + '–' + s.end; $('f-hour').value = s.hour; summary();
+            $('step3').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+          slots.appendChild(b);
+        });
+      })
+      .catch(function () { info.textContent = T.none; });
+  }
+  function chooseCoach() {
+    var c = coachInput();
+    if (!c) return;
+    $('coachBio').textContent = c.dataset.bio || '';
+    $('step2').hidden = false;
+    document.querySelectorAll('[data-days-for]').forEach(function (g) { g.hidden = g.dataset.daysFor !== c.value; });
+    var group = document.querySelector('[data-days-for="' + c.value + '"]');
+    var btn = group.querySelector('[data-day="' + state.day + '"]') || group.querySelector('[data-day]');
+    if (btn) { radio(group, btn); state.day = btn.dataset.day; $('f-day').value = state.day; }
+    else { state.day = ''; }
+    loadSlots();
+  }
+  form.querySelectorAll('input[name="coach_id"]').forEach(function (r) { r.addEventListener('change', chooseCoach); });
+  document.querySelectorAll('[data-days-for]').forEach(function (group) {
+    group.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-day]'); if (!b) return;
+      radio(group, b); state.day = b.dataset.day; $('f-day').value = state.day; loadSlots();
+    });
+  });
+  $('durations').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hours]'); if (!b) return;
+    radio($('durations'), b); state.hours = +b.dataset.hours; $('f-hours').value = state.hours; loadSlots();
+  });
+  // Arrow keys move between options in each chip group.
+  document.addEventListener('keydown', function (e) {
+    var b = e.target.closest && e.target.closest('.lc-chip'); if (!b) return;
+    var k = e.key, dir = (k === 'ArrowRight' || k === 'ArrowDown') ? 1 : (k === 'ArrowLeft' || k === 'ArrowUp') ? -1 : 0;
+    if (!dir) return;
+    if (document.dir === 'rtl' && (k === 'ArrowRight' || k === 'ArrowLeft')) dir = -dir;
+    var list = Array.prototype.slice.call(b.parentNode.querySelectorAll('.lc-chip'));
+    var next = list[(list.indexOf(b) + dir + list.length) % list.length];
+    if (next) { e.preventDefault(); next.focus(); next.click(); }
+  });
+  form.addEventListener('submit', function (e) {
+    if (!$('f-hour').value || !$('f-name').value.trim() || $('f-phone').value.replace(/\D/g, '').length < 7) {
+      e.preventDefault(); $('formMsg').textContent = T.missing;
+    } else { $('f-submit').disabled = true; }
+  });
+  if (coachInput()) chooseCoach();
+})();
+</script>
+{% endif %}
+{% endblock %}

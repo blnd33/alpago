@@ -1,0 +1,173 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ coach.name }} · {{ t('lessons_and_hours') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .lsn-grid { border-collapse: separate; border-spacing: 2px; }
+  .lsn-grid th { font-weight: 500; font-size: .8rem; text-align: center; padding: 2px 0; white-space: nowrap; }
+  .lsn-grid th[scope="row"] { text-align: start; padding-inline-end: 10px; }
+  .lsn-grid td { padding: 0; }
+  .lsn-cell { display: block; position: relative; width: 30px; height: 28px; margin: 0; cursor: pointer; }
+  .lsn-cell input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .lsn-cell span { display: block; width: 100%; height: 100%; border-radius: 6px; border: 1px solid var(--alp-line, #e3dcd2); background: transparent; transition: background .12s; }
+  .lsn-cell input:checked + span { background: var(--alp-espresso, #3A2E25); border-color: var(--alp-espresso, #3A2E25); }
+  .lsn-cell input:focus-visible + span { outline: 2px solid var(--alp-kummel, #b08d57); outline-offset: 2px; }
+  .lsn-cell:hover span { border-color: var(--alp-espresso, #3A2E25); }
+</style>
+{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow"><a href="{{ url_for('admin.manage_coaches') }}">{{ t('coaches') }}</a></span>
+    <h1>{{ coach.name }}</h1>
+    <p>{{ t('coach_lessons_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.lessons', coach_id=coach.id) }}"><i class="icon-calendar-check"></i> {{ t('coach_lessons') }}</a>
+  </div>
+</header>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form class="card" method="post" id="coachLessonForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-body">
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="takes" name="takes_lessons" value="1" {{ 'checked' if coach.takes_lessons }}>
+          <label class="form-check-label" for="takes"><strong>{{ t('takes_lessons') }}</strong></label>
+          <div class="form-text">{{ t('takes_lessons_hint') }}</div>
+        </div>
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6"><label class="form-label" for="price">{{ t('lesson_price_hour') }} (IQD)</label>
+            <input id="price" name="lesson_price" type="number" min="0" step="250" class="form-control" value="{{ coach.lesson_price or 0 }}">
+            <div class="form-text">{{ t('lesson_price_court_hint') }}</div></div>
+          <div class="col-sm-6"><label class="form-label" for="phone">{{ t('coach_whatsapp') }}</label>
+            <input id="phone" name="phone" type="tel" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" value="{{ coach.phone or '' }}">
+            <div class="form-text">{{ t('coach_whatsapp_hint') }}</div></div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
+          <div>
+            <h2 class="h5 mb-1">{{ t('teaching_hours') }}</h2>
+            <p class="small alp-muted mb-0">{{ t('teaching_hours_hint') }}</p>
+          </div>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-mon>{{ t('copy_monday') }}</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-clear>{{ t('clear_all') }}</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="lsn-grid">
+            <thead><tr><th></th>{% for h in hours %}<th scope="col" class="alp-num" title="{{ h|hour }}">{{ '%02d'|format(h) }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for d in weekdays %}
+              {% set on = coach.hours_for(d) %}
+              <tr data-day="{{ d }}">
+                <th scope="row">{{ t('weekday_' ~ d) }}</th>
+                {% for h in hours %}
+                <td><label class="lsn-cell" title="{{ t('weekday_' ~ d) }} {{ h|hour }}">
+                  <input type="checkbox" name="h_{{ d }}_{{ h }}" value="1" data-h="{{ h }}" {{ 'checked' if h in on }} aria-label="{{ t('weekday_' ~ d) }} {{ h|hour }}"><span></span>
+                </label></td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small alp-muted mt-2 mb-0" id="hoursSummary" aria-live="polite"></p>
+      </div>
+      <div class="card-footer d-flex justify-content-end bg-transparent">
+        <button type="submit" class="btn btn-primary"><i class="icon-check"></i> {{ t('save') }}</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5">{{ t('coach_schedule_link') }}</h2>
+        <p class="small alp-muted">{{ t('coach_schedule_link_hint') }}</p>
+        <div class="input-group input-group-sm mb-2">
+          <input class="form-control" value="{{ link }}" readonly dir="ltr" id="schedLink" aria-label="{{ t('coach_schedule_link') }}">
+          <button class="btn btn-outline-secondary" type="button" data-copy="#schedLink">{{ t('copy') }}</button>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if wa %}<a class="btn btn-sm btn-primary" href="{{ wa }}" target="_blank" rel="noopener"><i class="icon-message-circle"></i> {{ t('send_on_whatsapp') }}</a>
+          {% else %}<span class="small alp-muted">{{ t('coach_add_phone') }}</span>{% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ link }}" target="_blank" rel="noopener"><i class="icon-eye"></i> {{ t('preview') }}</a>
+        </div>
+        <form method="post" action="{{ url_for('admin.lesson_coach_new_link', coach_id=coach.id) }}" class="mt-3"
+              data-alp-confirm="{{ t('new_link_confirm') }}" data-alp-ok="{{ t('new_link') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-link p-0" type="submit"><i class="icon-refresh-cw"></i> {{ t('new_link') }}</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5">{{ t('booking_page') }}</h2>
+        {% if coach.bookable %}
+          <p class="small alp-muted">{{ t('booking_page_live') }}</p>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ public_url }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('open_page') }}</a>
+        {% else %}
+          <p class="small alp-muted mb-0">{{ t('booking_page_off') }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="alp-section-title mt-0"><h2>{{ t('next_lessons') }}</h2></div>
+    <div class="card">
+      <ul class="list-group list-group-flush">
+        {% for x in upcoming %}
+        <li class="list-group-item d-flex justify-content-between gap-2">
+          <div>{{ x.player_name }}<div class="small alp-muted">{{ x.court_name or '' }}</div></div>
+          <div class="text-end alp-num small">{{ x.day.strftime('%a %d %b') }}<div>{{ x.time_label }}</div>
+            {% if x.status == 'pending' %}<span class="alp-pill alp-pill--pending">{{ t('lesson_status_pending') }}</span>{% endif %}</div>
+        </li>
+        {% else %}
+        <li class="list-group-item"><div class="alp-empty py-3"><i class="icon-calendar-days"></i>{{ t('no_lessons') }}</div></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var form = document.getElementById('coachLessonForm'), out = document.getElementById('hoursSummary');
+  var T = {{ t('hours_a_week')|tojson }};
+  function rows() { return form.querySelectorAll('tr[data-day]'); }
+  function summary() { out.textContent = T.replace('{n}', form.querySelectorAll('.lsn-grid input:checked').length); }
+  form.querySelector('[data-copy-mon]').addEventListener('click', function () {
+    var mon = rows()[0].querySelectorAll('input');
+    rows().forEach(function (r, i) { if (i) r.querySelectorAll('input').forEach(function (x, j) { x.checked = mon[j].checked; }); });
+    summary();
+  });
+  form.querySelector('[data-clear]').addEventListener('click', function () {
+    form.querySelectorAll('.lsn-grid input').forEach(function (x) { x.checked = false; }); summary();
+  });
+  // Drag across cells to tick or untick several hours at once.
+  var painting = null;
+  form.querySelectorAll('.lsn-cell').forEach(function (cell) {
+    var box = cell.querySelector('input');
+    cell.addEventListener('pointerdown', function (e) { if (e.button) return; e.preventDefault(); painting = !box.checked; box.checked = painting; box.focus(); summary(); });
+    cell.addEventListener('pointerenter', function () { if (painting !== null) { box.checked = painting; summary(); } });
+    cell.addEventListener('click', function (e) { if (e.detail) e.preventDefault(); });
+  });
+  document.addEventListener('pointerup', function () { painting = null; });
+  form.addEventListener('change', summary);
+  summary();
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var el = document.querySelector(b.dataset.copy); el.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
+      var old = b.textContent; b.textContent = {{ t('copied')|tojson }}; setTimeout(function () { b.textContent = old; }, 1500);
+    });
+  });
+})();
+</script>
+{% endblock %}

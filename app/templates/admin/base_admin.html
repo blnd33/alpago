@@ -64,6 +64,9 @@
             {% endif %}
             {% if modules.training %}
             {{ nav('admin.manage_training_requests', 'graduation-cap', t('training_requests'), badge=new_training_requests_count, badge_id='trainingRequestsBadge') }}
+            {% if u.has_perm('can_manage_bookings') %}
+            {{ nav('admin.lessons', 'calendar-check', t('coach_lessons'), active_when='lesson', badge=pending_lessons_count, badge_id='lessonsBadge') }}
+            {% endif %}
             {% endif %}
             {% if modules.gaming %}
             {{ nav('admin.manage_gaming_bookings', 'gamepad-2', t('gaming_bookings')) }}

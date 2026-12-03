@@ -85,8 +85,10 @@ def bookings_inside(block):
 @permission_required('can_manage_stadiums')
 def court_closures():
     now = datetime.now()
-    upcoming = CourtBlock.query.filter(CourtBlock.end_at > now).order_by(CourtBlock.start_at).all()
-    past = CourtBlock.query.filter(CourtBlock.end_at <= now).order_by(CourtBlock.end_at.desc()).limit(15).all()
+    # Courts held for coach lessons are managed on the Lessons page.
+    not_lesson = CourtBlock.lesson_id.is_(None)
+    upcoming = CourtBlock.query.filter(CourtBlock.end_at > now, not_lesson).order_by(CourtBlock.start_at).all()
+    past = CourtBlock.query.filter(CourtBlock.end_at <= now, not_lesson).order_by(CourtBlock.end_at.desc()).limit(15).all()
     affected = []
     seen = set()
     for blk in upcoming:
@@ -155,6 +157,9 @@ def delete_court_closure(block_id):
     block = db.session.get(CourtBlock, block_id) or abort(404)
     if block.tournament_id:
         flash('This closure belongs to a tournament. Change it from the tournament page.', 'warning')
+        return redirect(url_for('admin.court_closures'))
+    if block.lesson_id:
+        flash('This court is held for a coach lesson. Cancel the lesson on the Lessons page.', 'warning')
         return redirect(url_for('admin.court_closures'))
     info = (block.stadium_id, block.start_at, block.end_at)
     where = block.court_name or 'All courts'

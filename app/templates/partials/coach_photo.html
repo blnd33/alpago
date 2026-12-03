@@ -1,0 +1,9 @@
+{#- Coach photo, or the first letter of the name when there is none. Set `size` (px) before including. -#}
+{%- set _sz = size|default(48) -%}
+{%- if coach_obj.image -%}
+<img src="{{ url_for('static', filename=coach_obj.image) }}" alt="" width="{{ _sz }}" height="{{ _sz }}" loading="lazy"
+     style="width: {{ _sz }}px; height: {{ _sz }}px; border-radius: 50%; object-fit: cover; flex-shrink: 0">
+{%- else -%}
+<span aria-hidden="true" style="width: {{ _sz }}px; height: {{ _sz }}px; border-radius: 50%; flex-shrink: 0; display: inline-grid; place-items: center;
+      background: var(--alp-espresso); color: var(--alp-ivory); font-family: var(--alp-font-display); font-size: {{ (_sz * 0.42)|int }}px; font-weight: 300">{{ (coach_obj.name or '?')[:1]|upper }}</span>
+{%- endif -%}

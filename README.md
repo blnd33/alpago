@@ -76,6 +76,8 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 - *Recurring bookings* (Bookings → Recurring): "every Tuesday 20:00 on Court 2 for 8 weeks" in one action. Check the dates first; taken or closed weeks are skipped and listed. Series can be extended or cancelled from a date.
 - *Tournaments* (module, on by default; public pages `/tournaments`): Americano (rotating partners), round robin and knockout. Website sign-ups, automatic draw, score entry, live standings or bracket, and the event's courts are closed to online booking.
 - *Split payment* (POS → Close and pay → Split): divide a bill between players, each paying cash or card. Receipts and invoices list the parts; reports count each part under its own method.
+- *Coach lessons* (Training module; Bookings → Coach lessons, public page `/coaches`): guests pick a coach, a day and a free time and send a request; staff confirm it, take payment (cash or card) and send a prefilled WhatsApp confirmation. Each coach has a price per hour (court included) and a weekly teaching-hours grid (Venue → Coaches → *Lessons & hours*). A time is offered only when the coach is free and a court is free; the lesson then holds that court, so it disappears from online booking, the timeline and the POS until the lesson is cancelled. Staff can also book lessons outside the coach's usual hours. Every coach gets a private schedule link (`/coach/<token>`, no login, can be replaced from the coach page) to keep on their phone. Paid lessons count as revenue on the Reports page.
+- *Monthly report* (Settings → Monthly report): a 2-page PDF for the owner with revenue by source and payment method, expenses and net profit, revenue per day, court use and busiest hours, best-selling items, coach lessons and membership cards, compared with the month before. It is emailed automatically from 08:00 on the 1st of each month (once, even with several workers; a failed send is retried every hour) and can be opened for any month from the Reports page. Email needs the `SMTP_*` settings in `.env`.
 - *Low-stock alerts*: venue default in Settings, per-product override on the Products page. A sale that takes a product down to its level notifies admins once; the cashier sees a warning, and the dashboard, Products badge and POS floor list low items.
 
 **Phones, tablets and installable apps (PWA)**
@@ -92,7 +94,7 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 | Gaming | Off | Gaming stations and their bookings |
 | Tapane | Off | Sync with the Tapane booking platform. Also needs `TAPANE_*` in `.env` |
 | Google Sheets | Off | Copies confirmed bookings to a sheet. Also needs `GOOGLE_SHEETS_WEBHOOK_URL` |
-| Training | On | Coach training requests |
+| Training | On | Coaches, online lesson booking, coach schedule links and training requests |
 | Tournaments | On | Tournaments and Americano nights, with public sign-up and results pages |
 
 When a module is off, its menu items are hidden and its pages return 404.
@@ -106,7 +108,7 @@ When a module is off, its menu items are hidden and its pages return 404.
 | Staff | Usually only *Use the POS*. Signs in straight to the POS floor. |
 
 **Languages.** English (default), Arabic and Kurdish (Badini) are available, with right-to-left layouts for Arabic and Kurdish. The Kurdish strings need a review by a native speaker:
-- `app/translations_admin.py`
+- `app/translations_admin.py` (and `translations_ops.py`, `translations_members.py`, `translations_lessons.py`)
 - the `KU` table in `app/translations_legacy.py`
 
 Until that table is filled, inherited POS and finance screens fall back to Arabic for Kurdish users.

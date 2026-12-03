@@ -35,8 +35,8 @@ def contact():
 
 @main_bp.route('/training')
 def training():
-    coaches = Coach.query.filter_by(is_active=True).order_by(Coach.id.asc()).all()
-    return render_template('main/index.html', courts=[], coaches=coaches)
+    # Coaches and online lesson booking live on the public lessons page.
+    return redirect(url_for('public.coach_lessons'), code=302)
 
 
 @main_bp.route('/set-language/<lang>')

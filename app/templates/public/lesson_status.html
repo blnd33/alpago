@@ -1,0 +1,65 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('your_lesson') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+{% set st = lesson.status %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="pub-hero mb-4">
+      <span class="alp-eyebrow">{{ t('coach_lessons') }}</span>
+      {% if st == 'pending' %}
+        <h1>{{ t('lesson_sent_title') if is_new else t('lesson_pending_title') }}</h1>
+        <p>{{ t('lesson_pending_body') }}</p>
+      {% elif st == 'confirmed' %}
+        <h1>{{ t('lesson_confirmed_title') }}</h1>
+        <p>{{ t('lesson_confirmed_body') }}</p>
+      {% elif st == 'completed' %}
+        <h1>{{ t('lesson_completed_title') }}</h1>
+        <p>{{ t('lesson_completed_body') }}</p>
+      {% else %}
+        <h1>{{ t('lesson_cancelled_title') }}</h1>
+        <p>{{ t('lesson_cancelled_body') }}</p>
+      {% endif %}
+    </div>
+
+    <div class="pub-card">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div class="d-flex gap-3 align-items-center">
+          {% with coach_obj=lesson.coach, size=64 %}{% include 'partials/coach_photo.html' %}{% endwith %}
+          <div>
+            <span class="alp-label">{{ t('weekday_' ~ lesson.day.weekday()) }} {{ lesson.day.day }}/{{ lesson.day.month }}</span>
+            <h2 class="h3 mt-1 mb-1 alp-num">{{ lesson.time_label }}</h2>
+            <div class="alp-muted">{{ t('with') }} {{ lesson.coach.name }}{% if lesson.court_name and st != 'cancelled' %} · {{ lesson.court_name }}{% endif %}</div>
+          </div>
+        </div>
+        <span class="alp-pill alp-pill--{{ {'pending': 'pending', 'confirmed': 'confirmed', 'completed': 'completed', 'cancelled': 'cancelled', 'no_show': 'cancelled'}[st] }}">{{ t('lesson_status_' ~ st) }}</span>
+      </div>
+      <hr>
+      <dl class="row small mb-0">
+        <dt class="col-5 col-sm-4 fw-normal alp-muted">{{ t('booking_code') }}</dt><dd class="col-7 col-sm-8 alp-num">{{ lesson.code }}</dd>
+        <dt class="col-5 col-sm-4 fw-normal alp-muted">{{ t('player') }}</dt><dd class="col-7 col-sm-8">{{ lesson.player_name }}{% if lesson.players > 1 %} · {{ lesson.players }} {{ t('players_short') }}{% endif %}</dd>
+        <dt class="col-5 col-sm-4 fw-normal alp-muted">{{ t('price') }}</dt>
+        <dd class="col-7 col-sm-8 alp-num">{{ lesson.price|iqd if lesson.price else t('price_at_venue') }}{% if lesson.is_paid %} · {{ t('paid') }}{% elif lesson.price %} · {{ t('pay_at_venue') }}{% endif %}</dd>
+      </dl>
+
+      {% if lesson.is_active %}
+      <hr>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if venue_wa %}<a class="btn btn-outline-secondary" href="https://wa.me/{{ venue_wa }}?text={{ (lesson.code ~ ' · ' ~ lesson.player_name)|urlencode }}" target="_blank" rel="noopener"><i class="icon-message-circle"></i> {{ t('message_us') }}</a>{% endif %}
+        {% if can_cancel %}
+        <form method="post" action="{{ url_for('public.lesson_cancel', token=lesson.token) }}" class="ms-auto"
+              data-alp-confirm="{{ t('lesson_cancel_q') }}" data-alp-ok="{{ t('cancel_lesson') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-secondary">{{ t('cancel_lesson') }}</button>
+        </form>
+        {% endif %}
+      </div>
+      <p class="small alp-muted mt-3 mb-0">{{ t('lesson_bookmark').replace('{h}', cancel_hours|string) }}</p>
+      {% elif st == 'cancelled' %}
+      <hr><a class="btn btn-primary" href="{{ url_for('public.coach_lessons', coach_id=lesson.coach_id) }}">{{ t('book_another') }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

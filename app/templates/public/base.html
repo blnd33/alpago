@@ -40,6 +40,9 @@
       {% if module_on('tournaments') %}
       <a href="{{ url_for('public.tournaments') }}" {% if (request.endpoint or '').startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('tournaments') }}</a>
       {% endif %}
+      {% if module_on('training') %}
+      <a href="{{ url_for('public.coach_lessons') }}" {% if (request.endpoint or '').startswith('public.coach') or (request.endpoint or '').startswith('public.lesson') %}aria-current="page"{% endif %}>{{ t('coach_lessons') }}</a>
+      {% endif %}
       <a href="{{ url_for('public.waitlist') }}" {% if (request.endpoint or '').startswith('public.waitlist') %}aria-current="page"{% endif %}>{{ t('waitlist') }}</a>
       <a href="#" data-pwa-install hidden onclick="return false"><i class="icon-download"></i> {{ t('install_app') }}</a>
       <span aria-hidden="true" class="alp-muted">·</span>

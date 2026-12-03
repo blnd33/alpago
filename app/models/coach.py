@@ -1,3 +1,5 @@
+import json
+import secrets
 from datetime import datetime
 from app import db
 
@@ -16,6 +18,13 @@ class Coach(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    # Private lessons booked online
+    phone = db.Column(db.String(20))
+    lesson_price = db.Column(db.Integer, nullable=False, default=0, server_default='0')   # IQD per hour, court included
+    weekly_hours = db.Column(db.Text)            # JSON {"0": [16, 17], ...}: weekday (Mon=0) -> start hours
+    takes_lessons = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    schedule_token = db.Column(db.String(48), unique=True, index=True)   # coach's private schedule link
+
     training_requests = db.relationship(
         'CoachTrainingRequest',
         backref='coach',
@@ -23,8 +32,40 @@ class Coach(db.Model):
         cascade='all, delete-orphan'
     )
 
+    lessons = db.relationship('CoachLesson', backref='coach', lazy='dynamic', cascade='all, delete-orphan')
+
     def __repr__(self):
         return f'<Coach {self.id} - {self.name}>'
+
+    # ---------- lessons ----------
+    def hours_for(self, weekday):
+        """Start hours the coach teaches on a weekday (0 = Monday)."""
+        try:
+            data = json.loads(self.weekly_hours or '{}')
+        except ValueError:
+            data = {}
+        return sorted({int(h) % 24 for h in data.get(str(int(weekday)), [])})
+
+    def set_weekly_hours(self, mapping):
+        clean = {str(d): sorted({int(h) % 24 for h in hours}) for d, hours in mapping.items() if hours}
+        self.weekly_hours = json.dumps(clean, sort_keys=True)
+
+    @property
+    def has_hours(self):
+        return any(self.hours_for(d) for d in range(7))
+
+    @property
+    def bookable(self):
+        """Shown on the public lessons page."""
+        return bool(self.is_active and self.takes_lessons and self.is_available() and self.has_hours)
+
+    def ensure_token(self):
+        if not self.schedule_token:
+            self.schedule_token = secrets.token_urlsafe(24)
+        return self.schedule_token
+
+    def rotate_token(self):
+        self.schedule_token = secrets.token_urlsafe(24)
 
     def is_available(self):
         return self.status == self.STATUS_AVAILABLE

@@ -17,8 +17,9 @@ class CourtBlock(db.Model):
     start_at = db.Column(db.DateTime, nullable=False, index=True)
     end_at = db.Column(db.DateTime, nullable=False, index=True)
     reason = db.Column(db.String(200))
-    kind = db.Column(db.String(20), nullable=False, default='maintenance')  # maintenance | event | tournament
+    kind = db.Column(db.String(20), nullable=False, default='maintenance')  # maintenance | event | tournament | lesson
     tournament_id = db.Column(db.Integer, db.ForeignKey('tournament.id', ondelete='CASCADE'), nullable=True)
+    lesson_id = db.Column(db.Integer, db.ForeignKey('coach_lesson.id', ondelete='CASCADE'), nullable=True, index=True)
     created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 

@@ -1,114 +1,114 @@
 {% extends "admin/base_admin.html" %}
-
 {% block page_title %}{{ t('coaches') }}{% endblock %}
 
-
 {% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_venue') }}</span>
+    <h1>{{ t('coaches') }}</h1>
+    <p>{{ t('coaches_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.lessons') }}"><i class="icon-calendar-check"></i> {{ t('coach_lessons') }}</a>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#coachModal"><i class="icon-user-plus"></i> {{ t('add_coach') }}</button>
+  </div>
+</header>
 
-<div class="container-fluid">
-
-<h3 class="mb-4">🏆 Coaches</h3>
-
-<!-- Add Coach -->
-
-<form method="POST" action="{{ url_for('admin.add_coach') }}" enctype="multipart/form-data" class="card p-3 mb-4">
-
-<div class="row">
-
-<div class="col-md-4">
-<label>Name</label>
-<input type="text" name="name" class="form-control" required>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>{{ t('coach') }}</th><th>{{ t('status') }}</th><th>{{ t('coach_lessons') }}</th><th class="text-end">{{ t('actions') }}</th></tr></thead>
+      <tbody>
+      {% for coach in coaches %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              {% with coach_obj=coach, size=48 %}{% include 'partials/coach_photo.html' %}{% endwith %}
+              <div>{{ coach.name }}{% if coach.bio %}<div class="small alp-muted text-truncate" style="max-width: 320px">{{ coach.bio }}</div>{% endif %}</div>
+            </div>
+          </td>
+          <td>
+            <span class="alp-pill alp-pill--{{ coach.status if coach.is_active else 'inactive' }}">{{ t('coach_status_' ~ coach.status) if coach.is_active else t('hidden') }}</span>
+          </td>
+          <td>
+            {% if coach.bookable %}
+              <span class="alp-pill alp-pill--success">{{ t('lessons_online') }}</span>
+              <div class="small alp-muted">{{ coach.lesson_price|iqd }} / {{ t('hour_short') }}</div>
+            {% elif coach.takes_lessons %}
+              <span class="alp-pill alp-pill--warning">{{ t('lessons_needs_hours') }}</span>
+            {% else %}
+              <span class="small alp-muted">{{ t('lessons_off') }}</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a class="btn btn-sm btn-primary" href="{{ url_for('admin.lesson_coach_settings', coach_id=coach.id) }}"><i class="icon-calendar-days"></i> {{ t('lessons_and_hours') }}</a>
+              <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#edit{{ coach.id }}" aria-label="{{ t('edit') }} {{ coach.name }}"><i class="icon-pen-line"></i></button>
+              <form method="POST" action="{{ url_for('admin.delete_coach', coach_id=coach.id) }}"
+                    data-alp-confirm="{{ t('delete_coach_confirm') }}" data-alp-danger data-alp-ok="{{ t('delete') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger" aria-label="{{ t('delete') }} {{ coach.name }}"><i class="icon-trash-2"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4"><div class="alp-empty"><i class="icon-user-round"></i>{{ t('no_coaches') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
-<div class="col-md-4">
-<label>Status</label>
-<select name="status" class="form-control">
-<option value="available">Available</option>
-<option value="coming_soon">Coming Soon</option>
-</select>
+{% macro coach_fields(c, prefix) %}
+<div class="row g-3">
+  <div class="col-sm-6"><label class="form-label" for="{{ prefix }}-name">{{ t('name') }}</label>
+    <input id="{{ prefix }}-name" name="name" class="form-control" maxlength="100" value="{{ c.name if c }}" required></div>
+  <div class="col-sm-6"><label class="form-label" for="{{ prefix }}-status">{{ t('status') }}</label>
+    <select id="{{ prefix }}-status" name="status" class="form-select">
+      {% for st in ('available', 'coming_soon') %}<option value="{{ st }}" {{ 'selected' if c and c.status == st }}>{{ t('coach_status_' ~ st) }}</option>{% endfor %}
+    </select></div>
+  <div class="col-sm-6"><label class="form-label" for="{{ prefix }}-image">{{ t('photo') }}</label>
+    <input id="{{ prefix }}-image" type="file" name="image" accept="image/*" class="form-control"></div>
+  <div class="col-sm-6 d-flex align-items-end">
+    <div class="form-check form-switch mb-2">
+      <input class="form-check-input" type="checkbox" role="switch" id="{{ prefix }}-active" name="is_active" value="1" {{ 'checked' if not c or c.is_active }}>
+      <input type="hidden" name="is_active" value="0">{# after the box: form.get() reads the first value #}
+      <label class="form-check-label" for="{{ prefix }}-active">{{ t('show_on_website') }}</label>
+    </div>
+  </div>
+  <div class="col-12"><label class="form-label" for="{{ prefix }}-bio">{{ t('bio') }}</label>
+    <textarea id="{{ prefix }}-bio" name="bio" class="form-control" rows="3">{{ c.bio if c and c.bio }}</textarea></div>
+  {% if c and c.image %}
+  <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="{{ prefix }}-rm" name="remove_image" value="1">
+    <label class="form-check-label" for="{{ prefix }}-rm">{{ t('remove_photo') }}</label></div>
+  {% endif %}
 </div>
+{% endmacro %}
 
-<div class="col-md-4">
-<label>Image</label>
-<input type="file" name="image" class="form-control">
+<div class="modal fade" id="coachModal" tabindex="-1" aria-labelledby="coachTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('admin.add_coach') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title" id="coachTitle">{{ t('add_coach') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">{{ coach_fields(None, 'new') }}</div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">{{ t('add_coach') }}</button></div>
+    </form>
+  </div>
 </div>
-
-<div class="col-md-12 mt-3">
-<label>Bio</label>
-<textarea name="bio" class="form-control"></textarea>
-</div>
-
-<div class="col-md-12 mt-3">
-<button class="btn btn-success">Add Coach</button>
-</div>
-
-</div>
-
-</form>
-
-<!-- Coaches Table -->
-
-<div class="card p-3">
-
-<div class="table-responsive">
-<table class="table table-bordered">
-
-<thead>
-<tr>
-<th>ID</th>
-<th>Image</th>
-<th>Name</th>
-<th>Status</th>
-<th>Active</th>
-<th>Actions</th>
-</tr>
-</thead>
-
-<tbody>
 
 {% for coach in coaches %}
-
-<tr>
-
-<td>{{ coach.id }}</td>
-
-<td>
-{% if coach.image %}
-<img src="{{ url_for('static', filename=coach.image) }}" width="70">
-{% else %}
-<img src="{{ url_for('static', filename='images/coming-soon.jpg') }}" width="70">
-{% endif %}
-</td>
-
-<td>{{ coach.name }}</td>
-
-<td>{{ coach.status }}</td>
-
-<td>{{ "Yes" if coach.is_active else "No" }}</td>
-
-<td>
-
-<form method="POST"
-action="{{ url_for('admin.delete_coach', coach_id=coach.id) }}"
-data-alp-confirm="Delete this coach? This cannot be undone." data-alp-danger data-alp-ok="Delete">
-
-<button class="btn btn-danger btn-sm">Delete</button>
-
-</form>
-
-</td>
-
-</tr>
-
+<div class="modal fade" id="edit{{ coach.id }}" tabindex="-1" aria-labelledby="editTitle{{ coach.id }}" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('admin.edit_coach', coach_id=coach.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h2 class="modal-title" id="editTitle{{ coach.id }}">{{ coach.name }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">{{ coach_fields(coach, 'e' ~ coach.id) }}</div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary">{{ t('save') }}</button></div>
+    </form>
+  </div>
+</div>
 {% endfor %}
-
-</tbody>
-
-</table>
-</div>
-
-</div>
-
-</div>
-
 {% endblock %}

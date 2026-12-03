@@ -255,6 +255,15 @@ def save_product_image(file):
     return fallback_name
 
 
+def _pending_lessons():
+    try:
+        from app.models.coach_lesson import CoachLesson
+        return CoachLesson.query.filter_by(status='pending').count()
+    except Exception:
+        db.session.rollback()
+        return 0
+
+
 # =====================================================================
 # ✅ FIX 1: inject_admin_counts — فصل pending عن pending_cancel
 # =====================================================================
@@ -267,6 +276,7 @@ def inject_admin_counts():
             'pending_bookings_count': 0,
             'pending_orders_count': 0,
             'new_training_requests_count': 0,
+            'pending_lessons_count': 0,
             'cancel_requests_count': 0
         }
 
@@ -281,7 +291,7 @@ def inject_admin_counts():
     # ✅ cancel requests عداد منفصل
     cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
 
-    low_stock_count = waitlist_count = 0
+    low_stock_count = waitlist_count = pending_lessons_count = 0
     try:
         if current_user.has_perm('can_manage_products'):
             from app.services.stock_alerts import low_stock_products
@@ -289,10 +299,13 @@ def inject_admin_counts():
         if current_user.has_perm('can_manage_bookings'):
             from app.services.waitlist_service import waiting_count
             waitlist_count = waiting_count()
+            from app.models.coach_lesson import CoachLesson
+            pending_lessons_count = CoachLesson.query.filter_by(status='pending').count()
     except Exception:
         db.session.rollback()
 
     return {
+        'pending_lessons_count': pending_lessons_count,
         'low_stock_count': low_stock_count,
         'waitlist_count': waitlist_count,
         'pending_bookings_count': pending_bookings_count,
@@ -1977,6 +1990,16 @@ def _apply_settings(settings, data, from_form=False):
     for key in ('loyalty_court_target', 'loyalty_lounge_target', 'loyalty_lounge_spend'):
         if (getattr(settings, key, None) or 0) < 1:
             setattr(settings, key, {'loyalty_court_target': 5, 'loyalty_lounge_target': 5, 'loyalty_lounge_spend': 20000}[key])
+    # Monthly report: switch + recipients (only when that block was on the submitted form).
+    if not from_form or data.get('report_section'):
+        if from_form:
+            settings.monthly_report_on = data.get('monthly_report_on') in ('on', '1', 'true', 'yes')
+        elif 'monthly_report_on' in data:
+            settings.monthly_report_on = to_bool(data.get('monthly_report_on'))
+        if 'report_emails' in data:
+            from app.services.monthly_report import recipients
+            from app.models.settings import Settings as _S
+            settings.report_emails = ', '.join(recipients(_S(report_emails=str(data.get('report_emails') or '')))) or None
     # Modules: a form posts only checked boxes, so a section marker tells us the block was submitted.
     if not from_form or data.get('modules_section'):
         for key, col in MODULES.items():
@@ -2017,7 +2040,10 @@ def manage_settings():
                 return jsonify({'success': False, 'message': str(e)}), 500
             flash(_tr('خطأ: {p0}', p0=str(e)), 'danger')
             return redirect(url_for('admin.manage_settings'))
-    return render_template('admin/settings.html', settings=settings)
+    from app.services.monthly_report import smtp_config, previous_month
+    py, pm = previous_month()
+    return render_template('admin/settings.html', settings=settings, smtp_ready=bool(smtp_config()),
+                           report_last_month=f'{py}-{pm:02d}', report_last_label=date(py, pm, 1).strftime('%B %Y'))
 
 
 # ========================================
@@ -2606,7 +2632,15 @@ def reports():
         pos_exchanged = sum(s.get_exchange_total() for s in pos_sessions)
         pos_returns_count = sum(len(s.get_returns()) for s in pos_sessions)
         active_pos_sessions = POSSession.query.filter_by(status='active').count()
-    total_revenue = booking_revenue + order_revenue + pos_revenue
+    # Coach lessons: counted when paid (the price includes the court).
+    from app.models.coach_lesson import CoachLesson
+    paid_lessons = CoachLesson.query.filter(CoachLesson.paid_at >= start_datetime, CoachLesson.paid_at <= end_datetime,
+                                            CoachLesson.paid_amount > 0).all()
+    lesson_count = len(paid_lessons)
+    lesson_revenue = sum(x.paid_amount or 0 for x in paid_lessons)
+    lesson_cash = sum(x.paid_amount or 0 for x in paid_lessons if x.paid_method != 'card')
+    lesson_card = lesson_revenue - lesson_cash
+    total_revenue = booking_revenue + order_revenue + pos_revenue + lesson_revenue
     # Membership cards: money received for card sales, renewals and top-ups. Not added to
     # revenue (that is counted when the credit is spent on a bill or booking); shown so the
     # cash drawer adds up.
@@ -2642,6 +2676,9 @@ def reports():
         total_pos_sessions=total_pos_sessions, active_pos_sessions=active_pos_sessions,
         pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit,
         card_money_cash=card_money_cash, card_money_card=card_money_card,
+        lesson_count=lesson_count, lesson_revenue=lesson_revenue, lesson_cash=lesson_cash, lesson_card=lesson_card,
+        report_month=(date.today().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'),
+        report_month_max=date.today().strftime('%Y-%m'),
         pos_gross_revenue=pos_gross_revenue, pos_refunded=pos_refunded,
         pos_exchanged=pos_exchanged, pos_returns_count=pos_returns_count,
         total_revenue=total_revenue, activities=activities,
@@ -2824,6 +2861,7 @@ def admin_live_dashboard():
             'cancel_requests': cancel_requests_count,      # ✅ جديد
             'pending_orders': pending_orders_count,
             'new_training_requests': new_training_requests_count,
+            'pending_lessons': _pending_lessons(),
             'unread_notifications': unread_notifications_count
         },
         'stats': {
@@ -3064,3 +3102,5 @@ def reject_cancel_request(booking_id):
 # Venue operations pages (closures, waitlist, recurring bookings, tournaments, stock).
 from app.routes import admin_ops  # noqa: E402,F401
 from app.routes import admin_members  # noqa: E402,F401
+from app.routes import admin_lessons  # noqa: E402,F401
+from app.routes import admin_report  # noqa: E402,F401

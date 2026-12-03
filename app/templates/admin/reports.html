@@ -20,6 +20,15 @@
                 <i class="fas fa-filter me-2"></i>{{ t('filter') }}
             </button>
         </div>
+        <div class="col-md-3">
+            <form class="d-flex gap-2 align-items-end" method="get" action="{{ url_for('admin.monthly_report_pdf') }}" target="_blank">
+                <div class="flex-fill">
+                    <label class="form-label" for="report-month">{{ t('monthly_report') }}</label>
+                    <input type="month" id="report-month" name="month" class="form-control" value="{{ report_month }}" max="{{ report_month_max }}">
+                </div>
+                <button class="btn btn-outline-secondary" type="submit" title="{{ t('download_pdf') }}"><i class="icon-download"></i><span class="visually-hidden">{{ t('download_pdf') }}</span></button>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -51,8 +60,9 @@
         {% if current_lang == 'ar' %}مصادر الإيرادات{% elif current_lang == 'ku' %}سەرچاوەکانی داهات{% else %}Revenue Sources{% endif %}
     </h6>
     <div class="row g-3">
+        {% set src_col = 'col-md-4' if lesson_revenue else 'col-md-6' %}
         <!-- POS Revenue -->
-        <div class="col-md-6">
+        <div class="{{ src_col }}">
             <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-espresso); background: rgba(58, 46, 37, 0.06); border-radius: var(--alp-radius); padding: 16px;">
                 <div class="d-flex align-items-center mb-2">
                     <div class="icon-sm bg-opacity-10 text-purple me-2" style="background:rgba(58, 46, 37, 0.1); color:var(--alp-espresso); width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius);">
@@ -126,7 +136,7 @@
         </div>
 
         <!-- Store / Order Revenue -->
-        <div class="col-md-6">
+        <div class="{{ src_col }}">
             <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-kummel); background: rgba(181, 157, 122, 0.06); border-radius: var(--alp-radius); padding: 16px;">
                 <div class="d-flex align-items-center mb-2">
                     <div class="icon-sm bg-warning bg-opacity-10 text-warning me-2" style="width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius);">
@@ -142,19 +152,40 @@
                 </small>
             </div>
         </div>
+
+        {% if lesson_revenue %}
+        <!-- Coach lessons -->
+        <div class="{{ src_col }}">
+            <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-taupe); background: rgba(138, 122, 104, 0.07); border-radius: var(--alp-radius); padding: 16px;">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="icon-sm me-2" style="width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius); background: rgba(138, 122, 104, 0.12);">
+                        <i class="icon-graduation-cap"></i>
+                    </div>
+                    <small class="text-muted fw-semibold">{{ t('lesson_revenue') }}</small>
+                </div>
+                <h4 class="mb-0">{{ "{:,.0f}".format(lesson_revenue) }} {{ t('iqd') }}</h4>
+                <small class="text-muted">{{ lesson_count }} {{ t('lessons_paid') }}
+                    · <i class="fas fa-money-bill-wave me-1 text-success"></i>{{ "{:,.0f}".format(lesson_cash) }}
+                    &nbsp;|&nbsp;<i class="fas fa-credit-card me-1 text-info"></i>{{ "{:,.0f}".format(lesson_card) }}</small>
+                {% if module_on('training') %}<a href="{{ url_for('admin.lessons', view='past') }}" class="d-block mt-2" style="font-size:12px; color:var(--alp-espresso); text-decoration:none;">{{ t('coach_lessons') }} →</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <!-- Visual revenue bar -->
-    {% set rev_total = pos_revenue + order_revenue %}
+    {% set rev_total = pos_revenue + order_revenue + lesson_revenue %}
     {% if rev_total > 0 %}
     <div class="mt-3">
         <div class="d-flex rounded-pill overflow-hidden" style="height: 10px;">
             <div style="width: {{ (pos_revenue / rev_total * 100)|round }}%; background:var(--alp-espresso);" title="POS"></div>
             <div style="width: {{ (order_revenue / rev_total * 100)|round }}%; background:var(--alp-kummel);" title="Sales"></div>
+            {% if lesson_revenue %}<div style="width: {{ (lesson_revenue / rev_total * 100)|round }}%; background:var(--alp-taupe);" title="{{ t('coach_lessons') }}"></div>{% endif %}
         </div>
         <div class="d-flex gap-3 mt-1">
             <small><span class="dot" style="background:var(--alp-espresso);"></span> POS {{ (pos_revenue / rev_total * 100)|round|int }}%</small>
             <small><span class="dot" style="background:var(--alp-kummel);"></span> {% if current_lang == 'ar' %}مبيعات{% else %}Sales{% endif %} {{ (order_revenue / rev_total * 100)|round|int }}%</small>
+            {% if lesson_revenue %}<small><span class="dot" style="background:var(--alp-taupe);"></span> {{ t('coach_lessons') }} {{ (lesson_revenue / rev_total * 100)|round|int }}%</small>{% endif %}
         </div>
     </div>
     {% endif %}

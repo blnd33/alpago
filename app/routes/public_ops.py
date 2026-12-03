@@ -207,3 +207,4 @@ def tournament_register(tournament_id):
 
 # Membership card pages register on this blueprint too.
 from app.routes import member_card  # noqa: E402,F401
+from app.routes import public_lessons  # noqa: E402,F401
