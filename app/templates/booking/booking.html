@@ -1,2 +1,297 @@
-{# Placeholder until the public website phase (Step 5/6). #}
-{% extends 'main/index.html' %}
+{% extends 'public/base.html' %}
+{% from 'partials/site_media.html' import media with context %}
+{% block title %}{{ t('ws_book_court') }}{% endblock %}
+{% block description %}{{ t('ws_booking_lead') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    {% include 'partials/flashes.html' %}
+    <span class="ws-label">{{ t('ws_nav_courts') }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_booking_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_booking_lead') }}</p>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    {% if not stadiums %}
+    <div class="ws-narrow pub-card" style="text-align: center">
+      <h2 class="ws-display ws-h3">{{ t('ws_booking_none_title') }}</h2>
+      <p class="ws-lead" style="margin: 12px auto 0">{{ t('ws_booking_none_body') }}</p>
+    </div>
+    {% else %}
+    <form class="bk" id="bkForm" novalidate>
+      <div>
+        <section class="bk-step" aria-labelledby="s1">
+          <h2 class="bk-step__h" id="s1"><span>01</span>{{ t('ws_step_court') }}</h2>
+          <div class="bk-courts" role="radiogroup" aria-labelledby="s1">
+            {% for c in stadiums %}
+            <button type="button" class="bk-court" role="radio" aria-checked="false" data-court="{{ c.id }}" data-name="{{ c.name }}" data-price="{{ prices[c.id] }}">
+              <div class="ws-ratio">{{ media('courts', '', src=c.image_url) }}</div>
+              <div class="bk-court__cap">
+                <strong>{{ c.name }}</strong>
+                <small>{{ t('ws_type_' ~ (c.court_type or 'indoor')) }} · <span class="ws-num">{{ prices[c.id]|iqd(unit=False) }}</span></small>
+              </div>
+            </button>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="bk-step" aria-labelledby="s2">
+          <h2 class="bk-step__h" id="s2"><span>02</span>{{ t('ws_step_day') }}</h2>
+          <div class="bk-chips" role="radiogroup" aria-labelledby="s2" id="bkDays">
+            {% for d in days %}
+            <button type="button" class="bk-chip" role="radio" aria-checked="false" data-day="{{ d.isoformat() }}" data-label="{{ t('weekday_' ~ d.weekday()) }} {{ d.day }}/{{ d.month }}">
+              <small>{{ t('ws_today') if loop.first else (t('ws_tomorrow') if loop.index == 2 else t('wd_short_' ~ d.weekday())) }}</small><span class="ws-num">{{ d.day }}/{{ d.month }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="bk-step" aria-labelledby="s3">
+          <h2 class="bk-step__h" id="s3"><span>03</span>{{ t('ws_step_time') }}</h2>
+          <div class="bk-chips is-grid" role="radiogroup" aria-labelledby="s3" id="bkHours" aria-live="polite">
+            <p class="bk-note" style="grid-column: 1 / -1; margin: 0">{{ t('ws_pick_court_day') }}</p>
+          </div>
+          <div class="bk-legend" aria-hidden="true">
+            <span><i></i>{{ t('ws_legend_free') }}</span>
+            <span><i class="is-taken"></i>{{ t('ws_legend_taken') }}</span>
+            {% if settings and settings.discount_percentage %}<span><i class="is-off"></i>{{ t('ws_legend_quiet').replace('{p}', settings.discount_percentage|string) }}</span>{% endif %}
+          </div>
+          <p class="bk-note" id="bkWaitNote" hidden>{{ t('ws_taken_note') }} <a href="#" id="bkWaitLink">{{ t('ws_join_waitlist') }}</a></p>
+        </section>
+
+        <section class="bk-step" aria-labelledby="s4">
+          <h2 class="bk-step__h" id="s4"><span>04</span>{{ t('ws_step_length') }}</h2>
+          <div class="bk-chips" role="radiogroup" aria-labelledby="s4" id="bkLength">
+            {% for n in range(1, max_hours + 1) %}
+            <button type="button" class="bk-chip" role="radio" aria-checked="{{ 'true' if n == 1 else 'false' }}" data-hours="{{ n }}" style="min-width: 96px">
+              <span class="ws-num">{{ n }}</span> <small style="display: inline">{{ t('ws_hour_one') if n == 1 else t('ws_hours_many') }}</small>
+            </button>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="bk-step" aria-labelledby="s5">
+          <h2 class="bk-step__h" id="s5"><span>05</span>{{ t('ws_step_details') }}</h2>
+          <div class="bk-fields">
+            <div class="bk-field">
+              <label for="bkName">{{ t('ws_your_name') }}</label>
+              <input id="bkName" name="customer_name" autocomplete="name" maxlength="100" required>
+              <div class="bk-err" id="bkNameErr" hidden>{{ t('ws_err_name') }}</div>
+            </div>
+            <div class="bk-field">
+              <label for="bkPhone">{{ t('ws_phone') }}</label>
+              <input id="bkPhone" name="customer_phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required>
+              <div class="bk-err" id="bkPhoneErr" hidden>{{ t('ws_err_phone') }}</div>
+            </div>
+            <div class="bk-field is-wide">
+              <label for="bkNotes">{{ t('ws_notes') }}</label>
+              <textarea id="bkNotes" name="notes" rows="2" maxlength="300" placeholder="{{ t('ws_notes_hint') }}"></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="bk-summary" aria-labelledby="sumH" id="bkSummary">
+        <h2 id="sumH">{{ t('ws_your_booking') }}</h2>
+        <dl>
+          <dt>{{ t('ws_sum_court') }}</dt><dd id="sCourt">—</dd>
+          <dt>{{ t('ws_sum_day') }}</dt><dd id="sDay">—</dd>
+          <dt>{{ t('ws_sum_time') }}</dt><dd id="sTime" class="ws-num">—</dd>
+        </dl>
+        <div class="bk-total"><small>{{ t('ws_total') }}</small><span><span class="bk-was ws-num" id="sWas" hidden></span><strong class="ws-num" id="sTotal">—</strong></span></div>
+        <button type="submit" class="ws-btn ws-btn--block" id="bkSubmit" disabled>{{ t('ws_send_request') }}</button>
+        <div class="bk-err" id="bkFormErr" role="alert" hidden></div>
+        <p class="bk-fine">{{ t('ws_booking_fine') }}</p>
+      </aside>
+    </form>
+
+    <div class="bk-bar" id="bkBar" aria-hidden="true">
+      <div><small id="bBarLabel"></small><strong class="ws-num" id="bBarTotal"></strong></div>
+      <a class="ws-btn ws-btn--light" href="#s5" id="bBarGo" tabindex="-1">{{ t('ws_continue') }}</a>
+    </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+{% if stadiums %}
+<script>
+(function () {
+  'use strict';
+  var T = {
+    iqd: {{ (' IQD' if current_lang == 'en' else ' د.ع')|tojson }},
+    taken: {{ t('ws_slot_taken')|tojson }}, closed: {{ t('ws_slot_closed')|tojson }}, past: {{ t('ws_slot_past')|tojson }},
+    loading: {{ t('ws_loading')|tojson }}, none: {{ t('ws_no_times')|tojson }}, failed: {{ t('ws_load_failed')|tojson }},
+    pick: {{ t('ws_pick_court_day')|tojson }}, sending: {{ t('ws_sending')|tojson }}, send: {{ t('ws_send_request')|tojson }},
+    hour: {{ t('ws_hour_one')|tojson }}, hours: {{ t('ws_hours_many')|tojson }}, tooLong: {{ t('ws_too_long')|tojson }},
+    gone: {{ t('ws_slot_gone')|tojson }}, error: {{ t('ws_send_failed')|tojson }}, off: {{ t('ws_off')|tojson }}
+  };
+  var API = {{ url_for('booking.get_slots', stadium_id=0, booking_date='D')|tojson }};
+  var CREATE = {{ url_for('booking.create_booking')|tojson }};
+  var WAIT = {{ url_for('public.waitlist')|tojson }};
+  var PREFILL = {{ prefill|tojson }};
+  var form = document.getElementById('bkForm');
+  var $ = function (id) { return document.getElementById(id); };
+  var st = { court: null, courtName: '', day: null, dayLabel: '', slots: [], start: null, hours: 1 };
+
+  function fmt(n) { return Math.round(n).toLocaleString('en-US') + T.iqd; }
+  function hh(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function pick(group, btn) {
+    group.querySelectorAll('[role=radio]').forEach(function (b) { b.setAttribute('aria-checked', String(b === btn)); });
+  }
+  function free(s) { return s && !s.is_booked && !s.is_pending && !s.is_pending_cancel && !s.is_past; }
+  function fits(i, n) { for (var k = 0; k < n; k++) if (!free(st.slots[i + k])) return false; return true; }
+
+  // ---- court ----
+  form.querySelectorAll('[data-court]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      pick(b.parentNode, b); st.court = +b.dataset.court; st.courtName = b.dataset.name; st.start = null; load();
+    });
+  });
+  // ---- day ----
+  $('bkDays').querySelectorAll('[data-day]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      pick($('bkDays'), b); st.day = b.dataset.day; st.dayLabel = b.dataset.label; st.start = null; load();
+    });
+  });
+  // ---- length ----
+  $('bkLength').querySelectorAll('[data-hours]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.disabled) return;
+      pick($('bkLength'), b); st.hours = +b.dataset.hours;
+      if (st.start !== null && !fits(st.start, st.hours)) st.start = null;
+      renderHours(); summary();
+    });
+  });
+  // keyboard: arrow keys move inside each radio group
+  form.addEventListener('keydown', function (e) {
+    var b = e.target.closest('[role=radio]'); if (!b) return;
+    var keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys)) return;
+    var all = Array.prototype.filter.call(b.parentNode.querySelectorAll('[role=radio]'), function (x) { return !x.disabled; });
+    var dir = keys[e.key] * (document.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') ? -1 : 1);
+    var next = all[(all.indexOf(b) + dir + all.length) % all.length];
+    if (next) { e.preventDefault(); next.focus(); next.click(); }
+  });
+
+  var req = 0;
+  function load() {
+    var box = $('bkHours');
+    if (!st.court || !st.day) { box.innerHTML = ''; var p = document.createElement('p'); p.className = 'bk-note'; p.textContent = T.pick; box.appendChild(p); summary(); return; }
+    var mine = ++req;
+    box.classList.add('bk-loading');
+    fetch(API.replace('/0/', '/' + st.court + '/').replace(/D$/, st.day), { headers: { 'Accept': 'application/json' }, alpSilent: true })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (slots) { if (mine !== req) return; st.slots = Array.isArray(slots) ? slots : []; renderHours(); summary(); })
+      .catch(function () { if (mine !== req) return; st.slots = []; box.textContent = T.failed; summary(); })
+      .then(function () { if (mine === req) box.classList.remove('bk-loading'); });
+  }
+
+  function renderHours() {
+    var box = $('bkHours'); box.textContent = '';
+    var anyTaken = false, anyFree = false;
+    st.slots.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'bk-chip'; b.setAttribute('role', 'radio');
+      var inRange = st.start !== null && i > st.start && i < st.start + st.hours;
+      b.setAttribute('aria-checked', String(i === st.start));
+      if (inRange) b.classList.add('is-in-range');
+      var main = document.createElement('span'); main.className = 'ws-num'; main.textContent = s.time; b.appendChild(main);
+      var sub = document.createElement('small');
+      if (!free(s)) {
+        b.disabled = true;
+        sub.textContent = s.is_past ? T.past : (s.is_blocked ? T.closed : T.taken);
+        if (!s.is_past && s.can_waitlist) anyTaken = true;
+      } else {
+        anyFree = true;
+        if (s.is_discount) { sub.className = 'bk-off'; sub.dir = 'ltr'; sub.textContent = '−' + s.discount_percentage + '%'; }
+        else sub.textContent = Math.round(s.price / 1000) + 'K';
+        if (!fits(i, st.hours)) { b.setAttribute('aria-disabled', 'true'); b.title = T.tooLong; }
+      }
+      b.appendChild(sub);
+      b.setAttribute('aria-label', s.time + ' · ' + sub.textContent);
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        if (!fits(i, st.hours)) {  // shorten the booking so it fits before the next taken hour
+          var n = st.hours; while (n > 1 && !fits(i, n)) n--;
+          st.hours = n; $('bkLength').querySelectorAll('[data-hours]').forEach(function (x) { x.setAttribute('aria-checked', String(+x.dataset.hours === n)); });
+        }
+        st.start = i; renderHours(); summary();
+        var focus = $('bkHours').querySelectorAll('.bk-chip')[i]; if (focus) focus.focus();
+      });
+      box.appendChild(b);
+    });
+    if (!st.slots.length) { var p = document.createElement('p'); p.className = 'bk-note'; p.style.gridColumn = '1 / -1'; p.textContent = T.none; box.appendChild(p); }
+    else if (!anyFree) { var q = document.createElement('p'); q.className = 'bk-note'; q.style.gridColumn = '1 / -1'; q.textContent = T.none; box.appendChild(q); }
+    // the length buttons that cannot fit from the chosen start
+    $('bkLength').querySelectorAll('[data-hours]').forEach(function (x) { x.disabled = st.start !== null && !fits(st.start, +x.dataset.hours); });
+    $('bkWaitNote').hidden = !anyTaken;
+    $('bkWaitLink').href = WAIT + '?court=' + st.court + '&date=' + st.day;
+  }
+
+  function price() {
+    var total = 0, full = 0, court = form.querySelector('[data-court][aria-checked=true]');
+    var base = court ? +court.dataset.price : 0;
+    for (var k = 0; k < st.hours; k++) { var s = st.slots[st.start + k]; if (s) { total += s.price; full += base; } }
+    return { total: total, full: full };
+  }
+  function summary() {
+    $('sCourt').textContent = st.courtName || '—';
+    $('sDay').textContent = st.dayLabel || '—';
+    var ok = st.start !== null && st.slots[st.start];
+    if (ok) {
+      var end = st.slots[st.start + st.hours - 1];
+      $('sTime').textContent = st.slots[st.start].time + ' – ' + hh((end.hour + 1) % 24) + ' · ' + st.hours + ' ' + (st.hours === 1 ? T.hour : T.hours);
+      var p = price();
+      $('sTotal').textContent = fmt(p.total);
+      $('sWas').hidden = !(p.full > p.total); $('sWas').textContent = fmt(p.full);
+      $('bBarTotal').textContent = fmt(p.total);
+      $('bBarLabel').textContent = st.courtName + ' · ' + st.dayLabel + ' · ' + st.slots[st.start].time;
+    } else {
+      $('sTime').textContent = '—'; $('sTotal').textContent = '—'; $('sWas').hidden = true;
+    }
+    $('bkSubmit').disabled = !ok;
+    $('bkBar').classList.toggle('is-on', !!ok && !inView($('bkSummary')));
+  }
+  function inView(el) { var r = el.getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }
+  window.addEventListener('scroll', function () { $('bkBar').classList.toggle('is-on', st.start !== null && !inView($('bkSummary')) && !inView($('s5'))); }, { passive: true });
+
+  // ---- send ----
+  function digits(v) { return (v || '').replace(/\D/g, ''); }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('bkName'), phone = $('bkPhone'), bad = false;
+    var nameBad = name.value.trim().length < 2, phoneBad = digits(phone.value).length < 7;
+    name.setAttribute('aria-invalid', String(nameBad)); $('bkNameErr').hidden = !nameBad;
+    phone.setAttribute('aria-invalid', String(phoneBad)); $('bkPhoneErr').hidden = !phoneBad;
+    if (nameBad || phoneBad) { (nameBad ? name : phone).focus(); return; }
+    if (st.start === null) return;
+    var btn = $('bkSubmit'), err = $('bkFormErr');
+    btn.disabled = true; btn.textContent = T.sending; err.hidden = true;
+    fetch(CREATE, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, alpSilent: true,
+      body: JSON.stringify({ stadium_id: st.court, date: st.day, start_hour: st.slots[st.start].hour, duration_hours: st.hours,
+                             customer_name: name.value.trim(), customer_phone: phone.value.trim(), notes: $('bkNotes').value.trim() })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+      .then(function (res) {
+        if (res.ok && res.d.success && res.d.confirmation_url) { window.location.href = res.d.confirmation_url; return; }
+        err.textContent = res.status === 409 ? T.gone : (res.d.message || T.error); err.hidden = false;
+        btn.disabled = false; btn.textContent = T.send;
+        if (res.status === 409) { st.start = null; load(); }
+      })
+      .catch(function () { err.textContent = T.error; err.hidden = false; btn.disabled = false; btn.textContent = T.send; });
+  });
+  $('bBarGo').addEventListener('click', function (e) { e.preventDefault(); $('s5').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { $('bkName').focus({ preventScroll: true }); }, 450); });
+
+  // ---- start: chosen or first court, chosen day or today ----
+  var c0 = (PREFILL.court && form.querySelector('[data-court="' + PREFILL.court + '"]')) || form.querySelector('[data-court]');
+  var d0 = (PREFILL.date && $('bkDays').querySelector('[data-day="' + PREFILL.date + '"]')) || $('bkDays').querySelector('[data-day]');
+  if (c0) { pick(c0.parentNode, c0); st.court = +c0.dataset.court; st.courtName = c0.dataset.name; }
+  if (d0) { pick($('bkDays'), d0); st.day = d0.dataset.day; st.dayLabel = d0.dataset.label; }
+  load();
+})();
+</script>
+{% endif %}
+{% endblock %}

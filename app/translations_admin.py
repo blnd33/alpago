@@ -175,3 +175,5 @@ def admin_translation(key, lang):
     if not row:
         return None
     return row[_LANG_INDEX.get(lang, 0)] or row[0]
+from app.translations_site import SITE_STRINGS  # noqa: E402
+ADMIN_STRINGS.update(SITE_STRINGS)

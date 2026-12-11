@@ -1,0 +1,76 @@
+{% extends 'public/base.html' %}
+{% from 'partials/site_media.html' import media with context %}
+{% block title %}{{ t('ws_nav_membership') }}{% endblock %}
+{% block description %}{{ t('ws_member_lead') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    {% include 'partials/flashes.html' %}
+    <span class="ws-label">{{ t('ws_nav_membership') }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_member_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_member_lead') }}</p>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(16px, 3vw, 40px)" aria-labelledby="plansTitle">
+    <div class="ws-wrap">
+      <h2 class="visually-hidden" id="plansTitle">{{ t('ws_member_plans') }}</h2>
+      {% if plans %}
+      <div class="ws-plans">
+        {% for p in plans %}
+        <article class="ws-plan ws-reveal">
+          <div class="ws-plan__card ws-plan__card--{{ p.style or 'espresso' }}" aria-hidden="true">
+            <span>{{ site_name|upper }}</span>
+            <strong>{{ p.name }}</strong>
+          </div>
+          <h3>{{ p.name }}</h3>
+          <div class="ws-price">{{ p.price|iqd if p.price else t('ws_free') }}{% if p.validity_days %} · {{ t('ws_valid_days').replace('{n}', p.validity_days|string) }}{% endif %}</div>
+          {% if p.description %}<p style="color: var(--alp-taupe-text); margin: 0 0 18px">{{ p.description }}</p>{% endif %}
+          <ul>
+            {% if p.included_credit %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_credit').replace('{x}', p.included_credit|iqd) }}</span></li>{% endif %}
+            {% if p.court_discount %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_court').replace('{p}', p.court_discount|string) }}</span></li>{% endif %}
+            {% if p.lounge_discount %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_lounge').replace('{p}', p.lounge_discount|string) }}</span></li>{% endif %}
+            {% if settings and settings.loyalty_court_on %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_stamps').replace('{n}', settings.loyalty_court_target|string) }}</span></li>{% endif %}
+            {% if settings and settings.member_online_booking %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_online') }}</span></li>{% endif %}
+          </ul>
+          {% if wa_number %}
+          <a class="ws-btn ws-btn--line" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_member_wa_text') ~ ' ' ~ p.name)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_member_join') }}</a>
+          {% else %}
+          <a class="ws-btn ws-btn--line" href="{{ url_for('main.contact') }}">{{ t('ws_member_join') }}</a>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="ws-split">
+        <div class="ws-split__media" style="aspect-ratio: 16 / 11">{{ media('membership', '', art='membership') }}</div>
+        <div class="ws-split__text">
+          <h2 class="ws-display ws-h3" style="margin-bottom: 16px">{{ t('ws_member_soon_title') }}</h2>
+          <p class="ws-lead">{{ t('ws_member_soon_body') }}</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="ws-section ws-section--cream" aria-labelledby="howTitle">
+    <div class="ws-wrap">
+      <div class="ws-head-row ws-reveal">
+        <div>
+          <span class="ws-label">{{ t('ws_member_how_label') }}</span>
+          <h2 class="ws-display ws-h2" id="howTitle">{{ t('ws_member_how_title') }}</h2>
+        </div>
+      </div>
+      <div class="ws-values">
+        {% for i in range(1, 4) %}
+        <article class="ws-value ws-reveal">
+          <span class="ws-num-label">0{{ i }}</span>
+          <h3>{{ t('ws_member_step' ~ i ~ '_title') }}</h3>
+          <p>{{ t('ws_member_step' ~ i ~ '_body') }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

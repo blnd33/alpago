@@ -1,0 +1,86 @@
+{% extends 'public/base.html' %}
+{% from 'partials/site_media.html' import media with context %}
+{% set ws_hero = true %}
+{% block title %}{{ t('ws_nav_club') }}{% endblock %}
+{% block description %}{{ t('ws_club_lead') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <section class="ws-pagehero" data-ws-hero aria-labelledby="clubTitle">
+    {{ media('club', '', eager=True) }}
+    <div class="ws-hero__inner">
+      <span class="ws-label">{{ t('ws_nav_club') }}</span>
+      <h1 class="ws-display ws-h1" id="clubTitle">{{ t('ws_club_title') }}</h1>
+    </div>
+  </section>
+  {% include 'partials/flashes.html' %}
+
+  <section class="ws-section ws-center">
+    <div class="ws-narrow ws-reveal">
+      <span class="ws-label">{{ t('ws_club_story_label') }}</span>
+      <p class="ws-statement">{{ t('ws_club_lead') }}</p>
+    </div>
+  </section>
+
+  <section class="ws-section" style="padding-top: 0" aria-label="{{ t('ws_club_values_label') }}">
+    <div class="ws-values">
+      <article class="ws-value ws-reveal">
+        <span class="ws-num-label">01</span>
+        <h3>{{ t('ws_value1_title') }}</h3>
+        <p>{{ t('ws_value1_body') }}</p>
+      </article>
+      <article class="ws-value ws-reveal">
+        <span class="ws-num-label">02</span>
+        <h3>{{ t('ws_value2_title') }}</h3>
+        <p>{{ t('ws_value2_body') }}</p>
+      </article>
+      <article class="ws-value ws-reveal">
+        <span class="ws-num-label">03</span>
+        <h3>{{ t('ws_value3_title') }}</h3>
+        <p>{{ t('ws_value3_body') }}</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="ws-section ws-section--cream" aria-labelledby="clubCourts">
+    <div class="ws-split">
+      <div class="ws-split__media ws-reveal">{{ media('courts', '') }}</div>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_courts_label') }}</span>
+        <h2 class="ws-display ws-h2" id="clubCourts">{{ t('ws_club_courts_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_club_courts_body') }}</p>
+        {% if courts %}
+        <ul class="ws-list">
+          {% for c in courts %}
+          <li><span>{{ c.name }}{% if c.description %}<small class="d-block" style="color: var(--alp-taupe-text)">{{ c.description }}</small>{% endif %}</span>
+              <span>{{ t('ws_type_' ~ (c.court_type or 'indoor')) }}</span></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="ws-section" id="lounge" aria-labelledby="clubLounge">
+    <div class="ws-split ws-split--reverse">
+      <div class="ws-split__media ws-reveal">{{ media('lounge', '') }}</div>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_tile_lounge_label') }}</span>
+        <h2 class="ws-display ws-h2" id="clubLounge">{{ t('ws_club_lounge_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_club_lounge_body') }}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ws-section ws-section--dark ws-center">
+    <div class="ws-narrow ws-reveal">
+      <span class="ws-label">{{ t('ws_club_cta_label') }}</span>
+      <h2 class="ws-display ws-h2" style="margin: 16px 0 30px">{{ t('ws_club_cta_title') }}</h2>
+      <div class="ws-actions" style="justify-content: center">
+        <a class="ws-btn ws-btn--light" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+        <a class="ws-link" style="color: var(--alp-ivory)" href="{{ url_for('main.contact') }}">{{ t('ws_plan_visit') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

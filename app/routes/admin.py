@@ -3105,3 +3105,4 @@ from app.routes import admin_members  # noqa: E402,F401
 from app.routes import admin_lessons  # noqa: E402,F401
 from app.routes import admin_report  # noqa: E402,F401
 from app.routes import admin_owner  # noqa: E402,F401
+from app.routes import admin_site  # noqa: E402,F401

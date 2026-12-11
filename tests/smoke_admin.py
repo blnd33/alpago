@@ -582,6 +582,66 @@ with app.test_client() as c:
     check(c, '/waitlist', label='[anon] ')
     check(c, '/admin/waitlist', expect=(302,), label='[anon] ')
 
+# Public website
+with app.app_context():
+    s = Settings.query.first()
+    s.module_members = s.module_tournaments = True
+    db.session.commit()
+for lang in ('en', 'ar', 'ku'):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        for url in ('/', '/about', '/contact', '/membership', '/booking/', '/store/', '/booking/gaming'):
+            r = check(c, url, label=f'[site {lang}] ')
+            expect(b'ws_' not in r.data.replace(b'ws_hero', b''), f'[site {lang}] {url} has no untranslated keys')
+with app.test_client() as c:
+    from datetime import date, timedelta
+    day = (date.today() + timedelta(days=6)).isoformat()
+    with app.app_context():
+        from app.models.stadium import Stadium
+        court = Stadium.query.filter_by(is_active=True, show_in_booking=True).first()
+        court_id, court_price = court.id, court.price_per_hour
+    slots = c.get(f'/booking/api/get-slots/{court_id}/{day}').get_json() or []
+    free = [x for x in slots if not (x['is_booked'] or x['is_blocked'] or x['is_past'] or x['is_discount'])]
+    if court_price:
+        expect(all(x['price'] == court_price for x in free), '[site] online price follows the court price')
+    r = c.post('/booking/api/create-booking', json={'stadium_id': court_id, 'date': day, 'start_hour': free[-1]['hour'],
+                                                    'duration_hours': 1, 'customer_name': 'Web Guest',
+                                                    'customer_phone': '07501234567'})
+    d = r.get_json() or {}
+    expect(r.status_code == 201 and d.get('booking_code', '').startswith('ALP-'), '[site] booking returns its code')
+    conf = d.get('confirmation_url', '')
+    r = c.get(conf)
+    expect(r.status_code == 200 and d.get('booking_code', '').encode() in r.data, '[site] confirmation with code')
+    check(c, conf.split('?')[0], expect=(404,), label='[site no code] ')
+    check(c, conf.split('?')[0] + '?code=ALP-NOPE00', expect=(404,), label='[site wrong code] ')
+with app.test_client() as c:  # website photos are saved, shown and removed (in a temp static folder)
+    import io
+    from PIL import Image
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    real_static = app.static_folder
+    app.static_folder = os.path.join(tmp, 'static')
+    try:
+        buf = io.BytesIO()
+        Image.new('RGB', (64, 40), (181, 157, 122)).save(buf, 'PNG')
+        buf.seek(0)
+        r = c.post('/admin/settings/site-photo/hero', data={'photo': (buf, 'hero.png')}, content_type='multipart/form-data')
+        saved = os.path.join(app.static_folder, 'uploads', 'site', 'hero.webp')
+        expect(r.status_code == 302 and os.path.exists(saved), '[site] hero photo saved as webp')
+        expect(b'/static/uploads/site/hero.webp' in c.get('/').data, '[site] home uses the uploaded photo')
+        r = c.post('/admin/settings/site-photo/hero', data={'photo': (io.BytesIO(b'not an image'), 'x.png')},
+                   content_type='multipart/form-data')
+        expect(r.status_code == 302, '[site] bad photo is refused politely')
+        c.post('/admin/settings/site-photo/hero', data={'remove': '1'})
+        expect(not os.path.exists(saved), '[site] hero photo removed')
+        check(c, '/admin/settings', label='[site] ')
+    finally:
+        app.static_folder = real_static
+with app.test_client() as c:
+    r = c.post('/admin/settings/site-photo/hero', data={'remove': '1'})
+    expect(r.status_code == 302 and '/auth/login' in r.headers.get('Location', ''), '[site] photo upload needs login')
+
 shutil.rmtree(tmp, ignore_errors=True)
 print('\n%d failure(s)' % len(failures))
 for f in failures:

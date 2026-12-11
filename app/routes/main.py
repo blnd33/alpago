@@ -14,23 +14,68 @@ SUPPORTED_LANGUAGES = ('en', 'ar', 'ku')
 
 
 # ---------------------------------------------------------------------------
-# Public pages. The full Alpago website is built in the next phase; until then
-# these render the branded "opening soon" page (templates/public/*).
+# Public website: home, the club, visit us, membership.
 # ---------------------------------------------------------------------------
+def _courts():
+    return Stadium.query.filter_by(is_active=True, show_in_booking=True).order_by(Stadium.sort_order, Stadium.id).all()
+
+
+def _venue_facts():
+    """Opening hours, court price and quiet-hours discount, for the site's fact strips."""
+    from app.models.settings import Settings
+    from app.services.slots import court_price
+    s = Settings.query.first()
+    courts = _courts()
+    prices = sorted({court_price(c, s) for c in courts}) or [court_price(None, s)]
+    pct = int((s.discount_percentage or 0) if s else 0)
+    return {
+        'open': int(s.opening_hour if s and s.opening_hour is not None else 8),
+        'close': int(s.closing_hour if s and s.closing_hour is not None else 1),
+        'price_from': prices[0],
+        'price_to': prices[-1],
+        'discount': pct,
+        'discount_start': int(s.discount_start_hour if s and s.discount_start_hour is not None else 12),
+        'discount_end': int(s.discount_end_hour if s and s.discount_end_hour is not None else 16),
+        'courts': len(courts),
+    }
+
+
 @main_bp.route('/')
 def index():
-    courts = Stadium.query.filter_by(is_active=True).order_by(Stadium.sort_order, Stadium.id).all()
-    return render_template('main/index.html', courts=courts)
+    from datetime import date
+    from app.models.tournament import Tournament
+    coaches = []
+    if current_settings_module('training'):
+        from app.services import lesson_service as ls
+        coaches = ls.bookable_coaches()
+    next_tournament = None
+    if current_settings_module('tournaments'):
+        next_tournament = (Tournament.query.filter(Tournament.status.in_(['open', 'closed', 'live']), Tournament.day >= date.today())
+                           .order_by(Tournament.day, Tournament.start_hour).first())
+    return render_template('main/index.html', courts=_courts(), coaches=coaches, facts=_venue_facts(),
+                           next_tournament=next_tournament)
 
 
 @main_bp.route('/about')
 def about():
-    return render_template('main/index.html', courts=[])
+    return render_template('main/club.html', courts=_courts(), facts=_venue_facts())
 
 
 @main_bp.route('/contact')
 def contact():
-    return render_template('main/index.html', courts=[])
+    from datetime import date
+    return render_template('main/visit.html', facts=_venue_facts(), today_wd=date.today().weekday())
+
+
+@main_bp.route('/membership')
+def membership():
+    from app.models.membership import MembershipPlan
+    plans = MembershipPlan.query.filter_by(is_active=True).order_by(MembershipPlan.sort_order, MembershipPlan.price).all()
+    return render_template('main/membership.html', plans=plans, facts=_venue_facts())
+
+
+def current_settings_module(key):
+    return current_app.module_on(key)
 
 
 @main_bp.route('/training')

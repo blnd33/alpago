@@ -1,65 +1,141 @@
 <!DOCTYPE html>
-<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}" class="no-js">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% block title %}{{ site_name }}{% endblock %} · {{ site_name }}</title>
-  <meta name="description" content="{% block description %}{{ site_name }} · padel in Duhok{% endblock %}">
+  <title>{% block title %}{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}{% endblock %} · {{ site_name }}</title>
+  <meta name="description" content="{% block description %}{{ t('ws_meta_description') }}{% endblock %}">
   <meta name="theme-color" content="#F7F3EC">
   {% block manifest %}<link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">{% endblock %}
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{% block app_title %}{{ site_name }}{% endblock %}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <meta property="og:site_name" content="{{ site_name }}">
+  <meta property="og:title" content="{{ self.title() }} · {{ site_name }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:type" content="website">
   {% include 'partials/head_assets.html' %}
-  <style>
-    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--alp-ivory); }
-    .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-                padding: max(22px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 48px), env(safe-area-inset-right)) 22px max(clamp(16px, 4vw, 48px), env(safe-area-inset-left));
-                border-bottom: 1px solid var(--alp-sand); }
-    .pub-head .alp-wordmark { font-family: var(--alp-font-display); letter-spacing: .34em; font-size: 15px;
-                              text-transform: uppercase; color: var(--alp-espresso); text-decoration: none; }
-    .pub-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
-    [dir="rtl"] .pub-nav { letter-spacing: 0; font-size: 14px; }
-    .pub-nav a { color: var(--alp-taupe-text); text-decoration: none; }
-    .pub-nav a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
-    .pub-main { flex: 1; width: 100%; max-width: 1112px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) clamp(16px, 3vw, 32px) max(72px, env(safe-area-inset-bottom)); }
-    .pub-hero h1 { font-size: clamp(34px, 5vw, 56px); font-weight: 300; margin: 12px 0 14px; }
-    .pub-hero p { color: var(--alp-taupe-text); max-width: 56ch; font-size: 17px; }
-    .pub-card { background: var(--alp-white); border: 1px solid var(--alp-sand); padding: clamp(20px, 3vw, 32px); }
-    footer.pub-foot { background: var(--alp-espresso); color: var(--alp-ivory-muted); padding: 28px 24px; font-size: 12px;
-                      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; letter-spacing: .12em; text-transform: uppercase; }
-    footer.pub-foot a { color: var(--alp-ivory); text-decoration: none; }
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ asset_v }}">
   {% block extra_css %}{% endblock %}
 </head>
-<body>
-  <header class="pub-head">
-    <a class="alp-wordmark" href="{{ url_for('main.index') }}">{{ site_name }}</a>
-    <nav class="pub-nav" aria-label="Main">
-      {% if module_on('tournaments') %}
-      <a href="{{ url_for('public.tournaments') }}" {% if (request.endpoint or '').startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('tournaments') }}</a>
-      {% endif %}
-      {% if module_on('training') %}
-      <a href="{{ url_for('public.coach_lessons') }}" {% if (request.endpoint or '').startswith('public.coach') or (request.endpoint or '').startswith('public.lesson') %}aria-current="page"{% endif %}>{{ t('coach_lessons') }}</a>
-      {% endif %}
-      <a href="{{ url_for('public.waitlist') }}" {% if (request.endpoint or '').startswith('public.waitlist') %}aria-current="page"{% endif %}>{{ t('waitlist') }}</a>
-      <a href="#" data-pwa-install hidden onclick="return false"><i class="icon-download"></i> {{ t('install_app') }}</a>
-      <span aria-hidden="true" class="alp-muted">·</span>
-      {% for code in languages %}
-        <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
-      {% endfor %}
+{%- set ep = request.endpoint or '' %}
+{%- macro navlink(endpoint, label, match=None) -%}
+  <a href="{{ url_for(endpoint) }}" {% if ep.startswith(match or endpoint) %}aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+<body class="ws">
+  <a class="ws-skip" href="#main">{{ t('ws_skip') }}</a>
+  {% block splash %}{% endblock %}
+
+  <header class="ws-head{{ ' is-over' if ws_hero }}" id="wsHead">
+    <div class="ws-head__bar">
+      <div class="ws-head__start">
+        <button type="button" class="ws-iconbtn" data-ws-menu aria-controls="wsDrawer" aria-expanded="false" aria-label="{{ t('ws_menu') }}">
+          <span class="ws-burger" aria-hidden="true"></span><span class="ws-hide-sm">{{ t('ws_menu') }}</span>
+        </button>
+      </div>
+      <a class="ws-mark" href="{{ url_for('main.index') }}" aria-label="{{ site_name }} · {{ t('home') }}">{{ site_name }}</a>
+      <div class="ws-head__end">
+        <nav class="ws-langs ws-hide-sm" aria-label="{{ t('ws_language') }}">
+          {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" hreflang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
+        </nav>
+        <a class="ws-iconbtn" href="{{ url_for('booking.booking_page') }}" aria-label="{{ t('ws_book_court') }}">
+          <i class="icon-calendar-days ws-show-sm" aria-hidden="true"></i><span class="ws-hide-sm">{{ t('ws_book') }}</span>
+        </a>
+      </div>
+    </div>
+    <nav class="ws-head__nav" aria-label="{{ t('ws_main_nav') }}">
+      {{ navlink('booking.booking_page', t('ws_nav_courts'), 'booking.') }}
+      {% if module_on('training') %}{{ navlink('public.coach_lessons', t('ws_nav_academy'), 'public.coach') }}{% endif %}
+      {% if module_on('tournaments') %}{{ navlink('public.tournaments', t('ws_nav_tournaments'), 'public.tournament') }}{% endif %}
+      {% if module_on('members') %}{{ navlink('main.membership', t('ws_nav_membership')) }}{% endif %}
+      {{ navlink('main.about', t('ws_nav_club')) }}
+      {{ navlink('main.contact', t('ws_nav_visit')) }}
     </nav>
   </header>
-  <main class="pub-main alp-fade" id="main">
+
+  <div class="ws-drawer" id="wsDrawer" hidden role="dialog" aria-modal="true" aria-label="{{ t('ws_menu') }}">
+    <div class="ws-drawer__scrim"></div>
+    <div class="ws-drawer__panel">
+      <div class="ws-drawer__top">
+        <span class="ws-mark" style="font-size: 18px">{{ site_name }}</span>
+        <button type="button" class="ws-iconbtn" data-ws-close aria-label="{{ t('ws_close') }}"><i class="icon-x" aria-hidden="true"></i></button>
+      </div>
+      <ul class="ws-drawer__main">
+        <li><a href="{{ url_for('booking.booking_page') }}" {% if ep.startswith('booking.') %}aria-current="page"{% endif %}>{{ t('ws_nav_courts') }} <small>{{ t('ws_book') }}</small></a></li>
+        {% if module_on('training') %}<li><a href="{{ url_for('public.coach_lessons') }}" {% if ep.startswith('public.coach') %}aria-current="page"{% endif %}>{{ t('ws_nav_academy') }}</a></li>{% endif %}
+        {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}" {% if ep.startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
+        {% if module_on('members') %}<li><a href="{{ url_for('main.membership') }}" {% if ep == 'main.membership' %}aria-current="page"{% endif %}>{{ t('ws_nav_membership') }}</a></li>{% endif %}
+        <li><a href="{{ url_for('main.about') }}" {% if ep == 'main.about' %}aria-current="page"{% endif %}>{{ t('ws_nav_club') }}</a></li>
+        <li><a href="{{ url_for('main.contact') }}" {% if ep == 'main.contact' %}aria-current="page"{% endif %}>{{ t('ws_nav_visit') }}</a></li>
+      </ul>
+      <div class="ws-drawer__sub">
+        <a href="{{ url_for('public.waitlist') }}">{{ t('ws_waitlist_link') }}</a>
+        {% if wa_number %}<a href="https://wa.me/{{ wa_number }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+        {% if settings and settings.phone %}<a href="tel:{{ settings.phone|replace(' ', '') }}" dir="ltr" style="text-align: start">{{ settings.phone }}</a>{% endif %}
+        <a href="#" data-pwa-install hidden onclick="return false">{{ t('install_app') }}</a>
+        <nav class="ws-langs" aria-label="{{ t('ws_language') }}" style="font-size: 14px; gap: 18px">
+          {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_full_names[code] }}</a>{% endfor %}
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  {% block page %}
+  <main class="pub-main" id="main">
     {% include 'partials/flashes.html' %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="pub-foot">
-    <span>© {{ site_name }} · Duhok</span>
-    <span>Developed by Coda Agency</span>
+  {% endblock %}
+
+  <footer class="ws-foot">
+    <div class="ws-foot__top">
+      <div>
+        <a class="ws-mark" href="{{ url_for('main.index') }}">{{ site_name }}</a>
+        <p>{{ t('ws_foot_blurb') }}</p>
+      </div>
+      <div>
+        <h3>{{ t('ws_foot_play') }}</h3>
+        <ul>
+          <li><a href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a></li>
+          {% if module_on('training') %}<li><a href="{{ url_for('public.coach_lessons') }}">{{ t('ws_book_lesson') }}</a></li>{% endif %}
+          {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}">{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
+          <li><a href="{{ url_for('public.waitlist') }}">{{ t('ws_waitlist_link') }}</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>{{ t('ws_foot_club') }}</h3>
+        <ul>
+          <li><a href="{{ url_for('main.about') }}">{{ t('ws_nav_club') }}</a></li>
+          {% if module_on('members') %}<li><a href="{{ url_for('main.membership') }}">{{ t('ws_nav_membership') }}</a></li>{% endif %}
+          <li><a href="{{ url_for('main.contact') }}">{{ t('ws_nav_visit') }}</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>{{ t('ws_foot_contact') }}</h3>
+        <ul>
+          {% if settings and settings.address %}<li>{{ settings.address }}</li>{% endif %}
+          {% if settings and settings.phone %}<li><a href="tel:{{ settings.phone|replace(' ', '') }}" dir="ltr">{{ settings.phone }}</a></li>{% endif %}
+          {% if wa_number %}<li><a href="https://wa.me/{{ wa_number }}" target="_blank" rel="noopener">WhatsApp</a></li>{% endif %}
+          {% if settings and settings.email %}<li><a href="mailto:{{ settings.email }}">{{ settings.email }}</a></li>{% endif %}
+          {% if settings and settings.instagram_url %}<li><a href="{{ settings.instagram_url }}" target="_blank" rel="noopener">Instagram</a></li>{% endif %}
+          {% if settings and settings.tiktok_url %}<li><a href="{{ settings.tiktok_url }}" target="_blank" rel="noopener">TikTok</a></li>{% endif %}
+          {% if settings and settings.facebook_url %}<li><a href="{{ settings.facebook_url }}" target="_blank" rel="noopener">Facebook</a></li>{% endif %}
+        </ul>
+      </div>
+    </div>
+    <div class="ws-foot__bottom">
+      <span>© {{ now_year or '' }} {{ site_name }} · Duhok</span>
+      <nav class="ws-langs" aria-label="{{ t('ws_language') }}">
+        {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
+      </nav>
+      <span>Developed by Coda Agency</span>
+    </div>
   </footer>
+
   <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/site.js') }}?v={{ asset_v }}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

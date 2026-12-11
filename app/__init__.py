@@ -1,6 +1,7 @@
 """Alpago — padel venue website, booking, admin panel and POS."""
 import os
 import secrets
+from datetime import datetime
 
 from flask import Flask, session, request, abort, jsonify
 from flask_sqlalchemy import SQLAlchemy
@@ -40,7 +41,7 @@ MODULE_ENDPOINTS = {
                  'admin.delete_training_request', 'main.training', 'main.submit_training_request',
                  'admin.lesson', 'public.coach', 'public.lesson'),
     'tournaments': ('admin.tournament', 'public.tournament'),
-    'members': ('admin.member', 'admin.card_type', 'admin.offer', 'public.card', 'pos.member', 'pos.card'),
+    'members': ('admin.member', 'admin.card_type', 'admin.offer', 'public.card', 'pos.member', 'pos.card', 'main.membership'),
 }
 
 
@@ -145,6 +146,18 @@ def create_app(config_name=None):
                     return jsonify({'success': False, 'message': f'The {key} module is turned off.'}), 404
                 abort(404)
 
+    from app.utils.site_photos import photo_url as site_photo_url
+
+    def _wa_number(settings):
+        """Venue WhatsApp as wa.me digits; a local Iraqi number (07xx) gets the 964 country code."""
+        raw = ((settings.whatsapp or settings.phone or '') if settings else '')
+        digits = ''.join(ch for ch in raw if ch.isdigit())
+        if digits.startswith('00'):
+            digits = digits[2:]
+        elif digits.startswith('0'):
+            digits = '964' + digits[1:]
+        return digits
+
     @app.context_processor
     def inject_globals():
         settings = current_settings()
@@ -171,6 +184,9 @@ def create_app(config_name=None):
             'csrf_token': generate_csrf,
             'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),
             'site_name': (settings.site_name if settings and settings.site_name else 'Alpago'),
+            'site_photo': lambda slot: site_photo_url(app.static_folder, slot),
+            'wa_number': _wa_number(settings),
+            'now_year': datetime.now().year,
         }
 
     app.jinja_env.filters['iqd'] = format_iqd

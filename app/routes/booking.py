@@ -1,4 +1,6 @@
-from flask import Blueprint, render_template, request, jsonify
+import secrets
+
+from flask import Blueprint, render_template, request, jsonify, url_for, abort
 from app import db
 from app.models.stadium import Stadium
 from app.models.booking import Booking
@@ -9,7 +11,7 @@ from datetime import datetime, date, time, timedelta
 from datetime import timezone, timedelta
 from app.services.push_service import send_push_to_admins, get_vapid_public_key
 from app.models.customer_push_subscription import CustomerPushSubscription
-from app.services.slots import blocked_hours, find_block
+from app.services.slots import blocked_hours, find_block, court_price
 from app.utils.rate_limit import rate_limit
 booking_bp = Blueprint('booking', __name__)
 
@@ -113,11 +115,20 @@ def get_blocking_bookings(stadium_id: int, booking_date_obj):
 # -----------------------------
 # Pages
 # -----------------------------
+BOOKING_DAYS_AHEAD = 14
+MAX_BOOKING_HOURS = 3
+
+
 @booking_bp.route('/')
 def booking_page():
-    stadiums = Stadium.query.filter_by(is_active=True, show_in_booking=True).all()
+    stadiums = Stadium.query.filter_by(is_active=True, show_in_booking=True).order_by(Stadium.sort_order, Stadium.id).all()
     settings = Settings.query.first()
-    return render_template('booking/booking.html', stadiums=stadiums, settings=settings)
+    today = datetime.now(timezone(timedelta(hours=3))).date()   # venue time (Iraq)
+    days = [today + timedelta(days=i) for i in range(BOOKING_DAYS_AHEAD)]
+    prefill = {'court': request.args.get('court', type=int), 'date': request.args.get('date') or ''}
+    return render_template('booking/booking.html', stadiums=stadiums, settings=settings, days=days,
+                           max_hours=MAX_BOOKING_HOURS, prefill=prefill,
+                           prices={s.id: court_price(s, settings) for s in stadiums})
 
 
 # -----------------------------
@@ -165,7 +176,7 @@ def get_availability_slots(stadium_id, booking_date):
     discount_start = setting_int(settings.discount_start_hour, 12)
     discount_end = setting_int(settings.discount_end_hour, 16)
     discount_percentage = setting_int(settings.discount_percentage, 0)
-    price_per_hour = int(BASE_PRICE_PER_HOUR)
+    price_per_hour = court_price(stadium, settings)  # same price the POS and member bookings use
 
     hours = build_hours_list(opening, closing)
 
@@ -307,6 +318,7 @@ def check_availability():
 # API: Create booking
 # -----------------------------
 @booking_bp.route('/api/create-booking', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='court_booking')
 def create_booking():
     data = request.json or {}
     settings = Settings.query.first()
@@ -360,7 +372,7 @@ def create_booking():
         start_dt = requested_start_dt
         end_dt = start_dt + timedelta(hours=duration)
 
-        price_per_hour = int(BASE_PRICE_PER_HOUR)
+        price_per_hour = court_price(stadium, settings)
         discount_percentage = setting_int(settings.discount_percentage, 0)
         discount_start = setting_int(settings.discount_start_hour, 12)
         discount_end = setting_int(settings.discount_end_hour, 16)
@@ -425,6 +437,8 @@ def create_booking():
             'message_en': 'Your booking has been received! Our team will contact you shortly to confirm.',
             'message_ku': 'حجزەکەت وەرگیرا! تیمەکەمان بەزووی پەیوەندیت پێوە دەکات بۆ پشتڕاستکردنەوە.',
             'booking_id': new_booking.id,
+            'booking_code': new_booking.booking_code,
+            'confirmation_url': url_for('booking.confirmation', booking_id=new_booking.id, code=new_booking.booking_code),
             'status': 'pending'
         }), 201
 
@@ -439,10 +453,13 @@ def create_booking():
 # -----------------------------
 @booking_bp.route('/confirmation/<int:booking_id>')
 def confirmation(booking_id):
+    # The private booking code must match, so guests can't page through other people's bookings by number.
     booking = Booking.query.get(booking_id)
-    if not booking:
-        return render_template('404.html'), 404
-    return render_template('booking/confirmation.html', booking=booking)
+    code = (request.args.get('code') or '').strip()
+    if not booking or not code or not booking.booking_code or not secrets.compare_digest(code, booking.booking_code):
+        abort(404)
+    settings = Settings.query.first()
+    return render_template('booking/confirmation.html', booking=booking, settings=settings)
 
 
 # =====================================================

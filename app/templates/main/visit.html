@@ -1,0 +1,71 @@
+{% extends 'public/base.html' %}
+{% from 'partials/site_media.html' import media with context %}
+{% set ws_hero = true %}
+{% block title %}{{ t('ws_nav_visit') }}{% endblock %}
+{% block description %}{{ t('ws_visit_meta') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <section class="ws-pagehero" data-ws-hero aria-labelledby="visitTitle">
+    {{ media('visit', '', eager=True) }}
+    <div class="ws-hero__inner">
+      <span class="ws-label">{{ t('ws_nav_visit') }}</span>
+      <h1 class="ws-display ws-h1" id="visitTitle">{{ t('ws_visit_title') }}</h1>
+    </div>
+  </section>
+  {% include 'partials/flashes.html' %}
+
+  <section class="ws-section">
+    <div class="ws-wrap">
+      <div class="ws-info">
+        <div class="ws-reveal">
+          <h3>{{ t('ws_address') }}</h3>
+          <address>{{ settings.address if settings and settings.address else t('ws_visit_body') }}</address>
+          {% if settings and settings.map_url %}
+          <div class="ws-actions" style="margin-top: 22px"><a class="ws-btn ws-btn--line" href="{{ settings.map_url }}" target="_blank" rel="noopener">{{ t('ws_directions') }}</a></div>
+          {% endif %}
+        </div>
+        <div class="ws-reveal">
+          <h3>{{ t('ws_hours') }}</h3>
+          <ul class="ws-hours">
+            {% for d in range(7) %}
+            <li class="{{ 'is-today' if d == today_wd }}"><span>{{ t('weekday_' ~ d) }}</span><span class="ws-num">{{ facts.open|hour }} – {{ facts.close|hour }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div class="ws-reveal">
+          <h3>{{ t('ws_contact') }}</h3>
+          <p>
+            {% if settings and settings.phone %}<a href="tel:{{ settings.phone|replace(' ', '') }}" dir="ltr">{{ settings.phone }}</a><br>{% endif %}
+            {% if settings and settings.email %}<a href="mailto:{{ settings.email }}">{{ settings.email }}</a><br>{% endif %}
+            {% if not (settings and (settings.phone or settings.email)) and not wa_number %}{{ t('ws_contact_soon') }}{% endif %}
+          </p>
+          <div class="ws-actions" style="margin-top: 22px">
+            {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+            {% if settings and settings.instagram_url %}<a class="ws-link" href="{{ settings.instagram_url }}" target="_blank" rel="noopener">Instagram <span class="ws-arr" aria-hidden="true">→</span></a>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ws-section ws-section--cream" aria-labelledby="faqTitle">
+    <div class="ws-narrow">
+      <div class="ws-reveal">
+        <span class="ws-label">{{ t('ws_faq_label') }}</span>
+        <h2 class="ws-display ws-h2" id="faqTitle" style="margin: 14px 0 36px">{{ t('ws_faq_title') }}</h2>
+      </div>
+      <div class="ws-faq ws-reveal">
+        {% for i in range(1, 7) %}
+        {% if (i != 5 or module_on('training')) and (i != 4 or facts.discount) %}
+        <details>
+          <summary>{{ t('ws_faq' ~ i ~ '_q') }}</summary>
+          <p>{{ t('ws_faq' ~ i ~ '_a').replace('{from}', facts.discount_start|hour).replace('{to}', facts.discount_end|hour).replace('{pct}', facts.discount|string) }}</p>
+        </details>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

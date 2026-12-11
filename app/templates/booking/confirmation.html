@@ -1,2 +1,43 @@
-{# Placeholder until the public website phase (Step 5/6). #}
-{% extends 'main/index.html' %}
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_conf_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block page %}
+<main id="main">
+  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + clamp(32px, 6vw, 80px))">
+    {% set b = booking %}
+    {% set end_hour = (b.start_time.hour + (b.duration_hours or 1)) % 24 %}
+    <div class="ws-ticket">
+      <div class="ws-ticket__top">
+        <span class="ws-label">{{ t('ws_conf_label') }}</span>
+        <h1 class="ws-display ws-h2">
+          {% if b.status == 'confirmed' %}{{ t('ws_conf_confirmed') }}{% elif b.status in ('cancelled', 'rejected') %}{{ t('ws_conf_cancelled') }}{% else %}{{ t('ws_conf_title') }}{% endif %}
+        </h1>
+        <p class="ws-lead" style="margin: 0 auto">{{ t('ws_conf_hi').replace('{name}', (b.customer_name or '').split(' ')[0]) }}</p>
+      </div>
+      <div class="ws-ticket__body">
+        <dl>
+          <dt>{{ t('ws_conf_code') }}</dt><dd class="ws-num"><strong>{{ b.code }}</strong></dd>
+          <dt>{{ t('ws_sum_court') }}</dt><dd>{{ b.stadium.name if b.stadium else '' }}</dd>
+          <dt>{{ t('ws_sum_day') }}</dt><dd>{{ t('weekday_' ~ b.date.weekday()) }} {{ b.date.day }}/{{ b.date.month }}/{{ b.date.year }}</dd>
+          <dt>{{ t('ws_sum_time') }}</dt><dd class="ws-num">{{ b.start_time.strftime('%H:%M') }} – {{ end_hour|hour }}</dd>
+          <dt>{{ t('ws_total') }}</dt><dd class="ws-num">{{ b.final_price|iqd }}</dd>
+          <dt>{{ t('ws_conf_status') }}</dt><dd>{{ t('ws_status_' ~ b.status) }}</dd>
+        </dl>
+        {% if b.status == 'pending' %}
+        <ol class="ws-steps">
+          <li>{{ t('ws_conf_step1') }}</li>
+          <li>{{ t('ws_conf_step2') }}</li>
+          <li>{{ t('ws_conf_step3') }}</li>
+        </ol>
+        {% endif %}
+        <div class="ws-actions" style="justify-content: center">
+          {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_conf_wa_text') ~ ' ' ~ b.code)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+          <a class="ws-link" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_another') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        </div>
+        <p class="bk-fine" style="text-align: center; margin-top: 26px">{{ t('ws_conf_keep') }}</p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,59 +1,173 @@
-<!DOCTYPE html>
-<html lang="{{ current_lang }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{ site_name }} · Padel in Duhok — opening soon</title>
-  <meta name="description" content="Alpago is a private padel venue opening soon in Duhok, Kurdistan Region of Iraq.">
-  <meta name="theme-color" content="#F7F3EC">
-  <link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="{{ site_name }}">
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}?v={{ asset_v }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/alpago.css') }}?v={{ asset_v }}">
-  <script src="{{ url_for('static', filename='js/alp.js') }}?v={{ asset_v }}"></script>
-  <style>
-    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-    .soon { flex: 1; display: grid; place-items: center; padding: 96px 24px; text-align: center; }
-    .soon h1 { font-size: var(--alp-fs-hero); font-weight: 300; margin: 22px 0 18px; }
-    .soon p { max-width: 46ch; margin: 0 auto 36px; color: var(--alp-taupe-text); font-size: 17px; }
-    .soon .alp-wordmark { font-family: var(--alp-font-display); letter-spacing: .34em; font-size: 15px; text-transform: uppercase; }
-    footer { background: var(--alp-espresso); color: var(--alp-ivory-muted); padding: 28px 24px; font-size: 12px;
-             display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; letter-spacing: .12em; text-transform: uppercase; }
-    footer a { color: var(--alp-ivory); text-decoration: none; }
-    .langs { position: absolute; top: max(24px, env(safe-area-inset-top)); inset-inline-end: 24px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; font-size: 12px; }
-    .langs [hidden] { display: none; }
-    .langs a { text-decoration: none; color: var(--alp-taupe-text); }
-    .langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
-  </style>
-</head>
-<body>
-  {% include 'partials/splash.html' %}
-  <nav class="langs" aria-label="Language">
-    <a href="#" data-pwa-install hidden onclick="return false">{{ t('install_app') }}</a>
-    {% for code in languages %}
-      <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>
-    {% endfor %}
-  </nav>
-  <main class="soon alp-fade">
-    <div>
-      <span class="alp-wordmark">Alpago</span>
-      <h1>A private padel club<br>is coming to Duhok.</h1>
-      <p>Glass courts, quiet hospitality and an academy for every level. Online booking opens with the full website.</p>
-      {% if settings and settings.instagram_url %}
-        <a class="alp-link" href="{{ settings.instagram_url }}" target="_blank" rel="noopener">Follow the opening <span class="alp-arrow">→</span></a>
-      {% endif %}
+{% extends 'public/base.html' %}
+{% from 'partials/site_media.html' import media with context %}
+{% set ws_hero = true %}
+{% block title %}{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}{% endblock %}
+{% block splash %}{% include 'partials/splash.html' %}{% endblock %}
+
+{% block page %}
+<main id="main">
+  {# ---------- hero ---------- #}
+  <section class="ws-hero" data-ws-hero aria-labelledby="heroTitle">
+    {{ media('hero', t('ws_hero_alt'), eager=True) }}
+    <div class="ws-hero__inner">
+      <span class="ws-label">{{ t('ws_hero_label') }}</span>
+      <h1 class="ws-display ws-h1" id="heroTitle">{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}</h1>
+      <p class="ws-lead">{{ t('ws_hero_lead') }}</p>
+      <div class="ws-actions">
+        <a class="ws-btn ws-btn--light" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+        <a class="ws-link" href="{{ url_for('main.about') }}">{{ t('ws_discover_club') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+      </div>
     </div>
-  </main>
+    <span class="ws-hero__cue" aria-hidden="true"></span>
+  </section>
   {% include 'partials/flashes.html' %}
-  <footer>
-    <span>© {{ site_name }} · Duhok</span>
-    <span>Developed by Coda Agency</span>
-  </footer>
-</body>
-</html>
+
+  {# ---------- statement ---------- #}
+  <section class="ws-section ws-center" aria-labelledby="introLabel">
+    <div class="ws-narrow ws-reveal">
+      <span class="ws-label" id="introLabel">{{ t('ws_intro_label') }}</span>
+      <p class="ws-statement">{{ t('ws_intro_statement') }}</p>
+    </div>
+  </section>
+
+  {# ---------- courts ---------- #}
+  <section class="ws-section" style="padding-top: 0" aria-labelledby="courtsTitle">
+    <div class="ws-split">
+      <a class="ws-split__media ws-reveal" href="{{ url_for('booking.booking_page') }}" tabindex="-1" aria-hidden="true">{{ media('courts', '') }}</a>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_courts_label') }}</span>
+        <h2 class="ws-display ws-h2" id="courtsTitle">{{ t('ws_courts_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_courts_body').replace('{n}', facts.courts|string).replace('{open}', facts.open|hour).replace('{close}', facts.close|hour) }}</p>
+        {% if courts %}
+        <ul class="ws-list">
+          {% for c in courts %}<li><span>{{ c.name }}</span><span>{{ t('ws_type_' ~ (c.court_type or 'indoor')) }}</span></li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="ws-actions">
+          <a class="ws-btn" href="{{ url_for('booking.booking_page') }}">{{ t('ws_see_times') }}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- academy ---------- #}
+  {% if module_on('training') %}
+  <section class="ws-section ws-section--cream" aria-labelledby="academyTitle">
+    <div class="ws-split ws-split--reverse">
+      <a class="ws-split__media ws-reveal" href="{{ url_for('public.coach_lessons') }}" tabindex="-1" aria-hidden="true">{{ media('academy', '') }}</a>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_academy_label') }}</span>
+        <h2 class="ws-display ws-h2" id="academyTitle">{{ t('ws_academy_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_academy_body') }}</p>
+        {% if coaches %}
+        <ul class="ws-list">
+          {% for c in coaches[:4] %}<li><span>{{ c.name }}</span><span>{{ c.lesson_price|iqd if c.lesson_price else t('ws_price_at_club') }}{% if c.lesson_price %} · {{ t('ws_per_hour') }}{% endif %}</span></li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="ws-actions">
+          <a class="ws-btn" href="{{ url_for('public.coach_lessons') }}">{{ t('ws_book_lesson') }}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {# ---------- three tiles ---------- #}
+  <section class="ws-section" aria-labelledby="moreTitle">
+    <div class="ws-wrap">
+      <div class="ws-head-row ws-reveal">
+        <div>
+          <span class="ws-label">{{ t('ws_more_label') }}</span>
+          <h2 class="ws-display ws-h2" id="moreTitle">{{ t('ws_more_title') }}</h2>
+        </div>
+      </div>
+      <div class="ws-tiles">
+        <a class="ws-tile ws-reveal" href="{{ url_for('main.about') }}#lounge">
+          <div class="ws-ratio">{{ media('lounge', '') }}</div>
+          <div class="ws-tile__cap">
+            <span class="ws-label">{{ t('ws_tile_lounge_label') }}</span>
+            <h3 class="ws-display">{{ t('ws_tile_lounge_title') }}</h3>
+            <p>{{ t('ws_tile_lounge_body') }}</p>
+            <span class="ws-link">{{ t('ws_discover') }} <span class="ws-arr" aria-hidden="true">→</span></span>
+          </div>
+        </a>
+        {% if module_on('tournaments') %}
+        <a class="ws-tile ws-reveal" href="{{ url_for('public.tournament_detail', tournament_id=next_tournament.id) if next_tournament else url_for('public.tournaments') }}">
+          <div class="ws-ratio">{{ media('tournaments', '', art='tournaments') }}</div>
+          <div class="ws-tile__cap">
+            <span class="ws-label">{{ t('ws_tile_tour_label') }}</span>
+            <h3 class="ws-display">{{ next_tournament.name if next_tournament else t('ws_tile_tour_title') }}</h3>
+            <p>{% if next_tournament %}{{ t('weekday_' ~ next_tournament.day.weekday()) }} {{ next_tournament.day.day }}/{{ next_tournament.day.month }} · <span class="ws-num">{{ next_tournament.start_hour|hour }}</span>{% else %}{{ t('ws_tile_tour_body') }}{% endif %}</p>
+            <span class="ws-link">{{ t('ws_enter_online') if next_tournament else t('ws_see_tournaments') }} <span class="ws-arr" aria-hidden="true">→</span></span>
+          </div>
+        </a>
+        {% endif %}
+        {% if module_on('members') %}
+        <a class="ws-tile ws-reveal" href="{{ url_for('main.membership') }}">
+          <div class="ws-ratio">{{ media('membership', '', art='membership') }}</div>
+          <div class="ws-tile__cap">
+            <span class="ws-label">{{ t('ws_tile_member_label') }}</span>
+            <h3 class="ws-display">{{ t('ws_tile_member_title') }}</h3>
+            <p>{{ t('ws_tile_member_body') }}</p>
+            <span class="ws-link">{{ t('ws_discover') }} <span class="ws-arr" aria-hidden="true">→</span></span>
+          </div>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# ---------- plan your visit ---------- #}
+  <section class="ws-section ws-section--dark" aria-labelledby="planTitle">
+    <div class="ws-wrap">
+      <div class="ws-head-row ws-reveal">
+        <div>
+          <span class="ws-label">{{ t('ws_plan_label') }}</span>
+          <h2 class="ws-display ws-h2" id="planTitle">{{ t('ws_plan_title') }}</h2>
+        </div>
+        <a class="ws-btn ws-btn--light" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+      </div>
+      <div class="ws-facts ws-reveal">
+        <div class="ws-fact">
+          <span class="ws-label">{{ t('ws_fact_open') }}</span>
+          <strong class="ws-num">{{ facts.open|hour }} – {{ facts.close|hour }}</strong>
+          <small>{{ t('ws_fact_open_sub') }}</small>
+        </div>
+        <div class="ws-fact">
+          <span class="ws-label">{{ t('ws_fact_price') }}</span>
+          <strong class="ws-num">{{ facts.price_from|iqd(unit=False) }}{% if facts.price_to != facts.price_from %}+{% endif %}</strong>
+          <small>{{ t('ws_fact_price_sub') }}</small>
+        </div>
+        <div class="ws-fact">
+          {% if facts.discount %}
+          <span class="ws-label">{{ t('ws_fact_quiet') }}</span>
+          <strong class="ws-num">−{{ facts.discount }}%</strong>
+          <small>{{ t('ws_fact_quiet_sub').replace('{from}', facts.discount_start|hour).replace('{to}', facts.discount_end|hour) }}</small>
+          {% else %}
+          <span class="ws-label">{{ t('ws_fact_courts') }}</span>
+          <strong class="ws-num">{{ facts.courts }}</strong>
+          <small>{{ t('ws_fact_courts_sub') }}</small>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- visit ---------- #}
+  <section class="ws-section" aria-labelledby="visitTitle">
+    <div class="ws-split">
+      <div class="ws-split__media ws-reveal" style="aspect-ratio: 16 / 11">{{ media('visit', '') }}</div>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_visit_label') }}</span>
+        <h2 class="ws-display ws-h2" id="visitTitle">{{ t('ws_visit_title') }}</h2>
+        <p class="ws-lead">{{ settings.address if settings and settings.address else t('ws_visit_body') }}</p>
+        <div class="ws-actions">
+          {% if settings and settings.map_url %}<a class="ws-btn ws-btn--line" href="{{ settings.map_url }}" target="_blank" rel="noopener">{{ t('ws_directions') }}</a>{% endif %}
+          {% if wa_number %}<a class="ws-link" href="https://wa.me/{{ wa_number }}" target="_blank" rel="noopener">WhatsApp <span class="ws-arr" aria-hidden="true">→</span></a>{% endif %}
+          <a class="ws-link" href="{{ url_for('main.contact') }}">{{ t('ws_plan_visit') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

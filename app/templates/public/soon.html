@@ -1,0 +1,16 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_soon_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex">{% endblock %}
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead" style="min-height: 60vh">
+    <span class="ws-label">{{ site_name }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_soon_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_soon_body') }}</p>
+    <div class="ws-actions">
+      <a class="ws-btn" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+      <a class="ws-link" href="{{ url_for('main.index') }}">{{ t('home') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+    </div>
+  </header>
+</main>
+{% endblock %}
