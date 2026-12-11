@@ -285,7 +285,7 @@
     $('owLastDayName').textContent = T.lastWeekFull.replace('{day}', T.wd[d.today.weekday]);
     var W = host.clientWidth || 340, H = 180, padL = 40, padR = 12, padT = 14, padB = 22;
     var n = c.hours.length, vals = c.today.concat(c.last_week).filter(function (v) { return v != null; });
-    var top = niceMax(Math.max.apply(null, vals.concat([1])));
+    var top = niceMax(Math.max.apply(null, vals.concat([10000])));  // floor keeps an empty day on a readable 0–10K scale
     var x = function (i) { return padL + (n <= 1 ? 0 : i * (W - padL - padR) / (n - 1)); };
     var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': $('owCurveH').textContent });
@@ -443,7 +443,7 @@
     var w = d.week, host = $('owWeek'); host.textContent = '';
     var W = host.clientWidth || 340, H = 170, padL = 40, padR = 8, padT = 16, padB = 22;
     var vals = w.this.daily.concat(w.last_daily).filter(function (v) { return v != null; });
-    var top = niceMax(Math.max.apply(null, vals.concat([1])));
+    var top = niceMax(Math.max.apply(null, vals.concat([10000])));  // floor keeps an empty day on a readable 0–10K scale
     var slot = (W - padL - padR) / 7, bw = Math.min(24, slot * 0.5);
     var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); }, base = y(0);
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': $('owWeekH').textContent });
