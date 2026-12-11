@@ -11,7 +11,7 @@
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--alp-ivory, #F7F3EC);
            color: var(--alp-espresso, #3A2E25); font-family: var(--alp-font-body, system-ui, sans-serif); text-align: center;
            padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); }
-    .mark { font-family: var(--alp-font-display, Georgia, serif); letter-spacing: .34em; text-transform: uppercase; font-size: 15px; }
+    .mark { display: block; margin: 0 auto; width: auto; height: 34px; }
     h1 { font-family: var(--alp-font-display, Georgia, serif); font-weight: 300; font-size: clamp(30px, 7vw, 44px); margin: 22px 0 12px; }
     p { color: var(--alp-taupe-text, #7A6A58); max-width: 40ch; margin: 0 auto 8px; line-height: 1.6; }
     p[lang="ar"], p[lang="ku"] { font-family: var(--alp-font-ar-body, system-ui, sans-serif); }
@@ -22,7 +22,7 @@
 </head>
 <body>
   <main>
-    <span class="mark">Alpago</span>
+    {{ logo }}
     <h1>You're offline</h1>
     <p>Check the Wi-Fi or mobile data, then try again. Nothing you saved is lost.</p>
     <p lang="ar" dir="rtl">لا يوجد اتصال بالإنترنت. تحقق من الشبكة ثم حاول مجدداً.</p>

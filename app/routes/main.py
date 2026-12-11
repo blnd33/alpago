@@ -152,7 +152,10 @@ def service_worker():
 @main_bp.route('/offline')
 def offline():
     """Shown by the service worker when a page cannot be loaded (no network)."""
-    resp = make_response(render_template('offline.html'))
+    from markupsafe import Markup
+    from app.utils.brand import logo_svg
+    logo = Markup(logo_svg('currentColor').replace('<svg ', '<svg class="mark" role="img" aria-label="Alpago" ', 1))
+    resp = make_response(render_template('offline.html', logo=logo))
     resp.headers['Cache-Control'] = 'no-cache'
     return resp
 

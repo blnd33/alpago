@@ -36,8 +36,8 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 .pos-install[hidden] { display: none; }
 .pos-install:hover { color: var(--alp-ivory); background: rgba(247,243,236,.06); }
 .pos-install i { font-size: 17px; }
-.pos-bar__brand { display: flex; align-items: baseline; gap: 12px; color: var(--alp-ivory); text-decoration: none; margin-inline-end: 18px; }
-.pos-bar__brand .alp-wordmark { font-size: 19px; }
+.pos-bar__brand { display: flex; align-items: center; gap: 12px; color: var(--alp-ivory); text-decoration: none; margin-inline-end: 18px; }
+.pos-bar__brand .alp-logo { font-size: 18px; display: block; }
 .pos-bar__brand small { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--alp-kummel); }
 .pos-bar__nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .pos-bar__nav a, .pos-bar__right a, .pos-bar__right span {

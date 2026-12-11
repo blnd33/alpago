@@ -132,6 +132,8 @@ Until that table is filled, inherited POS and finance screens fall back to Arabi
 
 ## Design system
 
+**Logo:** `app/static/img/brand/alpago-logo.svg` is a vector trace of the client's logo (`alpago-logo-original.jpg` beside it). Templates show it through `templates/partials/wordmark.html`, drawn in the surrounding text colour, so it works on light and dark backgrounds; card art and the PDF report use `app/utils/brand.py`.
+
 The "quiet luxury" tokens, fonts and components live in `app/static/css`:
 
 | File | Purpose |

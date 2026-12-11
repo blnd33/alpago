@@ -54,11 +54,8 @@ img { max-width: 100%; }
 [dir="rtl"] .alp-serif { font-family: var(--alp-font-ar-display); }
 .alp-num { font-variant-numeric: tabular-nums; }
 
-/* Typographic wordmark (placeholder until the SVG logo is supplied) */
-.alp-wordmark {
-  font-family: var(--alp-font-display); font-weight: 400; text-transform: uppercase;
-  letter-spacing: .32em; line-height: 1; white-space: nowrap; direction: ltr; unicode-bidi: isolate;
-}
+/* Logo (partials/wordmark.html). Height scales with the parent font size. */
+.alp-logo { display: inline-block; height: 1.25em; width: auto; aspect-ratio: 280.3 / 84.1; vertical-align: middle; fill: currentColor; overflow: visible; }
 
 /* ---------- Buttons ---------- */
 .alp-btn {
@@ -238,9 +235,12 @@ img { max-width: 100%; }
 }
 .alp-splash.is-done { opacity: 0; visibility: hidden; }
 .alp-splash__mark {
-  font-family: var(--alp-font-display); font-weight: 300; font-size: clamp(44px, 9vw, 96px);
-  line-height: 1; letter-spacing: .04em; text-transform: uppercase; padding-inline-start: .04em;
-  opacity: 0; animation: alp-splash-mark 1500ms var(--alp-ease) 100ms forwards;
+  font-size: clamp(40px, 8vw, 80px); line-height: 1;
+  opacity: 0; animation: alp-splash-logo 1500ms var(--alp-ease) 100ms forwards;
+}
+@keyframes alp-splash-logo {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+  to   { opacity: 1; transform: none; }
 }
 .alp-splash__line {
   width: min(180px, 40vw); height: 1px; margin-top: 26px; background: var(--alp-kummel);

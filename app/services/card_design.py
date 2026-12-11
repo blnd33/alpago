@@ -10,6 +10,8 @@ import math
 import random
 from xml.sax.saxutils import escape
 
+from app.utils.brand import logo_group
+
 PALETTES = {
     #          background from, to,  ink,       accent,    soft line
     'ivory':    ('#F7F3EC', '#E6DACA', '#3A2E25', '#B59D7A', '#3A2E25'),
@@ -135,7 +137,7 @@ def card_svg(member, plan_name=None, site_name='Alpago', show_balance=False, uid
     <rect width="{W}" height="{H}" fill="url(#{uid}s)"/>
     <rect width="{W}" height="{H}" rx="34" fill="none" stroke="{ink}" stroke-opacity=".12" stroke-width="2"/>
   </g>
-  <text x="68" y="104" font-size="30" letter-spacing="13" font-family="Cormorant Garamond, Georgia, serif" fill="{ink}">{escape(site_name.upper())}</text>
+  {logo_group(68, 70, 42, ink)}
   <text x="788" y="100" text-anchor="end" font-size="15" letter-spacing="5" font-family="Jost, Helvetica, sans-serif" fill="{accent}">{plan}</text>
   {balance}
   <text x="68" y="404" font-size="40" font-family="Cormorant Garamond, Georgia, serif" fill="{ink}">{name}</text>

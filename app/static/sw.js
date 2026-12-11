@@ -2,13 +2,13 @@
  * - Web push for admins (new bookings) and customers (booking status, reminders)
  * - Cache-first for static assets so fonts/CSS/icons work on a flaky venue connection
  */
-const VERSION = 'alpago-v1.1.0';
+const VERSION = 'alpago-v1.2.0';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGES_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = '/offline';
 const PRECACHE = [
   '/static/vendor/bootstrap.min.css', '/static/vendor/bootstrap.rtl.min.css', '/static/vendor/bootstrap.bundle.min.js',
-  '/static/icons/apple-touch-icon.png', '/static/icons/icon-512.png', '/static/icons/favicon.svg',
+  '/static/icons/apple-touch-icon.png', '/static/icons/icon-512.png', '/static/icons/favicon.svg', '/static/img/brand/alpago-logo.svg',
   '/static/css/tokens.css', '/static/css/fonts.css', '/static/css/icons.css', '/static/css/alpago.css',
   '/static/css/bs-theme.css', '/static/css/admin.css', '/static/css/pos.css',
   '/static/js/alp.js', '/static/js/admin.js',

@@ -6,6 +6,7 @@ build_pdf(data)       -> PDF bytes
 send(month, to)       -> emails the PDF over SMTP (settings in .env, see .env.example)
 run_scheduled(app)    -> called hourly by the scheduler; sends last month's report once
 """
+import io
 import os
 import smtplib
 import ssl
@@ -16,6 +17,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 
 from app import db
+from app.utils.brand import logo_svg
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'assets', 'fonts')
 SEND_FROM_HOUR = 8          # local time; the report for last month goes out from 08:00 on the 1st
@@ -281,9 +283,8 @@ def build_pdf(data):
     # ---- Header ----
     pdf.set_fill_color(*ESPRESSO)
     pdf.rect(0, 0, pdf.w, 34, 'F')
-    pdf.set_xy(X0, 10)
-    text(9, KUMMEL, True)
-    pdf.cell(W, 5, data['site'].upper(), new_x='LMARGIN', new_y='NEXT')
+    pdf.image(io.BytesIO(logo_svg('#%02X%02X%02X' % KUMMEL).encode()), x=X0 + pdf.c_margin, y=8.5, h=6)
+    pdf.set_xy(X0, 15)
     text(22, IVORY)
     pdf.cell(W, 11, f'Monthly report · {data["label"]}', new_x='LMARGIN', new_y='NEXT')
     pdf.set_y(42)

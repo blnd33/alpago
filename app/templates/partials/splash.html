@@ -1,9 +1,9 @@
 {# Splash screen: first open per session, skippable, reduced-motion safe.
    Inline script hides it before paint for returning visitors (no flash). #}
 <div class="alp-splash" id="alpSplash" role="presentation" aria-hidden="true">
-  <div class="alp-splash__mark">Alpago</div>
+  <div class="alp-splash__mark">{% include 'partials/wordmark.html' %}</div>
   <div class="alp-splash__line"></div>
-  <div class="alp-splash__tag">{{ (settings.tagline if settings and settings.tagline else 'Padel, privately.') }}</div>
+  <div class="alp-splash__tag">{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}</div>
   <button type="button" class="alp-splash__skip" tabindex="-1">Tap to enter</button>
 </div>
 <script>

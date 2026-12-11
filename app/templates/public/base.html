@@ -35,7 +35,7 @@
           <span class="ws-burger" aria-hidden="true"></span><span class="ws-hide-sm">{{ t('ws_menu') }}</span>
         </button>
       </div>
-      <a class="ws-mark" href="{{ url_for('main.index') }}" aria-label="{{ site_name }} · {{ t('home') }}">{{ site_name }}</a>
+      <a class="ws-mark" href="{{ url_for('main.index') }}" aria-label="{{ site_name }} · {{ t('home') }}">{% include 'partials/wordmark.html' %}</a>
       <div class="ws-head__end">
         <nav class="ws-langs ws-hide-sm" aria-label="{{ t('ws_language') }}">
           {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" hreflang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
@@ -59,7 +59,7 @@
     <div class="ws-drawer__scrim"></div>
     <div class="ws-drawer__panel">
       <div class="ws-drawer__top">
-        <span class="ws-mark" style="font-size: 18px">{{ site_name }}</span>
+        <span class="ws-mark" style="font-size: 18px">{% include 'partials/wordmark.html' %}</span>
         <button type="button" class="ws-iconbtn" data-ws-close aria-label="{{ t('ws_close') }}"><i class="icon-x" aria-hidden="true"></i></button>
       </div>
       <ul class="ws-drawer__main">
@@ -92,7 +92,7 @@
   <footer class="ws-foot">
     <div class="ws-foot__top">
       <div>
-        <a class="ws-mark" href="{{ url_for('main.index') }}">{{ site_name }}</a>
+        <a class="ws-mark" href="{{ url_for('main.index') }}">{% include 'partials/wordmark.html' %}</a>
         <p>{{ t('ws_foot_blurb') }}</p>
       </div>
       <div>

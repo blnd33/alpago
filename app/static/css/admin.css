@@ -16,7 +16,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
   height: var(--alp-topbar-h); padding: 0 24px; border-bottom: 1px solid var(--alp-line-dark);
 }
 .alp-sidebar__brand a { color: var(--alp-ivory); text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
-.alp-sidebar__brand .alp-wordmark { font-size: 21px; }
+.alp-sidebar__brand .alp-logo { font-size: 20px; display: block; }
 .alp-sidebar__brand small {
   font-size: 9.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--alp-kummel); padding-inline-start: 1px;
 }

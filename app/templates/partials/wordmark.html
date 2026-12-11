@@ -1,3 +1,4 @@
-{# Placeholder typographic wordmark until the official SVG logo arrives.
-   Swap the inner markup for <img src="…/alpago-logo.svg"> when provided. #}
-<span class="alp-wordmark {{ wm_class|default('') }}" aria-label="Alpago">ALPAGO</span>
+{# The Alpago logo (static/img/brand/alpago-logo.svg, traced from the client's logo).
+   Drawn in the text colour of where it sits, so it works on light and dark backgrounds.
+   Its height follows the font size of the parent (1em = cap-to-descender of the logo × 0.8). #}
+<svg class="alp-logo {{ wm_class|default('') }}" viewBox="4 4 280.3 84.1" role="img" aria-label="{{ site_name or 'Alpago' }}" focusable="false"><use href="{{ url_for('static', filename='img/brand/alpago-logo.svg') }}#alpago-logo"/></svg>
