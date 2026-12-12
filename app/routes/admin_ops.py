@@ -18,6 +18,7 @@ from app.routes.admin import admin_bp
 from app.services.activity_service import log_activity
 from app.utils.hours import venue_hours
 from app.utils.permissions import permission_required
+from app.utils.formatting import format_clock
 
 
 # ---------------------------------------------------------------------------
@@ -140,13 +141,13 @@ def add_court_closure():
 
     where = block.court_name or 'All courts'
     _log('add_court_closure', 'court_block', block.id, 'Closed court',
-         f"{where} | {start_at:%Y-%m-%d %H:%M} → {end_at:%Y-%m-%d %H:%M} | {reason or kind}")
+         f"{where} | {format_clock(start_at, '%Y-%m-%d')} → {format_clock(end_at, '%Y-%m-%d')} | {reason or kind}")
     clash = bookings_inside(block)
     if clash:
         flash(f'{where} closed. {len(clash)} existing booking(s) fall inside this closure. '
               f'They are listed below: move or cancel them.', 'warning')
     else:
-        flash(f'{where} closed from {start_at:%d %b %H:%M} to {end_at:%d %b %H:%M}.', 'success')
+        flash(f'{where} closed from {format_clock(start_at, "%d %b")} to {format_clock(end_at, "%d %b")}.', 'success')
     return redirect(url_for('admin.court_closures'))
 
 

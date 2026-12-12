@@ -39,7 +39,7 @@
             <span class="alp-pill alp-pill--{{ {'waiting': 'pending', 'notified': 'success', 'booked': 'confirmed', 'cancelled': 'cancelled', 'expired': 'inactive'}[st] }}">{{ t('wl_status_' ~ st) }}</span>
             {% if e.booking_id %}<div class="small"><a href="{{ url_for('admin.booking_detail', booking_id=e.booking_id) }}">{{ e.booking.code if e.booking else '' }}</a></div>{% endif %}
           </td>
-          <td class="small alp-muted">{{ e.created_at.strftime('%d %b %H:%M') if e.created_at }}<div>{{ t('source_' ~ e.source) }}</div></td>
+          <td class="small alp-muted">{{ e.created_at|clock('%d %b') if e.created_at }}<div>{{ t('source_' ~ e.source) }}</div></td>
           <td class="text-end">
             <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
               {% if links.get(e.id) %}

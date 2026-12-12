@@ -64,7 +64,7 @@
           {% if closure and not busy %}<span class="pos-status status-closed">{{ t('closed') }}</span>{% else %}{{ tile_status(busy) }}{% endif %}
         </div>
         {% if closure %}
-          <div class="pos-tile__meta pos-tile__closure"><i class="icon-construction"></i> {{ closure.reason or t('maintenance') }} · {{ t('until') }} {{ closure.end_at.strftime('%H:%M' if closure.end_at.date() == now.date() else '%d %b %H:%M') }}</div>
+          <div class="pos-tile__meta pos-tile__closure"><i class="icon-construction"></i> {{ closure.reason or t('maintenance') }} · {{ t('until') }} {{ closure.end_at|clock if closure.end_at.date() == now.date() else closure.end_at|clock('%d %b') }}</div>
         {% endif %}
         {% if busy and live %}
           <div class="pos-tile__live">

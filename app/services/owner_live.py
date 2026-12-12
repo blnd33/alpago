@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from app import db
+from app.utils.formatting import format_clock
 
 HEAT_WEEKS = 4
 # Category names that mean "drinks" (en / ar / ku). Whole words only, so "Steak" is not "tea".
@@ -164,7 +165,7 @@ def _today_block(now, s):
 def _feed(so_far, limit=8):
     rows = []
     for when, src, amount, method, kind, detail, _parts in sorted(so_far, key=lambda e: e[0], reverse=True)[:limit]:
-        rows.append({'time': when.strftime('%H:%M'), 'source': src, 'amount': round(amount), 'method': method,
+        rows.append({'time': format_clock(when), 'source': src, 'amount': round(amount), 'method': method,
                      'kind': kind, 'detail': detail or ''})
     return rows
 
@@ -189,18 +190,18 @@ def _courts(now, s):
         sess = playing.get(c.id)
         if sess:
             row.update(state='playing', who=sess.customer_name or (current.customer_name if current else ''),
-                       since=sess.start_time.strftime('%H:%M') if sess.start_time else None,
+                       since=format_clock(sess.start_time) if sess.start_time else None,
                        minutes=int((now - sess.start_time).total_seconds() // 60) if sess.start_time else 0)
             if current:
-                row['until'] = (_booking_start(current) + timedelta(hours=current.duration_hours or 1)).strftime('%H:%M')
+                row['until'] = format_clock(_booking_start(current) + timedelta(hours=current.duration_hours or 1))
         elif current:
             row.update(state='booked', who=current.customer_name,
-                       until=(_booking_start(current) + timedelta(hours=current.duration_hours or 1)).strftime('%H:%M'))
+                       until=format_clock(_booking_start(current) + timedelta(hours=current.duration_hours or 1)))
         elif block is not None:
             lesson = getattr(block, 'lesson', None)
             row.update(state='lesson' if lesson else 'closed',
                        who=(f'{lesson.coach.name} · {lesson.player_name}' if lesson else (block.reason or '')),
-                       until=block.end_at.strftime('%H:%M'))
+                       until=format_clock(block.end_at))
         nxt = next((b for b in mine if _booking_start(b) > now and b.status != 'pending'), None)
         nxt_block = min((k for k in blocks if k.stadium_id == c.id and k.start_at > now), key=lambda k: k.start_at, default=None)
         candidates = [(_booking_start(nxt), nxt.customer_name)] if nxt else []
@@ -209,7 +210,7 @@ def _courts(now, s):
         if candidates:
             when, who = min(candidates, key=lambda x: x[0])
             if when - now < timedelta(hours=12):
-                row['next'] = {'time': when.strftime('%H:%M'), 'who': who}
+                row['next'] = {'time': format_clock(when), 'who': who}
         out.append(row)
     tables = POSSession.query.filter(POSSession.status == 'active', POSSession.session_type == 'table').count()
     return out, tables
@@ -326,7 +327,7 @@ def snapshot(now=None, lang='en'):
     week['this']['daily'][i] = today['total']
     week['last_same']['revenue'] += today['prev_same_time'] - (week['last_same']['daily'][i] or 0)
     return {
-        'now': now.strftime('%H:%M'), 'updated': now.isoformat(timespec='seconds'),
+        'now': format_clock(now), 'updated': now.isoformat(timespec='seconds'),
         'today': today, 'curve': curve, 'feed': _feed(so_far),
         'courts': courts, 'tables_open': tables,
         'heat': _heat(day, s), 'top': _top(now, lang), 'week': week,

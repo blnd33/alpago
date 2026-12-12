@@ -167,7 +167,7 @@
       <tbody>
       {% for tx in ledger %}
         <tr>
-          <td class="small alp-num text-nowrap">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}<div class="alp-muted">{{ tx.user.username if tx.user else '' }}</div></td>
+          <td class="small alp-num text-nowrap">{{ tx.created_at|clock('%d %b %Y') }}<div class="alp-muted">{{ tx.user.username if tx.user else '' }}</div></td>
           <td>{{ t('tx_' ~ tx.kind) }}</td>
           <td class="small">{{ tx.note or '' }}
             {% if tx.booking_id %}<a href="{{ url_for('admin.booking_detail', booking_id=tx.booking_id) }}">→</a>{% endif %}
@@ -190,7 +190,7 @@
     <div class="card"><ul class="list-group list-group-flush">
       {% for b in bookings %}
       <li class="list-group-item d-flex justify-content-between gap-2"><span><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="alp-num">{{ b.code }}</a>
-        · {{ b.stadium.name if b.stadium else '' }} · {{ b.display_date_str }} {{ b.start_time.strftime('%H:%M') if b.start_time }}</span>
+        · {{ b.stadium.name if b.stadium else '' }} · {{ b.display_date_str }} {{ b.start_time|clock if b.start_time }}</span>
         <span class="alp-pill alp-pill--{{ b.status }}">{{ b.get_status_text(current_lang) }}</span></li>
       {% else %}<li class="list-group-item alp-muted small">{{ t('no_bookings') }}</li>{% endfor %}
     </ul></div>

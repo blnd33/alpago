@@ -6,6 +6,7 @@ import os
 import json
 import base64
 from pathlib import Path
+from app.utils.formatting import format_clock
 
 _PRIV_FILE = None
 _PUB_KEY = None
@@ -142,7 +143,7 @@ def booking_whatsapp_url(booking, status: str, site_name: str = 'Alpago'):
     if not phone:
         return None
     when = f"{booking.display_date.strftime('%d %b %Y') if booking.display_date else ''} " \
-           f"{booking.start_time.strftime('%H:%M') if booking.start_time else ''}".strip()
+           f"{format_clock(booking.start_time) if booking.start_time else ''}".strip()
     court = booking.stadium.name if booking.stadium else ''
     if status == 'confirmed':
         msg = f"{site_name}: your booking {booking.code} ({court}, {when}) is confirmed. See you on court."

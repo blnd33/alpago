@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from app import db
 from app.models.membership import Member, MembershipPlan, CardTransaction, LoyaltyReward, MemberOffer
 from app.models.settings import Settings
+from app.utils.formatting import format_hour
 
 
 class CardError(ValueError):
@@ -498,7 +499,7 @@ def book_with_card(member, stadium, day, start_hour, hours, pin=None, use_free_h
     db.session.add(booking)
     db.session.flush()
     if q['total'] > 0:
-        spend(member, q['total'], note=f'Court booking {booking.code} · {stadium.name} {day:%d %b} {start_hour:02d}:00',
+        spend(member, q['total'], note=f'Court booking {booking.code} · {stadium.name} {day:%d %b} {format_hour(start_hour)}',
               check_pin_now=False, booking_id=booking.id, commit=False)
     reward = None
     if q['free_hour']:
@@ -515,7 +516,7 @@ def book_with_card(member, stadium, day, start_hour, hours, pin=None, use_free_h
     try:
         from app.services.notify import notify_admins
         notify_admins(title='Member booking (paid with card)',
-                      message=f'{member.name} · {stadium.name} · {day:%d %b} {start_hour:02d}:00 · {q["total"]:,} IQD',
+                      message=f'{member.name} · {stadium.name} · {day:%d %b} {format_hour(start_hour)} · {q["total"]:,} IQD',
                       url=f'/admin/booking/{booking.id}', ntype='booking_created')
     except Exception as exc:
         print('Notify error:', exc)

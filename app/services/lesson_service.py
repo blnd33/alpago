@@ -19,6 +19,7 @@ from app.models.settings import Settings
 from app.models.stadium import Stadium
 from app.services.slots import slot_start, slot_problem
 from app.utils.hours import venue_hours
+from app.utils.formatting import format_clock
 
 MAX_HOURS = 2
 BOOK_AHEAD_DAYS = 21
@@ -174,7 +175,7 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
         try:
             from app.services.notify import notify_admins
             notify_admins(title='New lesson request',
-                          message=f'{name} · {coach.name} · {day:%d %b} {start:%H:%M} · {court.name}',
+                          message=f'{name} · {coach.name} · {day:%d %b} {format_clock(start)} · {court.name}',
                           url='/admin/lessons', ntype='lesson_request')
         except Exception as exc:
             print('Notify error:', exc)
@@ -241,7 +242,7 @@ def player_whatsapp(lesson, status_url=None):
         return None
     site = (settings().site_name or 'Alpago')
     if lesson.status == 'cancelled':
-        msg = (f'{site}: your lesson with {lesson.coach.name} on {lesson.day:%a %d %b} at {lesson.start_at:%H:%M} '
+        msg = (f'{site}: your lesson with {lesson.coach.name} on {lesson.day:%a %d %b} at {format_clock(lesson.start_at)} '
                f'was cancelled.' + (f' {lesson.cancel_reason}' if lesson.cancel_reason else '') + ' Sorry, we hope to see you soon.')
     else:
         msg = (f'{site}: your lesson with {lesson.coach.name} is confirmed for {lesson.day:%a %d %b}, '

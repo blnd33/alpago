@@ -15,6 +15,7 @@ from app.routes.public_ops import public_bp, _day
 from app.services import lesson_service as ls
 from app.utils.hours import venue_hours
 from app.utils.rate_limit import rate_limit
+from app.utils.formatting import format_clock
 
 GUEST_CANCEL_HOURS = 3     # guests can cancel online until this many hours before the lesson
 SCHEDULE_DAYS = 14         # days shown on the coach's private schedule
@@ -60,7 +61,7 @@ def coach_slots(coach_id):
     hours = max(1, min(ls.MAX_HOURS, _int(request.args.get('hours'), 1)))
     starts = ls.lesson_starts(coach, day, hours)
     return jsonify({'success': True, 'price': (coach.lesson_price or 0) * hours,
-                    'slots': [{'hour': h, 'label': f'{st:%H:%M}', 'end': f'{st + timedelta(hours=hours):%H:%M}'}
+                    'slots': [{'hour': h, 'label': format_clock(st), 'end': format_clock(st + timedelta(hours=hours))}
                               for h, st, _court in starts]})
 
 
@@ -112,7 +113,7 @@ def lesson_cancel(token):
     try:
         from app.services.notify import notify_admins
         notify_admins(title='Lesson cancelled by player',
-                      message=f'{lesson.player_name} · {lesson.coach.name} · {lesson.day:%d %b} {lesson.start_at:%H:%M}',
+                      message=f'{lesson.player_name} · {lesson.coach.name} · {lesson.day:%d %b} {format_clock(lesson.start_at)}',
                       url='/admin/lessons', ntype='lesson_request')
     except Exception as exc:
         print('Notify error:', exc)

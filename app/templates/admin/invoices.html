@@ -471,7 +471,7 @@
           <tr class="{{ 'has-return' if s.has_returns }}">
             <td><span class="cell-id">#{{ '%05d' % s.id }}</span></td>
             <td><span class="cell-date">{{ s.created_at.strftime('%Y-%m-%d') }}</span></td>
-            <td><span class="cell-time">{{ s.created_at.strftime('%H:%M') }}</span></td>
+            <td><span class="cell-time">{{ s.created_at|clock }}</span></td>
             <td>
               {% if s.session_type == 'stadium' %}
                 <span class="bdg stadium"><i class="fas fa-table-tennis-paddle-ball"></i> {{ tr('Court','ملعب','یاریگا') }}</span>

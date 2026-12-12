@@ -7,6 +7,7 @@ GOOGLE_SHEETS_WEBHOOK_URL is set in the environment.
 import os
 import json
 import requests
+from app.utils.formatting import format_clock
 
 
 def _sheet_url():
@@ -35,7 +36,7 @@ def send_booking_to_sheet(booking):
             "stadium": booking.stadium.name if getattr(booking, "stadium", None) else "-",
             "date": booking.date.strftime('%Y-%m-%d') if getattr(booking, "date", None) else "",
             "hours": (
-                f"{booking.start_time.strftime('%H:%M')}-{booking.end_time.strftime('%H:%M')}"
+                f"{format_clock(booking.start_time, plain=True)}-{format_clock(booking.end_time, plain=True)}"
                 if getattr(booking, "start_time", None) and getattr(booking, "end_time", None)
                 else ""
             ),

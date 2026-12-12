@@ -55,7 +55,7 @@
                         <small class="text-muted">{{ b.customer_phone }}</small>
                     </td>
                     <td>{{ b.date.strftime('%Y-%m-%d') }}</td>
-                    <td>{{ b.start_time.strftime('%H:%M') }} - {{ b.end_time.strftime('%H:%M') }}</td>
+                    <td>{{ b.start_time|clock }} - {{ b.end_time|clock }}</td>
                     <td>{{ b.duration_hours }}h</td>
                     <td class="fw-bold">{{ "{:,.0f}".format(b.final_price) }} IQD</td>
                     <td>

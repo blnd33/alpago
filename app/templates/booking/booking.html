@@ -137,7 +137,7 @@
   var st = { court: null, courtName: '', day: null, dayLabel: '', slots: [], start: null, hours: 1 };
 
   function fmt(n) { return Math.round(n).toLocaleString('en-US') + T.iqd; }
-  function hh(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function hh(h) { return Alp.hour(h); }
   function pick(group, btn) {
     group.querySelectorAll('[role=radio]').forEach(function (b) { b.setAttribute('aria-checked', String(b === btn)); });
   }

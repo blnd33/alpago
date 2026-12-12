@@ -43,6 +43,7 @@ from app.services.barcode_service import BarcodeService, XPrinterService
 # ✅ Activity log
 from app.models.activity_log import ActivityLog
 from app.services.activity_service import log_activity
+from app.utils.formatting import format_clock
 
 # POS
 try:
@@ -433,7 +434,7 @@ def _build_day_timeline(day):
         blocks[b.stadium_id].append({
             'id': b.id, 'code': b.code, 'name': b.customer_name, 'status': b.status,
             'start': start, 'span': span, 'url': url_for('admin.booking_detail', booking_id=b.id),
-            'label': f"{b.start_time.strftime('%H:%M')}–{b.end_time.strftime('%H:%M') if b.end_time else ''}",
+            'label': f"{format_clock(b.start_time)}–{format_clock(b.end_time) if b.end_time else ''}",
         })
     # Court closures, drawn as grey blocks over the hours they cover.
     from app.services.slots import slot_start, blocked_hours
@@ -465,7 +466,7 @@ def _closure_item(run):
     blk = run['block']
     return {'id': None, 'code': None, 'name': blk.reason or 'Closed', 'status': 'closed',
             'start': run['start'], 'span': run['span'], 'url': url_for('admin.court_closures'),
-            'label': f"{blk.start_at.strftime('%d %b %H:%M')} – {blk.end_at.strftime('%d %b %H:%M')}"}
+            'label': f"{format_clock(blk.start_at, '%d %b')} – {format_clock(blk.end_at, '%d %b')}"}
 
 
 @admin_bp.route('/api/timeline')
@@ -625,7 +626,7 @@ def _notify_customer(booking, status):
     settings = Settings.query.first()
     site = (settings.site_name if settings else None) or 'Alpago'
     titles = {'confirmed': f'{site}: booking confirmed', 'cancelled': f'{site}: booking not confirmed'}
-    when = booking.start_time.strftime('%H:%M') if booking.start_time else ''
+    when = format_clock(booking.start_time) if booking.start_time else ''
     body = f"{booking.code} · {booking.stadium.name if booking.stadium else ''} · {booking.display_date_str} {when}"
     pushed = send_push_to_booking_customer(booking, titles.get(status, site), body, url='/')
     return {'customer_pushed': pushed > 0, 'whatsapp_url': booking_whatsapp_url(booking, status, site)}
@@ -2901,7 +2902,7 @@ def dashboard_live_data():
             'date': str(b.date) if b.date else '-', 'status': b.status or 'pending'} for b in recent_bookings],
         'recent_orders': [{'id': o.id, 'customer_name': o.customer_name,
             'total_price': float(o.total_price or 0), 'status': o.status or 'pending'} for o in recent_orders],
-        'today_logs': [{'id': log.id, 'time': log.created_at.strftime('%H:%M:%S') if log.created_at else '-',
+        'today_logs': [{'id': log.id, 'time': format_clock(log.created_at) if log.created_at else '-',
             'title': log.title, 'note': log.note, 'action': log.action,
             'entity_type': log.entity_type, 'entity_id': log.entity_id,
             'payment_method': log.payment_method,

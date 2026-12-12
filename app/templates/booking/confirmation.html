@@ -20,7 +20,7 @@
           <dt>{{ t('ws_conf_code') }}</dt><dd class="ws-num"><strong>{{ b.code }}</strong></dd>
           <dt>{{ t('ws_sum_court') }}</dt><dd>{{ b.stadium.name if b.stadium else '' }}</dd>
           <dt>{{ t('ws_sum_day') }}</dt><dd>{{ t('weekday_' ~ b.date.weekday()) }} {{ b.date.day }}/{{ b.date.month }}/{{ b.date.year }}</dd>
-          <dt>{{ t('ws_sum_time') }}</dt><dd class="ws-num">{{ b.start_time.strftime('%H:%M') }} – {{ end_hour|hour }}</dd>
+          <dt>{{ t('ws_sum_time') }}</dt><dd class="ws-num">{{ b.start_time|clock }} – {{ end_hour|hour }}</dd>
           <dt>{{ t('ws_total') }}</dt><dd class="ws-num">{{ b.final_price|iqd }}</dd>
           <dt>{{ t('ws_conf_status') }}</dt><dd>{{ t('ws_status_' ~ b.status) }}</dd>
         </dl>

@@ -11,6 +11,7 @@ Formats
 from datetime import datetime
 
 from app import db
+from app.utils.formatting import format_hour
 
 FORMATS = ('americano', 'round_robin', 'knockout')
 STATUSES = ('draft', 'open', 'closed', 'live', 'finished')
@@ -94,7 +95,7 @@ class Tournament(db.Model):
 
     @property
     def time_label(self):
-        return f'{self.start_hour % 24:02d}:00–{self.end_hour % 24:02d}:00'
+        return f'{format_hour(self.start_hour)}–{format_hour(self.end_hour)}'
 
     @property
     def entry_noun(self):

@@ -70,7 +70,7 @@
   <div class="alp-timeline__grid" style="--cols: {{ timeline.hours|length }}">
     <div class="alp-timeline__corner"></div>
     {% for h in timeline.hours %}
-      <div class="alp-timeline__hour {{ 'is-now' if loop.index0 == timeline.now_index }}">{{ h|hour }}</div>
+      <div class="alp-timeline__hour {{ 'is-now' if loop.index0 == timeline.now_index }}">{{ h|hour(true) }}</div>
     {% endfor %}
     {% for court in timeline.courts %}
       {% set row = loop.index + 1 %}
@@ -115,7 +115,7 @@
               <td><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="alp-num">{{ b.code }}</a></td>
               <td>{{ b.customer_name }}<div class="small alp-muted">{{ b.customer_phone }}</div></td>
               <td>{{ b.stadium.name if b.stadium else '—' }}</td>
-              <td class="alp-num">{{ b.display_date_str }}<div class="small alp-muted">{{ b.start_time.strftime('%H:%M') if b.start_time }}–{{ b.end_time.strftime('%H:%M') if b.end_time }}</div></td>
+              <td class="alp-num">{{ b.display_date_str }}<div class="small alp-muted">{{ b.start_time|clock if b.start_time }}–{{ b.end_time|clock if b.end_time }}</div></td>
               <td class="text-end alp-num">{{ b.final_price|iqd }}</td>
             </tr>
           {% endfor %}
@@ -197,7 +197,7 @@
       <ul class="alp-activity" id="activityList">
         {% for log in today_logs %}
           <li>
-            <time>{{ log.created_at.strftime('%H:%M') if log.created_at }}</time>
+            <time>{{ log.created_at|clock if log.created_at }}</time>
             <div>{{ log.title or log.action }}<small>{{ log.note or '' }}</small></div>
             <span class="small alp-muted">{{ log.user.username if log.user else '—' }}</span>
           </li>
@@ -224,7 +224,7 @@
 
   // ---- Timeline (date navigation + periodic refresh) ----
   var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate');
-  var hourFmt = function (h) { return (h < 10 ? '0' : '') + h + ':00'; };
+  var hourFmt = function (h) { return Alp.hour(h, true); };
   function renderTimeline(d) {
     if (!d.courts.length) return;
     var cols = d.hours.length, html = '<div class="alp-timeline__grid" style="--cols:' + cols + '"><div class="alp-timeline__corner"></div>';
@@ -266,7 +266,7 @@
         if (!d.success) return;
         var list = document.getElementById('activityList');
         list.innerHTML = d.today_logs.length ? d.today_logs.map(function (l) {
-          return '<li><time>' + esc((l.time || '').slice(0, 5)) + '</time><div>' + esc(l.title || l.action) +
+          return '<li><time>' + esc(l.time || '') + '</time><div>' + esc(l.title || l.action) +
             '<small>' + esc(l.note || '') + '</small></div><span class="small alp-muted">' + esc(l.username) + '</span></li>';
         }).join('') : '<li class="d-block"><div class="alp-empty"><i class="icon-history"></i>' + esc({{ t('dash_no_activity')|tojson }}) + '</div></li>';
       })

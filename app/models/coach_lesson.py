@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from app import db
+from app.utils.formatting import format_clock
 
 _CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -88,4 +89,4 @@ class CoachLesson(db.Model):
 
     @property
     def time_label(self):
-        return f'{self.start_at:%H:%M}–{self.end_at:%H:%M}'
+        return f'{format_clock(self.start_at)}–{format_clock(self.end_at)}'

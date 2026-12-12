@@ -336,6 +336,17 @@
     if (unit === false) return v;
     return v + (Alp.lang === 'en' ? ' IQD' : ' د.ع');
   };
+  // 12-hour clock, the one way a time is shown (mirrors format_clock in app/utils/formatting.py).
+  // Alp.hour(20) -> '8:00 PM'; Alp.hour(20, true) -> '8 PM' (tight spots: chart axes, timeline).
+  // Alp.clock(date) -> '8:05 PM'.
+  function twelve(h, m, short) {
+    h = ((Number(h) % 24) + 24) % 24;
+    var ap = h < 12 ? 'AM' : 'PM', hh = h % 12 || 12;
+    // Leading left-to-right mark keeps '8:00 PM' from showing as 'PM 8:00' on Arabic/Kurdish pages.
+    return '\u200e' + (short ? hh + ' ' + ap : hh + ':' + (m < 10 ? '0' : '') + m + ' ' + ap);
+  }
+  Alp.hour = function (h, short) { return twelve(h, 0, short); };
+  Alp.clock = function (d) { return twelve(d.getHours(), d.getMinutes()); };
 
   /* ------------------------------------------------------------------ */
   /* Installable app (PWA)                                               */

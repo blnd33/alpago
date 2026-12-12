@@ -44,4 +44,5 @@ def venue_day_filter(model, day, settings):
 
 
 def hour_label(hour):
-    return f'{int(hour) % 24:02d}:00'
+    from app.utils.formatting import format_hour
+    return format_hour(hour)
