@@ -14,6 +14,7 @@ from app.services import membership_service as ms
 from app.services.card_design import card_svg, qr_svg, barcode_svg
 from app.utils.hours import venue_hours
 from app.utils.rate_limit import rate_limit
+from app.utils.formatting import format_clock
 
 
 def _member(token):
@@ -109,4 +110,4 @@ def card_book(token):
     return jsonify({'success': True, 'booking_code': booking.code, 'paid': int(booking.final_price or 0),
                     'balance': int(m.balance or 0),
                     'message': f'Booked: {booking.stadium.name}, {booking.display_date:%a %d %b} '
-                               f'{booking.start_time:%H:%M}. Code {booking.code}.'}), 201
+                               f'{format_clock(booking.start_time)}. Code {booking.code}.'}), 201

@@ -2,6 +2,7 @@
 from datetime import datetime, date
 
 from app import db
+from app.utils.formatting import format_hour
 
 WEEKDAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
 
@@ -38,7 +39,7 @@ class BookingSeries(db.Model):
     @property
     def time_label(self):
         end = (self.start_hour + (self.duration_hours or 1)) % 24
-        return f'{self.start_hour % 24:02d}:00–{end:02d}:00'
+        return f'{format_hour(self.start_hour)}–{format_hour(end)}'
 
     @property
     def summary(self):

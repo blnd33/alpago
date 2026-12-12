@@ -17,6 +17,7 @@ from app.services import lesson_service as ls
 from app.services.activity_service import log_activity
 from app.utils.hours import venue_hours
 from app.utils.permissions import permission_required
+from app.utils.formatting import format_clock
 
 PERM = 'can_manage_bookings'
 WEEKDAYS = range(7)
@@ -39,7 +40,7 @@ def _day(v):
 def _log(action, lesson, title, amount=None, method='booking'):
     try:
         log_activity(action=action, entity_type='coach_lesson', entity_id=lesson.id, title=title,
-                     note=f'{lesson.code} | {lesson.coach.name} | {lesson.player_name} | {lesson.day:%Y-%m-%d} {lesson.start_at:%H:%M}',
+                     note=f'{lesson.code} | {lesson.coach.name} | {lesson.player_name} | {lesson.day:%Y-%m-%d} {format_clock(lesson.start_at)}',
                      amount=int(amount) if amount else None, payment_method=method)
     except Exception as exc:
         print('Activity log error:', exc)
@@ -112,7 +113,7 @@ def lesson_slots():
         return jsonify({'success': False, 'slots': []})
     starts = ls.lesson_starts(coach, day, _int(request.args.get('hours'), 1))
     return jsonify({'success': True, 'teaching': coach.hours_for(day.weekday()),
-                    'slots': [{'hour': h, 'label': f'{st:%H:%M}', 'court': c.name} for h, st, c in starts]})
+                    'slots': [{'hour': h, 'label': f'{format_clock(st)}', 'court': c.name} for h, st, c in starts]})
 
 
 @admin_bp.route('/lessons', methods=['POST'])

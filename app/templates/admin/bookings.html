@@ -105,7 +105,7 @@
 
                         <td>
                             {% if booking.start_time and booking.end_time %}
-                                {{ booking.start_time.strftime('%H:%M') }} - {{ booking.end_time.strftime('%H:%M') }}
+                                {{ booking.start_time|clock }} - {{ booking.end_time|clock }}
                             {% else %}
                                 -
                             {% endif %}

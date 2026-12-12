@@ -23,7 +23,7 @@
   <section class="alp-setting-block">
     <div>
       <h2>Opening hours</h2>
-      <p>If closing is earlier than opening, the venue closes after midnight. Late slots (e.g. 00:00–01:00) still belong to the day the guest chose.</p>
+      <p>If closing is earlier than opening, the venue closes after midnight. Late slots (e.g. 12:00 AM–1:00 AM) still belong to the day the guest chose.</p>
     </div>
     <div class="row g-3">
       <div class="col-sm-6">{{ hour_select('opening_hour', settings.opening_hour, 'Opens at') }}</div>
@@ -240,7 +240,7 @@
   </section>
 
   <div class="alp-savebar">
-    <span class="small alp-muted">Last saved {{ settings.updated_at.strftime('%d %b %Y, %H:%M') if settings.updated_at else '—' }}</span>
+    <span class="small alp-muted">Last saved {{ settings.updated_at|clock('%d %b %Y,') if settings.updated_at else '—' }}</span>
     <button type="submit" class="btn btn-primary"><i class="icon-check"></i> {{ t('save_changes') }}</button>
   </div>
 </form>
@@ -298,7 +298,7 @@
 <script>
 (function () {
   var o = document.getElementById('opening_hour'), c = document.getElementById('closing_hour'), out = document.getElementById('hoursSummary');
-  function pad(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function pad(h) { return Alp.hour(h); }
   function update() {
     var oh = +o.value, ch = +c.value, n = oh === ch ? 24 : (ch > oh ? ch - oh : 24 - oh + ch);
     out.textContent = 'Bookable ' + pad(oh) + ' → ' + pad(ch) + (ch < oh ? ' (next day)' : '') + ' · ' + n + ' one-hour slots per court.';

@@ -112,7 +112,7 @@ def create_app(config_name=None):
     from app.models.settings import Settings
     from app.translations import get_translation
     from app.translations_legacy import legacy_text
-    from app.utils.formatting import format_iqd, format_hour
+    from app.utils.formatting import format_iqd, format_hour, format_clock
 
     def current_settings():
         from flask import g
@@ -191,6 +191,7 @@ def create_app(config_name=None):
 
     app.jinja_env.filters['iqd'] = format_iqd
     app.jinja_env.filters['hour'] = format_hour
+    app.jinja_env.filters['clock'] = format_clock
 
     # ---------------- Errors ----------------
     @app.errorhandler(CSRFError)

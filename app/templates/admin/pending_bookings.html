@@ -235,7 +235,7 @@
 
                     <div class="time-ago mt-2">
                         <i class="fas fa-clock me-1"></i>
-                        {{ booking.created_at.strftime('%Y-%m-%d %H:%M') if booking.created_at else '' }}
+                        {{ booking.created_at|clock('%Y-%m-%d') if booking.created_at else '' }}
                     </div>
 
                     <div class="source-badge">
@@ -302,9 +302,9 @@
                             <label>{% if current_lang == 'ar' %}الوقت{% else %}Time{% endif %}</label>
                             <span>
                                 <i class="fas fa-clock me-1 text-info"></i>
-                                {{ booking.start_time.strftime('%H:%M') if booking.start_time else '--:--' }}
+                                {{ booking.start_time|clock if booking.start_time else '--:--' }}
                                 -
-                                {{ booking.end_time.strftime('%H:%M') if booking.end_time else '--:--' }}
+                                {{ booking.end_time|clock if booking.end_time else '--:--' }}
                             </span>
                         </div>
 

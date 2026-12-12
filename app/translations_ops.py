@@ -6,6 +6,7 @@ OPS_STRINGS = {
     'closed': ('Closed', 'مغلق', 'گرتی'),
     'from': ('From', 'من', 'ژ'),
     'until': ('Until', 'حتى', 'هەتا'),
+    'midnight': ('midnight', 'منتصف الليل', 'نیڤا شەڤێ'),
     'reason': ('Reason', 'السبب', 'هۆکار'),
     'type': ('Type', 'النوع', 'جۆر'),
     'all_courts': ('All courts', 'كل الملاعب', 'هەمی یاریگەه'),

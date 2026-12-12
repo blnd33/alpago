@@ -216,7 +216,7 @@
   }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function svg(tag, attrs) { var n = document.createElementNS(SVGNS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); return n; }
-  function hourLabel(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function hourLabel(h) { return Alp.hour(h); }
   function delta(now, before) {
     var box = el('span', 'ow-delta');
     if (!before) { box.className += ' flat'; box.textContent = '—'; return box; }

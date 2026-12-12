@@ -67,7 +67,7 @@
                     <p class="text-muted mb-1">{{ t('select_time') }}</p>
                     <h6>
                         {% if booking.start_time and booking.end_time %}
-                            {{ booking.start_time.strftime('%H:%M') }} - {{ booking.end_time.strftime('%H:%M') }}
+                            {{ booking.start_time|clock }} - {{ booking.end_time|clock }}
                         {% else %}-{% endif %}
                     </h6>
                 </div>
@@ -138,7 +138,7 @@
                     <p class="text-muted mb-1">{% if current_lang == 'ku' %}دوایین هاوکاتکردن{% elif current_lang == 'ar' %}آخر مزامنة{% else %}Last Synced At{% endif %}</p>
                     <h6>
                         {% if booking.last_synced_at %}
-                            {{ booking.last_synced_at.strftime('%Y-%m-%d %H:%M') }}
+                            {{ booking.last_synced_at|clock('%Y-%m-%d') }}
                         {% else %}-{% endif %}
                     </h6>
                 </div>
@@ -217,7 +217,7 @@
         <!-- Created At -->
         <div class="table-card mt-4">
             <p class="text-muted mb-1">{% if current_lang == 'ku' %}دروستکراوە لە{% elif current_lang == 'ar' %}تم الإنشاء في{% else %}Created at{% endif %}</p>
-            <h6>{{ booking.created_at.strftime('%Y-%m-%d %H:%M') if booking.created_at else '-' }}</h6>
+            <h6>{{ booking.created_at|clock('%Y-%m-%d') if booking.created_at else '-' }}</h6>
         </div>
     </div>
 </div>

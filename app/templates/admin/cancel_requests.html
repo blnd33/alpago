@@ -195,7 +195,7 @@
                     </div>
                     <div class="c-time">
                         <i class="fas fa-clock me-1"></i>
-                        {{ booking.created_at.strftime('%Y-%m-%d %H:%M') if booking.created_at else '' }}
+                        {{ booking.created_at|clock('%Y-%m-%d') if booking.created_at else '' }}
                     </div>
                     <!-- ✅ مصدر الحجز -->
                     {% if booking.source == 'tapane' %}
@@ -225,9 +225,9 @@
                     </div>
                     <div class="chip">
                         <i class="fas fa-clock"></i>
-                        {{ booking.start_time.strftime('%H:%M') if booking.start_time else '--' }}
+                        {{ booking.start_time|clock if booking.start_time else '--' }}
                         –
-                        {{ booking.end_time.strftime('%H:%M') if booking.end_time else '--' }}
+                        {{ booking.end_time|clock if booking.end_time else '--' }}
                     </div>
                     <div class="chip price">
                         <i class="fas fa-tag"></i>

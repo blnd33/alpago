@@ -59,7 +59,7 @@
         </div>
         <div class="table-responsive">
           <table class="lsn-grid">
-            <thead><tr><th></th>{% for h in hours %}<th scope="col" class="alp-num" title="{{ h|hour }}">{{ '%02d'|format(h) }}</th>{% endfor %}</tr></thead>
+            <thead><tr><th></th>{% for h in hours %}<th scope="col" class="alp-num" title="{{ h|hour }}">{{ h % 12 or 12 }}<small class="d-block alp-muted" style="font-size:.62rem">{{ 'AM' if h % 24 < 12 else 'PM' }}</small></th>{% endfor %}</tr></thead>
             <tbody>
             {% for d in weekdays %}
               {% set on = coach.hours_for(d) %}

@@ -13,6 +13,7 @@ from app.services.push_service import send_push_to_admins, get_vapid_public_key
 from app.models.customer_push_subscription import CustomerPushSubscription
 from app.services.slots import blocked_hours, find_block, court_price
 from app.utils.rate_limit import rate_limit
+from app.utils.formatting import format_hour
 booking_bp = Blueprint('booking', __name__)
 
 BASE_PRICE_PER_HOUR = 40000
@@ -242,7 +243,7 @@ def get_availability_slots(stadium_id, booking_date):
 
         slots.append({
             'hour': hour,
-            'time': f"{hour:02d}:00",
+            'time': f"{format_hour(hour)}",
             # A closed court hour is unavailable exactly like a booked one.
             'is_booked': is_booked or block is not None,
             'is_blocked': block is not None,
@@ -519,7 +520,7 @@ def gaming_availability():
         is_past = (booking_date_obj == today) and (hour < current_hour)
         slots.append({
             'hour': hour,
-            'time': f"{hour:02d}:00",
+            'time': f"{format_hour(hour)}",
             'is_booked': is_booked,
             'is_past': is_past,
             'price': int(station.price_per_hour or 0),

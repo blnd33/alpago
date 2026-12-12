@@ -325,7 +325,7 @@
           </div>
           <div class="session-meta">
             <i class="fas fa-clock"></i>
-            {{ L('البداية:') }} {{ session.start_time.strftime('%H:%M') }}
+            {{ L('البداية:') }} {{ session.start_time|clock }}
             <span class="badge bg-success ms-1" style="font-size: 0.72rem;">{{ L('نشط') }}</span>
           </div>
         </div>
@@ -432,7 +432,7 @@
           {{ L('الفاتورة') }}
         </div>
         <span style="font-size:0.78rem;color:var(--text-muted);">
-          {{ session.start_time.strftime('%H:%M') }}
+          {{ session.start_time|clock }}
         </span>
       </div>
 

@@ -144,7 +144,7 @@
     <div class="pub-card">
       <ul class="mc-act">
         {% for b in upcoming %}
-        <li><span>{{ b.stadium.name if b.stadium else '' }} · {{ b.display_date.strftime('%a %d %b') }} <span class="alp-num">{{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</span>
+        <li><span>{{ b.stadium.name if b.stadium else '' }} · {{ b.display_date.strftime('%a %d %b') }} <span class="alp-num">{{ b.start_time|clock }}–{{ b.end_time|clock }}</span>
           <small class="d-block alp-muted">{{ b.code }}</small></span>
           <span class="alp-pill alp-pill--{{ b.status }}">{{ b.get_status_text(current_lang) }}</span></li>
         {% endfor %}
@@ -159,7 +159,7 @@
     <div class="pub-card">
       <ul class="mc-act">
         {% for tx in activity %}
-        <li><span>{{ t('tx_' ~ tx.kind) }}<small class="d-block alp-muted">{{ tx.created_at.strftime('%d %b %Y · %H:%M') }}{% if tx.note %} · {{ tx.note }}{% endif %}</small></span>
+        <li><span>{{ t('tx_' ~ tx.kind) }}<small class="d-block alp-muted">{{ tx.created_at|clock('%d %b %Y ·') }}{% if tx.note %} · {{ tx.note }}{% endif %}</small></span>
           <span class="alp-num {{ 'plus' if tx.credit_change > 0 }}">{{ ('+' if tx.credit_change > 0 else '') ~ '{:,.0f}'.format(tx.credit_change) if tx.credit_change else '—' }}</span></li>
         {% else %}
         <li class="alp-muted">{{ t('no_activity_yet') }}</li>

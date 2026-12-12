@@ -79,7 +79,7 @@
           <tbody>
           {% for tx in ledger %}
             <tr>
-              <td>{{ tx.note or tx.kind }}<div class="small alp-muted"><bdi>{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</bdi></div></td>
+              <td>{{ tx.note or tx.kind }}<div class="small alp-muted"><bdi>{{ tx.created_at|clock('%d %b %Y') }}</bdi></div></td>
               <td class="text-end alp-num text-nowrap" style="color: {{ 'var(--success)' if tx.credit_change > 0 else 'inherit' }}">{{ '+' if tx.credit_change > 0 }}{{ tx.credit_change|iqd(unit=False) }}</td>
               <td class="text-end alp-num alp-muted text-nowrap">{{ tx.balance_after|iqd(unit=False) }}</td>
             </tr>

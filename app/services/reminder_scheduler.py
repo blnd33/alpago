@@ -4,6 +4,7 @@ Runs as a background APScheduler job every 5 minutes.
 """
 import json
 from datetime import datetime, timedelta
+from app.utils.formatting import format_clock
 
 
 def check_and_send_reminders(app):
@@ -75,7 +76,7 @@ def check_and_send_reminders(app):
                     sent = send(
                         sub,
                         title="1 hour until your session",
-                        body=f"Hi {name}! Your booking at {loc} starts at {b.start_time.strftime('%H:%M')}. Get ready!",
+                        body=f"Hi {name}! Your booking at {loc} starts at {format_clock(b.start_time)}. Get ready!",
                         url="/"
                     )
                     if sent:

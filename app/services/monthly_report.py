@@ -18,6 +18,7 @@ from email.utils import formataddr, make_msgid
 
 from app import db
 from app.utils.brand import logo_svg
+from app.utils.formatting import format_clock, format_hour
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'assets', 'fonts')
 SEND_FROM_HOUR = 8          # local time; the report for last month goes out from 08:00 on the 1st
@@ -255,7 +256,7 @@ def build_pdf(data):
             self.set_font('jost', '', 7.5)
             self.set_text_color(*TAUPE)
             self.cell(0, 5, f'{data["site"]} · Monthly report · {data["label"]} · generated '
-                            f'{data["generated"]:%d %b %Y %H:%M}', align='L')
+                            f'{format_clock(data["generated"], "%d %b %Y", plain=True)}', align='L')
             self.cell(0, 5, f'{self.page_no()} / {{nb}}', align='R')
 
     pdf = Report(format='A4', unit='mm')
@@ -435,7 +436,7 @@ def build_pdf(data):
               (f'Profit in {data["prev_label"]}', iqd(data['prev_profit']))],
              ('Net profit', iqd(data['profit'])))
 
-    hours = ', '.join(f'{h:02d}:00' for h, _n in data['busy_hours']) or '—'
+    hours = ', '.join(format_hour(h, plain=True) for h, _n in data['busy_hours']) or '—'
     row_pair('Courts',
              [(c['name'], f'{c["bookings"]} bookings · {c["hours"]} h') for c in data['courts']],
              ('Busiest hours', hours),

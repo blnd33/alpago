@@ -24,6 +24,7 @@ from flask_login import current_user  # noqa: E402
 from app.utils.permissions import permission_required  # noqa: E402
 from app.translations_legacy import server_text as _tr
 from app.services.stock_alerts import stock_dropped  # noqa: E402
+from app.utils.formatting import format_clock  # noqa: E402
 
 
 @pos_bp.before_request
@@ -1064,7 +1065,7 @@ def export_excel():
             s.get_net_total(),
             s.payment_method or 'cash',
             total_discount,
-            s.created_at.strftime('%Y-%m-%d %H:%M')
+            format_clock(s.created_at, '%Y-%m-%d', plain=True)
         ])
 
     response = make_response(output.getvalue())

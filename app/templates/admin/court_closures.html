@@ -5,7 +5,7 @@
   <label class="form-label" for="{{ name }}">{{ label }}</label>
   <select id="{{ name }}" name="{{ name }}" class="form-select">
     {% for h in hours %}<option value="{{ h }}" {{ 'selected' if value == h }}>{{ h|hour }}</option>{% endfor %}
-    {% if allow_24 %}<option value="24">24:00</option>{% endif %}
+    {% if allow_24 %}<option value="24">{{ 24|hour }} ({{ t('midnight') }})</option>{% endif %}
   </select>
 {%- endmacro %}
 
@@ -77,8 +77,8 @@
                 {{ b.court_name or t('all_courts') }}
                 {% if b.is_current %}<div><span class="alp-pill alp-pill--danger">{{ t('closed_now') }}</span></div>{% endif %}
               </td>
-              <td class="alp-num">{{ b.start_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.start_at.strftime('%H:%M') }}</div></td>
-              <td class="alp-num">{{ b.end_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.end_at.strftime('%H:%M') }}</div></td>
+              <td class="alp-num">{{ b.start_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.start_at|clock }}</div></td>
+              <td class="alp-num">{{ b.end_at.strftime('%a %d %b') }}<div class="small alp-muted">{{ b.end_at|clock }}</div></td>
               <td>{{ b.reason or (t('maintenance') if b.kind == 'maintenance' else t('private_event')) }}
                 {% if b.tournament_id %}<div class="small"><a href="{{ url_for('admin.tournament_detail', tournament_id=b.tournament_id) }}">{{ t('tournament') }} →</a></div>{% endif %}
               </td>
@@ -113,7 +113,7 @@
               <td><a class="alp-num" href="{{ url_for('admin.booking_detail', booking_id=bk.id) }}">{{ bk.code }}</a></td>
               <td>{{ bk.customer_name }}<div class="small alp-muted"><bdi>{{ bk.customer_phone }}</bdi></div></td>
               <td>{{ bk.stadium.name if bk.stadium else '—' }}</td>
-              <td class="alp-num">{{ bk.display_date_str }}<div class="small alp-muted">{{ bk.start_time.strftime('%H:%M') }}–{{ bk.end_time.strftime('%H:%M') if bk.end_time }}</div></td>
+              <td class="alp-num">{{ bk.display_date_str }}<div class="small alp-muted">{{ bk.start_time|clock }}–{{ bk.end_time|clock if bk.end_time }}</div></td>
               <td><span class="alp-pill alp-pill--{{ bk.status }}">{{ bk.get_status_text(current_lang) }}</span></td>
             </tr>
           {% endfor %}
@@ -129,7 +129,7 @@
       <summary class="alp-label" style="cursor:pointer">{{ t('past_closures') }} ({{ past|length }})</summary>
       <ul class="list-unstyled small alp-muted mt-3 mb-0">
         {% for b in past %}
-        <li class="py-1 border-bottom">{{ b.court_name or t('all_courts') }} · {{ b.start_at.strftime('%d %b %H:%M') }} – {{ b.end_at.strftime('%d %b %H:%M') }}{% if b.reason %} · {{ b.reason }}{% endif %}</li>
+        <li class="py-1 border-bottom">{{ b.court_name or t('all_courts') }} · {{ b.start_at|clock('%d %b') }} – {{ b.end_at|clock('%d %b') }}{% if b.reason %} · {{ b.reason }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>

@@ -222,7 +222,7 @@
       <div>
         <div class="inv-num">#{{ '%05d' % session.id }}</div>
         <div class="inv-sub">
-          {{ session.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ session.get_location_name() }}
+          {{ session.created_at|clock('%Y-%m-%d') }} · {{ session.get_location_name() }}
           {% if session.has_returns %}
             · <span style="color:var(--alp-kummel);">{{ tr('has returns','فيها إرجاع','گەڕاندنەوەی هەیە') }}</span>
           {% endif %}
@@ -511,7 +511,7 @@
                     {% endif %}
                   </strong>
                   <span class="hist-meta">
-                    · {{ ret.created_at.strftime('%Y-%m-%d %H:%M') if ret.created_at else '' }}
+                    · {{ ret.created_at|clock('%Y-%m-%d') if ret.created_at else '' }}
                     {% if ret.user %} · {{ ret.user.username }}{% endif %}
                     {% if not ret.restocked %}
                       · <span class="bdg warn">{{ tr('not restocked','لم تُرجع للمخزون','نەگەڕێندراوەتەوە کۆگا') }}</span>

@@ -85,7 +85,7 @@
     <table class="rc-meta">
       <tr><td>{{ t('invoice_no') }}</td><td><bdi>#{{ '%05d' % session.id }}</bdi></td></tr>
       <tr><td>{{ t('date') }}</td><td><bdi>{{ session.created_at.strftime('%Y-%m-%d') if session.created_at }}</bdi></td></tr>
-      <tr><td>{{ t('time') }}</td><td><bdi>{{ session.start_time.strftime('%H:%M') if session.start_time }}{% if session.end_time %} – {{ session.end_time.strftime('%H:%M') }}{% endif %}</bdi></td></tr>
+      <tr><td>{{ t('time') }}</td><td><bdi>{{ session.start_time|clock if session.start_time }}{% if session.end_time %} – {{ session.end_time|clock }}{% endif %}</bdi></td></tr>
       <tr><td>{{ t('location') }}</td><td>{{ session.get_location_name() }}</td></tr>
       {% if session.customer_name %}<tr><td>{{ t('customer') }}</td><td>{{ session.customer_name }}</td></tr>{% endif %}
     </table>
