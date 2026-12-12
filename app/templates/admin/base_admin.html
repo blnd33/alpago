@@ -155,6 +155,19 @@
         </div>
     </div>
 </aside>
+<script>
+/* Keep the sidebar where it was across page loads: every link is a full page load, which would
+   otherwise reset its scroll box to the top. Placed after the whole sidebar (so its final height
+   is known) and before the page content, so it applies before first paint with no visible jump. */
+(function () {
+    var nav = document.querySelector('.alp-sidebar__nav'), key = 'alp-sidebar-scroll';
+    if (!nav) return;
+    try { nav.scrollTop = +sessionStorage.getItem(key) || 0; } catch (e) {}
+    window.addEventListener('pagehide', function () {
+        try { sessionStorage.setItem(key, nav.scrollTop); } catch (e) {}
+    });
+})();
+</script>
 <div class="alp-sidebar-scrim" data-alp-nav-close></div>
 
 <div class="alp-main">
