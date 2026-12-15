@@ -12,7 +12,7 @@ Environment=FLASK_ENV_NAME=production
 # One worker keeps the booking-reminder scheduler single; threads handle concurrency.
 ExecStart=/srv/alpago/.venv/bin/gunicorn wsgi:app \
     --workers 1 --threads 8 --worker-class gthread \
-    --bind 127.0.0.1:8000 --timeout 60 \
+    --bind 127.0.0.1:8017 --timeout 60 \
     --access-logfile - --error-logfile -
 Restart=on-failure
 RestartSec=3
