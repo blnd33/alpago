@@ -253,11 +253,11 @@
     <div class="inv-header-left">
       <div class="inv-header-icon"><i class="fas fa-file-invoice-dollar"></i></div>
       <div>
-        <div class="inv-header-title">{{ tr('Invoices','الفواتير','پسووڵەکان') }}</div>
+        <div class="inv-header-title">{{ tr('Invoices','الفواتير','پسوول') }}</div>
         <div class="inv-header-sub">
           {{ tr('Open any invoice to return or exchange items — totals and reports update automatically',
                 'افتح أي فاتورة لإرجاع أو استبدال المنتجات — المجاميع والتقارير تتحدّث تلقائياً',
-                'هەر پسووڵەیەک بکەرەوە بۆ گەڕاندنەوە یان ئاڵوگۆڕ — کۆکان خۆکار نوێ دەبنەوە') }}
+                'هەر پسوولەکێ ڤەکە بۆ زڤڕاندنێ یان گوهۆڕینێ — کۆم ب خۆکاری نوو دبن') }}
         </div>
       </div>
     </div>
@@ -271,7 +271,7 @@
     <div class="stat-box">
       <div class="stat-ico si-orange"><i class="fas fa-receipt"></i></div>
       <div>
-        <div class="stat-lbl">{{ tr('Invoices','عدد الفواتير','ژمارەی پسووڵە') }}</div>
+        <div class="stat-lbl">{{ tr('Invoices','عدد الفواتير','ژمارا پسوولێ') }}</div>
         <div class="stat-val">{{ count }}</div>
       </div>
     </div>
@@ -279,7 +279,7 @@
     <div class="stat-box">
       <div class="stat-ico si-blue"><i class="fas fa-sack-dollar"></i></div>
       <div>
-        <div class="stat-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆی سەرەتایی') }}</div>
+        <div class="stat-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆما سەرەتایی') }}</div>
         <div class="stat-val">{{ '{:,.0f}'.format(gross_total) }} <small>IQD</small></div>
       </div>
     </div>
@@ -287,7 +287,7 @@
     <div class="stat-box">
       <div class="stat-ico si-red"><i class="fas fa-rotate-left"></i></div>
       <div>
-        <div class="stat-lbl">{{ tr('Refunded','قيمة الإرجاع','گەڕاندنەوە') }}</div>
+        <div class="stat-lbl">{{ tr('Refunded','قيمة الإرجاع','زڤڕاندن') }}</div>
         <div class="stat-val" style="color:var(--red);">-{{ '{:,.0f}'.format(refunded_total) }} <small>IQD</small></div>
       </div>
     </div>
@@ -295,7 +295,7 @@
     <div class="stat-box">
       <div class="stat-ico si-purple"><i class="fas fa-right-left"></i></div>
       <div>
-        <div class="stat-lbl">{{ tr('Exchanged in','قيمة الاستبدال','ئاڵوگۆڕ') }}</div>
+        <div class="stat-lbl">{{ tr('Exchanged in','قيمة الاستبدال','گوهۆڕین') }}</div>
         <div class="stat-val" style="color:var(--purple);">+{{ '{:,.0f}'.format(exchange_total) }} <small>IQD</small></div>
       </div>
     </div>
@@ -303,7 +303,7 @@
     <div class="stat-box">
       <div class="stat-ico si-green"><i class="fas fa-circle-check"></i></div>
       <div>
-        <div class="stat-lbl">{{ tr('Net total','الصافي النهائي','کۆی پاک') }}</div>
+        <div class="stat-lbl">{{ tr('Net total','الصافي النهائي','کۆما سافی') }}</div>
         <div class="stat-val" style="color:var(--green);">{{ '{:,.0f}'.format(net_total) }} <small>IQD</small></div>
       </div>
     </div>
@@ -317,20 +317,20 @@
     <input type="hidden" name="returned"     value="{{ returned }}">
 
     <div class="filter-card">
-      <div class="filter-title"><i class="fas fa-filter"></i> {{ tr('Filters','خيارات التصفية','پاڵاوتن') }}</div>
+      <div class="filter-title"><i class="fas fa-filter"></i> {{ tr('Filters','خيارات التصفية','فلتەر') }}</div>
       <div class="filter-rows">
 
         <!-- Period -->
         <div class="filter-row">
-          <div class="filter-row-label"><i class="fas fa-calendar me-1"></i> {{ tr('Period','الفترة','ماوە') }}</div>
+          <div class="filter-row-label"><i class="fas fa-calendar me-1"></i> {{ tr('Period','الفترة','دەم') }}</div>
           <div class="pills">
             {% for p, icon, en, ar, ku in [
-              ('today',     'fas fa-sun',           'Today',     'اليوم',  'ئەمڕۆ'),
-              ('yesterday', 'fas fa-moon',          'Yesterday', 'أمس',    'دوێنێ'),
+              ('today',     'fas fa-sun',           'Today',     'اليوم',  'ئەڤرۆ'),
+              ('yesterday', 'fas fa-moon',          'Yesterday', 'أمس',    'دوهی'),
               ('week',      'fas fa-calendar-week', '7 days',    '7 أيام', '٧ ڕۆژ'),
               ('month',     'fas fa-calendar',      'Month',     'الشهر',  'مانگ'),
-              ('all',       'fas fa-infinity',      'All',       'الكل',   'هەموو'),
-              ('custom',    'fas fa-sliders',       'Custom',    'مخصص',  'دڵخواز')
+              ('all',       'fas fa-infinity',      'All',       'الكل',   'هەمی'),
+              ('custom',    'fas fa-sliders',       'Custom',    'مخصص',  'دلخواز')
             ] %}
             <a href="{% if p != 'custom' %}{{ url_for('admin.invoices', period=p, session_type=session_type, payment=payment, returned=returned, search=search) }}{% else %}#{% endif %}"
                class="pill {{ 'active' if period == p }}"
@@ -344,12 +344,12 @@
         <!-- Custom date range -->
         <div id="customDateBox" style="{{ '' if period == 'custom' else 'display:none;' }}">
           <div class="custom-date-box">
-            <span class="date-label">{{ tr('From','من','لە') }}:</span>
+            <span class="date-label">{{ tr('From','من','ژ') }}:</span>
             <input type="date" name="date_from" class="date-input" value="{{ date_from or '' }}">
             <span class="date-label">{{ tr('To','إلى','بۆ') }}:</span>
             <input type="date" name="date_to" class="date-input" value="{{ date_to or '' }}">
             <button type="submit" class="btn-apply" onclick="document.getElementById('h_period').value='custom'">
-              <i class="fas fa-check me-1"></i> {{ tr('Apply','تطبيق','جێبەجێکردن') }}
+              <i class="fas fa-check me-1"></i> {{ tr('Apply','تطبيق','جێبەجێکرن') }}
             </button>
           </div>
         </div>
@@ -361,10 +361,10 @@
           <div class="filter-row-label"><i class="fas fa-layer-group me-1"></i> {{ tr('Type','النوع','جۆر') }}</div>
           <div class="pills">
             {% for v, en, ar, ku in [
-              ('all','All','الكل','هەموو'),
+              ('all','All','الكل','هەمی'),
               ('stadium','Court','ملعب','یاریگا'),
               ('table','Table','طاولة','مێز'),
-              ('takeaway','Quick sale','بيع سريع','فرۆشتنی خێرا')
+              ('takeaway','Quick sale','بيع سريع','فرۆتنا خێرا')
             ] %}
             <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=v, payment=payment, returned=returned, search=search) }}"
                class="pill {{ 'active' if session_type == v }}">{{ tr(en, ar, ku) }}</a>
@@ -377,12 +377,12 @@
           <div class="filter-row-label"><i class="fas fa-wallet me-1"></i> {{ tr('Payment','الدفع','پارەدان') }}</div>
           <div class="pills">
             {% for v, en, ar, ku in [
-              ('all','All','الكل','هەموو'),
+              ('all','All','الكل','هەمی'),
               ('cash','Cash','نقدي','نەقد'),
               ('card','Card','بطاقة','کارت'),
               ('split','Split','مقسّم','دابەشکری'),
-              ('debt','Debt','دين','قەرز')
-            ] + ([('credit','Card credit','رصيد البطاقة','باڵانسا کارتێ')] if module_on('members') else []) %}
+              ('debt','Debt','دين','دەین')
+            ] + ([('credit','Card credit','رصيد البطاقة','بالانسا کارتێ')] if module_on('members') else []) %}
             <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=v, returned=returned, search=search) }}"
                class="pill {{ 'active' if payment == v }}">{{ tr(en, ar, ku) }}</a>
             {% endfor %}
@@ -391,12 +391,12 @@
 
         <!-- Returns -->
         <div class="filter-row">
-          <div class="filter-row-label"><i class="fas fa-rotate-left me-1"></i> {{ tr('Returns','الإرجاع','گەڕاندنەوە') }}</div>
+          <div class="filter-row-label"><i class="fas fa-rotate-left me-1"></i> {{ tr('Returns','الإرجاع','زڤڕاندن') }}</div>
           <div class="pills">
             {% for v, en, ar, ku in [
-              ('all','All','الكل','هەموو'),
-              ('yes','With returns','فيها إرجاع','گەڕاندنەوەی هەیە'),
-              ('no','No returns','بدون إرجاع','بێ گەڕاندنەوە')
+              ('all','All','الكل','هەمی'),
+              ('yes','With returns','فيها إرجاع','زڤڕاندن هەیە'),
+              ('no','No returns','بدون إرجاع','بێ زڤڕاندن')
             ] %}
             <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=payment, returned=v, search=search) }}"
                class="pill {{ 'active' if returned == v }}">{{ tr(en, ar, ku) }}</a>
@@ -408,19 +408,19 @@
 
         <!-- Search -->
         <div class="filter-row">
-          <div class="filter-row-label"><i class="fas fa-magnifying-glass me-1"></i> {{ tr('Search','بحث','گەڕان') }}</div>
+          <div class="filter-row-label"><i class="fas fa-magnifying-glass me-1"></i> {{ tr('Search','بحث','لێگەران') }}</div>
           <div class="search-wrap">
             <i class="fas fa-search"></i>
             <input type="text" name="search" class="search-input"
-                   placeholder="{{ tr('Invoice number, customer name or phone…','رقم الفاتورة أو اسم أو هاتف الزبون…','ژمارەی پسووڵە، ناو یان تەلەفۆن…') }}"
+                   placeholder="{{ tr('Invoice number, customer name or phone…','رقم الفاتورة أو اسم أو هاتف الزبون…','ژمارا پسوولێ، ناڤ یان تەلەفۆن…') }}"
                    value="{{ search }}">
           </div>
           <button type="submit" class="btn-search">
-            <i class="fas fa-search me-1"></i> {{ tr('Search','بحث','گەڕان') }}
+            <i class="fas fa-search me-1"></i> {{ tr('Search','بحث','لێگەران') }}
           </button>
           {% if search %}
           <a href="{{ url_for('admin.invoices', period=period, date_from=date_from, date_to=date_to, session_type=session_type, payment=payment, returned=returned) }}"
-             class="btn-clear"><i class="fas fa-xmark"></i> {{ tr('Clear','مسح','سڕینەوە') }}</a>
+             class="btn-clear"><i class="fas fa-xmark"></i> {{ tr('Clear','مسح','ژێبرن') }}</a>
           {% endif %}
         </div>
 
@@ -432,13 +432,13 @@
   <div class="table-card">
     <div class="table-card-header">
       <div class="table-card-title">
-        <i class="fas fa-list-ul"></i> {{ tr('Invoice list','قائمة الفواتير','لیستی پسووڵەکان') }}
+        <i class="fas fa-list-ul"></i> {{ tr('Invoice list','قائمة الفواتير','لیستا پسوولان') }}
         <span class="count-chip">{{ count }}</span>
       </div>
       {% if returned_count %}
       <span class="bdg ret">
         <i class="fas fa-rotate-left"></i>
-        {{ returned_count }} {{ tr('with returns','فاتورة فيها إرجاع','پسووڵە گەڕاندراوە') }}
+        {{ returned_count }} {{ tr('with returns','فاتورة فيها إرجاع','پسوول هاتییە زڤڕاندن') }}
       </span>
       {% endif %}
     </div>
@@ -449,18 +449,18 @@
         <thead>
           <tr>
             <th>#</th>
-            <th>{{ tr('Date','التاريخ','بەروار') }}</th>
+            <th>{{ tr('Date','التاريخ','ڕێکەفت') }}</th>
             <th>{{ tr('Time','الوقت','کات') }}</th>
             <th>{{ tr('Type','النوع','جۆر') }}</th>
-            <th>{{ tr('Location','الموقع','شوێن') }}</th>
+            <th>{{ tr('Location','الموقع','جه') }}</th>
             <th>{{ tr('Customer','الزبون','کڕیار') }}</th>
             <th>{{ tr('Payment','الدفع','پارەدان') }}</th>
             <th>{{ tr('Items','المنتجات','بەرهەم') }}</th>
             <th>{{ tr('Original','الأصلي','سەرەتایی') }}</th>
-            <th>{{ tr('Returned','المُرجع','گەڕێندراوە') }}</th>
-            <th>{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}</th>
+            <th>{{ tr('Returned','المُرجع','هاتییە زڤڕاندن') }}</th>
+            <th>{{ tr('Exchange','الاستبدال','گوهۆڕین') }}</th>
             <th>{{ tr('Net','الصافي','پاک') }}</th>
-            <th>{{ tr('Actions','الإجراءات','کردارەکان') }}</th>
+            <th>{{ tr('Actions','الإجراءات','کریار') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -489,11 +489,11 @@
               {% elif s.payment_method == 'card' %}
                 <span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
               {% elif s.payment_method == 'debt' %}
-                <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+                <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','دەین') }}</span>
               {% elif s.payment_method == 'split' %}
                 <span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
               {% elif s.payment_method == 'credit' %}
-                <span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','باڵانسا کارتێ') }}</span>
+                <span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','بالانسا کارتێ') }}</span>
               {% else %}<span class="cell-muted">—</span>{% endif %}
             </td>
             <td><span class="cell-mono">{{ s.get_all_items()|length }}</span></td>
@@ -520,7 +520,7 @@
             </td>
             <td style="white-space:nowrap;">
               <a href="{{ url_for('admin.invoice_detail', session_id=s.id) }}" class="btn-open">
-                <i class="fas fa-folder-open"></i> {{ tr('Open','فتح','کردنەوە') }}
+                <i class="fas fa-folder-open"></i> {{ tr('Open','فتح','ڤەکرن') }}
               </a>
               <a href="{{ url_for('pos.receipt', session_id=s.id, back='invoices') }}"
                  class="btn-print-sm" target="_blank">
@@ -539,11 +539,11 @@
         <span class="fc-val cell-mono">{{ '{:,.0f}'.format(gross_total) }} IQD</span>
       </div>
       <div class="fc ret">
-        <span class="fc-label">{{ tr('Returned','المُرجع','گەڕێندراوە') }}:</span>
+        <span class="fc-label">{{ tr('Returned','المُرجع','هاتییە زڤڕاندن') }}:</span>
         <span class="fc-val cell-mono">-{{ '{:,.0f}'.format(refunded_total) }} IQD</span>
       </div>
       <div class="fc exc">
-        <span class="fc-label">{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}:</span>
+        <span class="fc-label">{{ tr('Exchange','الاستبدال','گوهۆڕین') }}:</span>
         <span class="fc-val cell-mono">+{{ '{:,.0f}'.format(exchange_total) }} IQD</span>
       </div>
       <div class="fc net">
@@ -555,8 +555,8 @@
     {% else %}
     <div class="empty-state">
       <div class="empty-icon"><i class="fas fa-folder-open"></i></div>
-      <h5>{{ tr('No invoices found','لا توجد فواتير','هیچ پسووڵەیەک نەدۆزرایەوە') }}</h5>
-      <p>{{ tr('Try a different period or filter.','جرّب تغيير الفترة أو التصفية.','ماوەیەکی تر تاقی بکەرەوە.') }}</p>
+      <h5>{{ tr('No invoices found','لا توجد فواتير','چ پسوول نەهاتنە دیتن') }}</h5>
+      <p>{{ tr('Try a different period or filter.','جرّب تغيير الفترة أو التصفية.','دەمەکێ دی تاقی بکە.') }}</p>
     </div>
     {% endif %}
   </div>

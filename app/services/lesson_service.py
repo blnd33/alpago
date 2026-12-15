@@ -227,7 +227,8 @@ def mark_paid(lesson, amount, method='cash'):
         raise LessonError('This lesson was cancelled.')
     lesson.paid_amount = amount
     lesson.paid_method = (method if method in ('cash', 'card') else 'cash') if amount else None
-    lesson.paid_at = datetime.utcnow() if amount else None
+    # Local time, like POS payments: Reports and Owner live group money by the local day.
+    lesson.paid_at = datetime.now() if amount else None
     if amount and lesson.status == 'pending':
         lesson.status, lesson.confirmed_at = 'confirmed', datetime.utcnow()
     db.session.commit()

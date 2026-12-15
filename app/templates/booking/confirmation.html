@@ -4,7 +4,7 @@
 
 {% block page %}
 <main id="main">
-  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + clamp(32px, 6vw, 80px))">
+  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(32px, 6vw, 80px))">
     {% set b = booking %}
     {% set end_hour = (b.start_time.hour + (b.duration_hours or 1)) % 24 %}
     <div class="ws-ticket">

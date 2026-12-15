@@ -84,7 +84,7 @@ def lessons():
                      CoachLesson.status.in_(CoachLesson.ACTIVE)).order_by(CoachLesson.start_at)
     rows = q.limit(300).all()
 
-    month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)   # paid_at is local time
     week_end = now + timedelta(days=7)
     stats = {
         'pending': CoachLesson.query.filter_by(status='pending').count(),

@@ -206,8 +206,8 @@
 
   function guessType(msg) {
     var m = String(msg);
-    if (/✅|success|saved|تم |بنجاح|سەرکەوتوو|confirmed|created|updated|deleted/i.test(m)) return 'success';
-    if (/❌|error|خطأ|failed|فشل|هەڵە|invalid|denied|not /i.test(m)) return 'danger';
+    if (/✅|success|saved|تم |بنجاح|سەرکەوتوو|سەرکەفتیانە|confirmed|created|updated|deleted/i.test(m)) return 'success';
+    if (/❌|error|خطأ|failed|فشل|هەڵە|خەلەتی|سەرنەکەفت|invalid|denied|not /i.test(m)) return 'danger';
     if (/⚠|warning|تحذير/i.test(m)) return 'warning';
     return 'info';
   }
@@ -379,7 +379,7 @@
       Alp.confirm(ar ? 'لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم اختر «إضافة إلى الشاشة الرئيسية».'
                 : ku ? 'بۆ دامەزراندنا ئەپێ: ل Safari دوگما هەڤپشکرنێ بکە پاشان «زێدەکرن بۆ شاشا سەرەکی» هەلبژێرە.'
                 : 'To install: tap the Share button in Safari, then choose "Add to Home Screen".',
-                { ok: 'OK', cancel: ar ? 'إغلاق' : ku ? 'داخستن' : 'Close' });
+                { ok: 'OK', cancel: ar ? 'إغلاق' : ku ? 'گرتن' : 'Close' });
     }
   };
 

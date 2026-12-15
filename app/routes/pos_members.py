@@ -162,9 +162,8 @@ def cards():
         if not member:
             flash('No membership card found for that code or phone number.', 'warning')
     day_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    # created_at is stored in UTC; compare against the UTC equivalent of local midnight
-    utc_start = datetime.utcnow() - (datetime.now() - day_start)
-    today = CardTransaction.query.filter(CardTransaction.created_at >= utc_start, CardTransaction.money_in > 0).all()
+    # created_at is stored in local time, like POS payments
+    today = CardTransaction.query.filter(CardTransaction.created_at >= day_start, CardTransaction.money_in > 0).all()
     counter = {'cash': sum(t.money_in for t in today if t.method == 'cash'),
                'card': sum(t.money_in for t in today if t.method == 'card'),
                'sold': sum(1 for t in today if t.kind == 'purchase'),

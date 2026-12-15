@@ -641,6 +641,129 @@ with app.test_client() as c:  # website photos are saved, shown and removed (in 
 with app.test_client() as c:
     r = c.post('/admin/settings/site-photo/hero', data={'remove': '1'})
     expect(r.status_code == 302 and '/auth/login' in r.headers.get('Location', ''), '[site] photo upload needs login')
+    check(c, '/admin/website', expect=(302,), label='[anon] ')
+    r = c.post('/admin/website/texts', data={'keys': 'ws_hero_title', 'ws_hero_title__en': 'Hacked'})
+    expect(r.status_code == 302 and '/auth/login' in r.headers.get('Location', ''), '[website] text save needs login')
+
+# Admin > Website: texts, colours, sections, the moving bar
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    for tab in ('texts', 'look', 'photos'):
+        check(c, f'/admin/website?tab={tab}', label='[website] ')
+    check(c, '/admin/website?tab=texts&q=court', label='[website] ')
+    check(c, '/admin/website?tab=texts&group=Store', label='[website] ')
+    c.get('/set-language/en')
+    c.post('/admin/website/texts', data={'keys': ['ws_hero_title', 'ws_bar_items'],
+                                         'ws_hero_title__en': 'Smoke <b>title</b>', 'ws_hero_title__ar': '', 'ws_hero_title__ku': '',
+                                         'ws_bar_items__en': 'First news\r\nSecond news', 'ws_bar_items__ar': '', 'ws_bar_items__ku': ''})
+    home = c.get('/').data
+    expect(b'Smoke &lt;b&gt;title&lt;/b&gt;' in home, '[website] edited text is live and escaped')
+    expect(b'<li>Second news</li>' in home, '[website] moving bar shows the edited messages')
+    c.get('/set-language/ar')
+    expect('نادي بادل · دهوك'.encode() in c.get('/').data, '[website] other languages keep their text')
+    c.get('/set-language/en')
+    # A text that loses its {placeholder} is refused; the hero price keeps its markup and escapes the rest.
+    c.post('/admin/website/texts', data={'keys': 'ws_hero_price', 'ws_hero_price__en': 'No price here'})
+    expect(b'No price here' not in c.get('/').data, '[website] text without its {placeholder} is refused')
+    c.post('/admin/website/texts', data={'keys': 'ws_hero_price',
+                                         'ws_hero_price__en': '<script>x</script> {price} / {each}'})
+    home = c.get('/').data
+    expect(b'&lt;script&gt;' in home and b'<script>x' not in home, '[website] placeholder text cannot inject HTML')
+    c.post('/admin/website/texts/reset/ws_hero_price')
+    c.post('/admin/website/look', data={'color_primary': '#112233', 'color_bg': 'F6F1EA', 'color_dark': '#161412',
+                                        'bar_on': '1', 'sections': ['price', 'doors', 'intro', 'courts', 'academy', 'lounge', 'plan'],
+                                        'store_delivery_fee': '7000'})
+    home = c.get('/').data
+    expect(b'--ws-primary: #112233' in home, '[website] brand colour is applied')
+    expect(b'id="visitTitle"' not in home and b'id="planTitle"' in home, '[website] a home section can be hidden')
+    c.post('/admin/website/look', data={'color_primary': 'red;}body{x', 'color_bg': '#F6F1EA', 'color_dark': '#161412'})
+    home = c.get('/').data
+    expect(b'red;}' not in home and b'--ws-primary: #112233' in home, '[website] a bad colour is refused')
+    expect(b'class="ws-bar"' not in home, '[website] moving bar can be switched off')
+    c.post('/admin/website/look', data={'reset_colors': '1'})
+    expect(b'--ws-primary: #B4532F' in c.get('/').data, '[website] colours reset to the brand')
+    # Home video: built-in by default, can be switched off, replaced and restored
+    home = c.get('/').data
+    expect(b'data-ws-video' in home and b'/static/media/hero.mp4' in home, '[video] home plays the built-in video')
+    expect(b'is-tinted' in home, '[video] tinted by default')
+    expect(b'data-start="0.0" data-end="7.5"' in home, '[video] loops the court-only part (0-7.5 s)')
+    c.post('/admin/website/video', data={'show': '1', 'tint': '1', 'start': '2', 'end': ''})
+    expect(b'data-start="2.0" data-end="0.0"' in c.get('/').data, '[video] loop part is editable')
+    expect(b'data-rotate="0"' in c.get('/').data, '[video] turning on phones can be switched off')
+    c.post('/admin/website/video', data={'show': '1', 'tint': '1', 'rotate': '1', 'start': '0', 'end': '7.5'})
+    expect(b'data-rotate="1"' in c.get('/').data, '[video] turned on phones held upright')
+    check(c, '/admin/website?tab=photos', label='[video] ')
+    c.post('/admin/website/video', data={'tint': '1'})
+    expect(b'data-ws-video' not in c.get('/').data, '[video] can be switched off')
+    real_static = app.static_folder
+    app.static_folder = os.path.join(tmp, 'static_v')
+    shutil.copytree(os.path.join(real_static, 'media'), os.path.join(app.static_folder, 'media'))
+    try:
+        import io
+        r = c.post('/admin/website/video', data={'show': '1', 'main': (io.BytesIO(b'not a video'), 'x.mp4')},
+                   content_type='multipart/form-data')
+        expect(not os.path.exists(os.path.join(app.static_folder, 'uploads', 'site', 'hero.mp4')), '[video] a non-MP4 is refused')
+        fake = b'\x00\x00\x00\x18ftypmp42' + b'\x00' * 64
+        c.post('/admin/website/video', data={'show': '1', 'main': (io.BytesIO(fake), 'v.mp4')}, content_type='multipart/form-data')
+        home = c.get('/').data
+        expect(b'/static/uploads/site/hero.mp4' in home and b'is-tinted' not in home, '[video] uploaded video replaces the built-in one, untinted')
+        c.post('/admin/website/video', data={'restore': '1'})
+        expect(b'/static/media/hero.mp4' in c.get('/').data, '[video] back to the built-in video')
+    finally:
+        app.static_folder = real_static
+    c.post('/admin/website/video', data={'show': '1', 'tint': '1'})
+
+# Store: product list, bag, checkout, order (needs a product on the website)
+with app.app_context():
+    from app.models.product import Product
+    from app.models.category import Category
+    from app.models.order import Order
+    s = Settings.query.first()
+    s.module_store = True
+    hidden_cat = Category(name_ku='Bar', name_en='Bar drinks', show_on_website=False)
+    shop_cat = Category(name_ku='Gear', name_en='Gear', show_on_website=True)
+    db.session.add_all([hidden_cat, shop_cat])
+    db.session.flush()
+    racket = Product(name_ku='Racket', name_en='Smoke racket', price=95000, stock=2, category_id=shop_cat.id)
+    drink = Product(name_ku='Cola', name_en='Smoke cola', price=1000, stock=50, category_id=hidden_cat.id)
+    db.session.add_all([racket, drink])
+    db.session.commit()
+    racket_id, drink_id = racket.id, drink.id
+with app.test_client() as c:
+    c.get('/set-language/en')
+    page = c.get('/store/').data
+    expect(b'Smoke racket' in page and b'Smoke cola' not in page, '[store] list hides products of a hidden category')
+    check(c, f'/store/product/{racket_id}', label='[store] ')
+    check(c, f'/store/product/{drink_id}', expect=(404,), label='[store hidden] ')
+    r = c.post('/store/cart/add', json={'product_id': racket_id, 'quantity': 3})
+    expect(r.status_code == 400, '[store] cannot add more than the stock')
+    r = c.post('/store/cart/add', json={'product_id': racket_id, 'quantity': 1})
+    expect((r.get_json() or {}).get('total_items') == 1, '[store] add to bag')
+    check(c, '/store/cart', label='[store] ')
+    checkout = c.get('/store/checkout').data
+    expect(b'7,000' in checkout, '[store] checkout shows the delivery fee from Admin > Website')
+    r = c.post('/store/place-order', data={'customer_name': 'Web Buyer', 'customer_phone': '07501112233',
+                                           'delivery_method': 'delivery', 'area': 'Malta', 'address': 'Street 1'})
+    loc = r.headers.get('Location', '')
+    expect(r.status_code == 302 and '/store/order-success/' in loc, '[store] order placed')
+    page = c.get(loc).data
+    expect(b'Web Buyer' not in page and b'07501112233' in page, '[store] order page for the buyer')
+    with app.app_context():
+        o = Order.query.filter_by(customer_name='Web Buyer').first()
+        expect(o is not None and o.total_price == 95000 + 7000, '[store] order total includes delivery')
+        expect(Product.query.get(racket_id).stock == 1, '[store] stock goes down')
+        order_id = o.id if o else 0
+with app.test_client() as c:
+    check(c, f'/store/order-success/{order_id}', expect=(404,), label='[store other visitor] ')
+for lang in ('ar', 'ku'):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        c.post('/store/cart/add', json={'product_id': racket_id, 'quantity': 1})
+        for url in ('/store/', f'/store/product/{racket_id}', '/store/cart', '/store/checkout'):
+            r = check(c, url, label=f'[store {lang}] ')
+            expect(b'ws_' not in r.data, f'[store {lang}] {url} has no untranslated keys')
 
 shutil.rmtree(tmp, ignore_errors=True)
 print('\n%d failure(s)' % len(failures))

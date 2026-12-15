@@ -2,6 +2,45 @@
 (function () {
   'use strict';
   document.documentElement.classList.remove('no-js');
+
+  // Home video: none at all for reduced motion; paused while scrolled out of view.
+  var video = document.querySelector('[data-ws-video]');
+  if (video) {
+    var conn = navigator.connection || {};
+    var slow = conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '');
+    if (slow || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      video.remove();
+    } else {
+      // Loop only the chosen part (Admin > Website > Photos & video): jump back to the start at the end.
+      var start = parseFloat(video.getAttribute('data-start')) || 0;
+      var end = parseFloat(video.getAttribute('data-end')) || 0;
+      if (start || end) {
+        var back = function () { video.currentTime = start; };
+        video.addEventListener('loadedmetadata', function () { if (start) back(); });
+        if (video.readyState >= 1 && start) back();
+        if (end) {
+          var watch = function () {
+            if (video.currentTime >= end - 0.04 || video.ended) back();
+          };
+          if ('requestVideoFrameCallback' in video) {
+            var frame = function () { watch(); video.requestVideoFrameCallback(frame); };
+            video.requestVideoFrameCallback(frame);
+          } else {
+            video.addEventListener('timeupdate', watch);
+          }
+        }
+        video.addEventListener('ended', function () { back(); video.play(); });
+      }
+    }
+    if (video.isConnected && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { var p = video.play(); if (p && p.catch) p.catch(function () {}); } else { video.pause(); }
+        });
+      }).observe(video);
+    }
+  }
+
   var head = document.querySelector('.ws-head');
   var hasHero = !!document.querySelector('[data-ws-hero]');
   var lastY = window.scrollY, ticking = false;

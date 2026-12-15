@@ -167,7 +167,7 @@
         <div>
             <h2 class="mb-1">
                 <i class="fas fa-clock text-warning me-2"></i>
-                {% if current_lang == 'ku' %}حجزە هەڵپەسێردراوەکان{% elif current_lang == 'ar' %}الحجوزات المعلقة{% else %}Pending Bookings{% endif %}
+                {% if current_lang == 'ku' %}حجزێن چاڤەڕێ{% elif current_lang == 'ar' %}الحجوزات المعلقة{% else %}Pending Bookings{% endif %}
             </h2>
             <p class="text-muted mb-0">
                 {% if current_lang == 'ar' %}تواصل مع العملاء وقم بتأكيد الحجوزات{% else %}Contact customers and confirm bookings{% endif %}
@@ -209,7 +209,7 @@
                 {% if current_lang == 'ar' %}
                     ⚠️ هذا العميل طلب إلغاء حجزه — قرر قبول أو رفض الطلب
                 {% elif current_lang == 'ku' %}
-                    ⚠️ ئەم کڕیارە داوای هەڵوەشاندنەوەی حجزەکەی کردووە — بڕیار بدە
+                    ⚠️ ئەڤی کڕیاری داخوازا هەلوەشاندنا حجزا خۆ کرییە — بڕیارێ بدە
                 {% else %}
                     ⚠️ This customer requested to cancel — decide to approve or reject
                 {% endif %}
@@ -243,7 +243,7 @@
                             <span class="badge bg-dark">Tapane</span>
                         {% elif booking.source == 'website' %}
                             <span class="badge bg-primary">
-                                {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                                {% if current_lang == 'ku' %}مالپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
                             </span>
                         {% else %}
                             <span class="badge bg-secondary">{{ booking.source or '-' }}</span>
@@ -351,12 +351,12 @@
                         <!-- ✅ طلب إلغاء: قبول الإلغاء أو رفضه -->
                         <button class="btn btn-approve-cancel" onclick="approveCancelRequest({{ booking.id }}, '{{ booking.customer_name }}')">
                             <i class="fas fa-check me-2"></i>
-                            {% if current_lang == 'ar' %}✅ قبول الإلغاء{% elif current_lang == 'ku' %}✅ پەسەندکردنی هەڵوەشاندنەوە{% else %}✅ Approve Cancel{% endif %}
+                            {% if current_lang == 'ar' %}✅ قبول الإلغاء{% elif current_lang == 'ku' %}✅ پەسەندکرنا هەلوەشاندنێ{% else %}✅ Approve Cancel{% endif %}
                         </button>
 
                         <button class="btn btn-reject-cancel" onclick="rejectCancelRequest({{ booking.id }}, '{{ booking.customer_name }}')">
                             <i class="fas fa-undo me-2"></i>
-                            {% if current_lang == 'ar' %}↩️ رفض الإلغاء{% elif current_lang == 'ku' %}↩️ ڕەتکردنەوەی هەڵوەشاندنەوە{% else %}↩️ Reject Cancel{% endif %}
+                            {% if current_lang == 'ar' %}↩️ رفض الإلغاء{% elif current_lang == 'ku' %}↩️ ڕەتکرنا هەلوەشاندنێ{% else %}↩️ Reject Cancel{% endif %}
                         </button>
 
                         {% else %}

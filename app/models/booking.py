@@ -164,27 +164,27 @@ class Booking(db.Model):
         texts = {
             'pending': {
                 'ar': 'قيد الانتظار',
-                'ku': 'چاوەڕوانی',
+                'ku': 'چاڤەڕێ',
                 'en': 'Pending'
             },
             'pending_cancel': {
                 'ar': 'طلب إلغاء',
-                'ku': 'داواکاری هەڵوەشاندنەوە',
+                'ku': 'داخوازا هەلوەشاندنێ',
                 'en': 'Cancel Request'
             },
             'confirmed': {
                 'ar': 'مؤكد',
-                'ku': 'پشتڕاستکراوە',
+                'ku': 'پشتڕاستکری',
                 'en': 'Confirmed'
             },
             'completed': {
                 'ar': 'مكتمل',
-                'ku': 'تەواوبوو',
+                'ku': 'ب دوماهی هات',
                 'en': 'Completed'
             },
             'cancelled': {
                 'ar': 'ملغي',
-                'ku': 'هەڵوەشێندراوە',
+                'ku': 'هەلوەشاندی',
                 'en': 'Cancelled'
             }
         }

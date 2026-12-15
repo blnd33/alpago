@@ -32,7 +32,7 @@
                     <h6>{{ booking.customer_email or '-' }}</h6>
                 </div>
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</p>
+                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ڕەوش{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</p>
                     <h6>
                         {% if booking.status == 'pending' %}
                             <span class="badge badge-pending">{{ t('pending') }}</span>
@@ -101,7 +101,7 @@
                 <div class="col-12"><hr></div>
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}سەرچاوە{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}</p>
+                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ژێدەر{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}</p>
                     <h6>
                         {% if booking.source == 'tapane' %}
                             <span class="badge bg-dark">Tapane</span>
@@ -109,7 +109,7 @@
                             <span class="badge bg-secondary">{{ t('source_admin') }}</span>
                         {% else %}
                             <span class="badge bg-primary">
-                                {% if current_lang == 'ku' %}وێبسایت{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                                {% if current_lang == 'ku' %}مالپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
                             </span>
                         {% endif %}
                     </h6>
@@ -125,12 +125,12 @@
                 {% endif %}
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ژمارەی دەرەکی{% elif current_lang == 'ar' %}المعرف الخارجي{% else %}External Booking ID{% endif %}</p>
+                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ژمارا دەرەکی{% elif current_lang == 'ar' %}المعرف الخارجي{% else %}External Booking ID{% endif %}</p>
                     <h6>{{ booking.external_booking_id or '-' }}</h6>
                 </div>
 
                 <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}دۆخی Tapane{% elif current_lang == 'ar' %}حالة Tapane{% else %}Tapane Status{% endif %}</p>
+                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ڕەوشا Tapane{% elif current_lang == 'ar' %}حالة Tapane{% else %}Tapane Status{% endif %}</p>
                     <h6>{{ booking.external_status or '-' }}</h6>
                 </div>
 
@@ -187,7 +187,7 @@
             {% elif booking.status == 'confirmed' %}
             <button class="btn btn-info w-100 mb-2" id="btn-complete">
                 <i class="fas fa-check-double me-2"></i>
-                {% if current_lang == 'ku' %}تەواوکردن{% elif current_lang == 'ar' %}إكمال{% else %}Complete{% endif %}
+                {% if current_lang == 'ku' %}تەمامکرن{% elif current_lang == 'ar' %}إكمال{% else %}Complete{% endif %}
             </button>
             <button class="btn btn-danger w-100 mb-2" id="btn-cancel">
                 <i class="fas fa-times me-2"></i>{{ t('cancel') }}
@@ -208,7 +208,7 @@
                 {{ t('notes') }}
             </h5>
             <textarea class="form-control" rows="4" id="booking-notes"
-                      placeholder="{% if current_lang == 'ku' %}تێبینی زیادبکە...{% elif current_lang == 'ar' %}أضف ملاحظة...{% else %}Add notes...{% endif %}">{{ booking.notes or '' }}</textarea>
+                      placeholder="{% if current_lang == 'ku' %}تێبینیەکێ زێدە بکە...{% elif current_lang == 'ar' %}أضف ملاحظة...{% else %}Add notes...{% endif %}">{{ booking.notes or '' }}</textarea>
             <button class="btn btn-outline-primary w-100 mt-2" id="btn-save-notes">
                 <i class="fas fa-save me-2"></i>{{ t('save') }}
             </button>
@@ -216,7 +216,7 @@
 
         <!-- Created At -->
         <div class="table-card mt-4">
-            <p class="text-muted mb-1">{% if current_lang == 'ku' %}دروستکراوە لە{% elif current_lang == 'ar' %}تم الإنشاء في{% else %}Created at{% endif %}</p>
+            <p class="text-muted mb-1">{% if current_lang == 'ku' %}هاتییە چێکرن ل{% elif current_lang == 'ar' %}تم الإنشاء في{% else %}Created at{% endif %}</p>
             <h6>{{ booking.created_at|clock('%Y-%m-%d') if booking.created_at else '-' }}</h6>
         </div>
     </div>

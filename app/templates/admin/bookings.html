@@ -8,7 +8,7 @@
     <div>
         <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
         <h1>{{ t('all_bookings') }}</h1>
-        <p>{% if current_lang == 'ku' %}هەمی حجزێن ماڵپەڕ و POS{% elif current_lang == 'ar' %}كل حجوزات الموقع{% else %}Every booking from the website{% if modules.tapane %} and Tapane{% endif %}. Filter by day, court or status.{% endif %}</p>
+        <p>{% if current_lang == 'ku' %}هەمی حجزێن مالپەڕی و POS{% elif current_lang == 'ar' %}كل حجوزات الموقع{% else %}Every booking from the website{% if modules.tapane %} and Tapane{% endif %}. Filter by day, court or status.{% endif %}</p>
     </div>
     {% if modules.tapane %}
     <div class="alp-page-head__actions">
@@ -21,13 +21,13 @@
     <div class="row g-3 mb-4">
         <div class="col-md-2">
             <label class="form-label">
-                {% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}
+                {% if current_lang == 'ku' %}ڕەوش{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}
             </label>
             <select id="filter-status" class="form-select">
                 <option value="all" {% if not current_status or current_status == 'all' %}selected{% endif %}>{{ t('all') }}</option>
                 <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>{{ t('pending') }}</option>
                 <option value="pending_cancel" {% if current_status == 'pending_cancel' %}selected{% endif %}>
-                    {% if current_lang == 'ku' %}داواکاری هەڵوەشاندنەوە{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+                    {% if current_lang == 'ku' %}داخوازا هەلوەشاندنێ{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
                 </option>
                 <option value="confirmed" {% if current_status == 'confirmed' %}selected{% endif %}>{{ t('confirmed') }}</option>
                 <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{{ t('completed') }}</option>
@@ -49,12 +49,12 @@
 
         <div class="col-md-2">
             <label class="form-label">
-                {% if current_lang == 'ku' %}سەرچاوە{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}
+                {% if current_lang == 'ku' %}ژێدەر{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}
             </label>
             <select id="filter-source" class="form-select">
                 <option value="all" {% if not current_source or current_source == 'all' %}selected{% endif %}>{{ t('all') }}</option>
                 <option value="website" {% if current_source == 'website' %}selected{% endif %}>
-                    {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                    {% if current_lang == 'ku' %}مالپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
                 </option>
                 <option value="tapane" {% if current_source == 'tapane' %}selected{% endif %}>Tapane</option>
             </select>
@@ -69,7 +69,7 @@
             <label class="form-label">{{ t('search') }}</label>
             <input type="text" id="filter-search" class="form-control"
                    value="{{ current_q or '' }}"
-                   placeholder="{% if current_lang == 'ku' %}ناو یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
+                   placeholder="{% if current_lang == 'ku' %}ناڤ یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
         </div>
     </div>
 
@@ -84,9 +84,9 @@
                     <th>{{ t('select_stadium') }}</th>
                     <th>{{ t('select_date') }}</th>
                     <th>{{ t('select_time') }}</th>
-                    <th>{% if current_lang == 'ku' %}سەرچاوە{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}ژێدەر{% elif current_lang == 'ar' %}المصدر{% else %}Source{% endif %}</th>
                     <th>{{ t('total') }}</th>
-                    <th>{% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}ڕەوش{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
                     <th>{{ t('actions') }}</th>
                 </tr>
             </thead>
@@ -116,7 +116,7 @@
                                 <span class="badge bg-dark">Tapane</span>
                             {% elif booking.source == 'website' %}
                                 <span class="badge bg-primary">
-                                    {% if current_lang == 'ku' %}ماڵپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
+                                    {% if current_lang == 'ku' %}مالپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
                                 </span>
                             {% else %}
                                 <span class="badge bg-secondary">{{ booking.source or '-' }}</span>
@@ -130,7 +130,7 @@
                                 <span class="badge badge-pending">{{ t('pending') }}</span>
                             {% elif booking.status == 'pending_cancel' %}
                                 <span class="badge bg-warning text-dark">
-                                    {% if current_lang == 'ku' %}داواکاری هەڵوەشاندنەوە{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
+                                    {% if current_lang == 'ku' %}داخوازا هەلوەشاندنێ{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
                                 </span>
                             {% elif booking.status == 'confirmed' %}
                                 <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
@@ -174,12 +174,12 @@
                                 {% if booking.status == 'pending_cancel' %}
                                 <button type="button" class="btn btn-outline-danger"
                                         onclick="approveCancelRequest({{ booking.id }}, this); return false;"
-                                        title="{% if current_lang == 'ku' %}پەسەندکردنی هەڵوەشاندنەوە{% elif current_lang == 'ar' %}قبول الإلغاء{% else %}Approve Cancel{% endif %}">
+                                        title="{% if current_lang == 'ku' %}پەسەندکرنا هەلوەشاندنێ{% elif current_lang == 'ar' %}قبول الإلغاء{% else %}Approve Cancel{% endif %}">
                                     <i class="fas fa-times-circle"></i>
                                 </button>
                                 <button type="button" class="btn btn-outline-success"
                                         onclick="rejectCancelRequest({{ booking.id }}, this); return false;"
-                                        title="{% if current_lang == 'ku' %}ڕەتکردنەوەی هەڵوەشاندنەوە{% elif current_lang == 'ar' %}رفض الإلغاء{% else %}Reject Cancel{% endif %}">
+                                        title="{% if current_lang == 'ku' %}ڕەتکرنا هەلوەشاندنێ{% elif current_lang == 'ar' %}رفض الإلغاء{% else %}Reject Cancel{% endif %}">
                                     <i class="fas fa-undo"></i>
                                 </button>
                                 {% endif %}

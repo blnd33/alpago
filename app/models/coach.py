@@ -82,7 +82,7 @@ class Coach(db.Model):
             },
             self.STATUS_COMING_SOON: {
                 'ar': 'قريباً',
-                'ku': 'بەمزووانە',
+                'ku': 'ب زوویی',
                 'en': 'Coming Soon'
             }
         }

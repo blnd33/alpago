@@ -168,7 +168,7 @@ class CardTransaction(db.Model):
     booking_id = db.Column(db.Integer, db.ForeignKey('booking.id', ondelete='SET NULL'), nullable=True)
     note = db.Column(db.String(300))
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.now, index=True)   # local time, like POS payments (reports group by local day)
 
     user = db.relationship('User')
 

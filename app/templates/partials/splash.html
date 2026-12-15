@@ -3,7 +3,7 @@
 <div class="alp-splash" id="alpSplash" role="presentation" aria-hidden="true">
   <div class="alp-splash__mark">{% include 'partials/wordmark.html' %}</div>
   <div class="alp-splash__line"></div>
-  <div class="alp-splash__tag">{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}</div>
+  <div class="alp-splash__tag">{{ t('ws_hero_title') }}</div>
   <button type="button" class="alp-splash__skip" tabindex="-1">Tap to enter</button>
 </div>
 <script>

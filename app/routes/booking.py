@@ -436,7 +436,7 @@ def create_booking():
             'success': True,
             'message': 'تم استلام حجزك بنجاح! سيتواصل معك فريقنا قريباً للتأكيد',
             'message_en': 'Your booking has been received! Our team will contact you shortly to confirm.',
-            'message_ku': 'حجزەکەت وەرگیرا! تیمەکەمان بەزووی پەیوەندیت پێوە دەکات بۆ پشتڕاستکردنەوە.',
+            'message_ku': 'حجزا تە هاتە وەرگرتن! تیما مە دێ ب زوویی پەیوەندیێ ب تە کەت بۆ پشتڕاستکرنێ.',
             'booking_id': new_booking.id,
             'booking_code': new_booking.booking_code,
             'confirmation_url': url_for('booking.confirmation', booking_id=new_booking.id, code=new_booking.booking_code),

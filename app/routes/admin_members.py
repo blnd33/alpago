@@ -94,7 +94,7 @@ def members():
     rows = query.order_by(Member.joined_at.desc()).all()
     if status in ('active', 'frozen', 'expired'):
         rows = [m for m in rows if m.display_status == status]
-    month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)   # created_at is local time
     month = CardTransaction.query.filter(CardTransaction.created_at >= month_start)
     stats = {
         'members': Member.query.count(),

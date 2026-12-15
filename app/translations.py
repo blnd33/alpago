@@ -190,7 +190,7 @@ TRANSLATIONS = {
     'ku': {
         # Site Info - Badini Dialect
         'site_name': 'ئەلپاگۆ',
-        'best_courts': 'باشترین یاریگەهێن پادڵێ ل دهۆکێ ب ستانداردێن جیهانی',
+        'best_courts': 'باشترین یاریگەهێن پادلێ ل دهۆکێ ب ستانداردێن جیهانی',
         'all_rights': 'هەمی ماف هاتینە پاراستن',
 
         # Navigation
@@ -198,7 +198,7 @@ TRANSLATIONS = {
         'booking': 'حجزکرن',
         'store': 'دوکان',
         'admin': 'رێڤەبەر',
-        'login': 'چوونە ژوور',
+        'login': 'چوونا ژوورێ',
         'logout': 'دەرکەفتن',
         'contact_us': 'پەیوەندی',
         'quick_links': 'لینکێن ب لەز',
@@ -221,11 +221,11 @@ TRANSLATIONS = {
         'select_date': 'روژێ دیار بکە',
         'select_time': 'دەمێ دیار بکە',
         'select_stadium': 'یاریگەهێ دیار بکە',
-        'duration': 'ماوە',
+        'duration': 'دەم',
         'hour': 'کاتژمێر',
         'hours': 'کاتژمێر',
-        'price': 'نرخ',
-        'total': 'کۆی گشتی',
+        'price': 'بها',
+        'total': 'کۆما گشتی',
         'discount': 'داشکاندن',
         'customer_name': 'ناڤێ کڕیار',
         'customer_phone': 'ژمارا تەلەفۆنێ',
@@ -251,7 +251,7 @@ TRANSLATIONS = {
         'quantity': 'چەنداتی',
 
         # Pricing
-        'pricing': 'بها (نرخ)',
+        'pricing': 'بها',
         'normal_price': 'بهایێ ئاسایی',
         'discount_price': 'بهایێ داشکاندنێ',
         'discount_25': 'داشکاندن ٢٥٪',
@@ -263,7 +263,7 @@ TRANSLATIONS = {
         'filter': 'پالافتن',
         'sort': 'رێزبەندی',
         'submit': 'ناردن',
-        'cancel': 'پەشێمانبوون',
+        'cancel': 'هەلوەشاندن',
         'save': 'پاراستن',
         'delete': 'ژێبرن',
         'edit': 'دەستکاری',

@@ -1,2 +1,31 @@
-{# Placeholder until the store and gaming pages are designed. #}
-{% extends 'public/soon.html' %}
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_order_label') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block page %}
+<main id="main">
+  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(32px, 6vw, 80px))">
+    <div class="ws-ticket">
+      <div class="ws-ticket__top">
+        <span class="ws-label">{{ t('ws_order_label') }}</span>
+        <h1 class="ws-display ws-h2">{{ t('ws_order_title') }}</h1>
+        <p class="ws-lead" style="margin: 0 auto">{{ t('ws_order_body').replace('{phone}', order.customer_phone) }}</p>
+      </div>
+      <div class="ws-ticket__body">
+        <dl>
+          <dt>{{ t('ws_order_number') }}</dt><dd class="ws-num"><strong>#{{ order.id }}</strong></dd>
+          {% for it in order.items %}
+          <dt>{{ it.product.get_name(current_lang) if it.product else '—' }} × <span class="ws-num">{{ it.quantity }}</span></dt><dd class="ws-num">{{ (it.price * it.quantity)|iqd }}</dd>
+          {% endfor %}
+          <dt>{{ t('ws_checkout_how') }}</dt><dd>{{ t('ws_checkout_delivery') if order.is_delivery else t('ws_checkout_pickup') }}</dd>
+          <dt>{{ t('ws_total') }}</dt><dd class="ws-num"><strong>{{ order.total_price|int|iqd }}</strong></dd>
+        </dl>
+        <div class="ws-actions" style="justify-content: center">
+          {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_order_wa_text') ~ ' #' ~ order.id)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+          <a class="ws-link" href="{{ url_for('store.products') }}">{{ t('ws_store_back') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

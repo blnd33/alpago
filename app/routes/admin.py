@@ -1106,7 +1106,7 @@ def add_product_api():
         barcode_input = (request.form.get('barcode') or '').strip() or None
 
         if not name_ku or not price:
-            return jsonify({'success': False, 'message': _tr('ناو و نرخ پێویستن / الاسم والسعر مطلوبان')}), 400
+            return jsonify({'success': False, 'message': _tr('ناڤ و بها پێدڤینە / الاسم والسعر مطلوبان')}), 400
         try:
             cost_price_int = int(str(cost_price).replace(',', '').strip() or 0)
         except (ValueError, TypeError):
@@ -1158,7 +1158,7 @@ def add_product_api():
             except Exception as e:
                 print("❌ Print error:", e)
 
-        return jsonify({'success': True, 'message': _tr('بەرهەم بە سەرکەوتوویی زیادکرا / تمت إضافة المنتج بنجاح'),
+        return jsonify({'success': True, 'message': _tr('بەرهەم ب سەرکەفتیانە هاتە زێدەکرن / تمت إضافة المنتج بنجاح'),
             'product': {'id': product.id, 'name_ku': product.name_ku, 'name_ar': product.name_ar,
                 'name_en': product.name_en, 'barcode': product.barcode, 'cost_price': product.cost_price,
                 'price': product.price, 'stock': product.stock, 'category_id': product.category_id,
@@ -1167,7 +1167,7 @@ def add_product_api():
     except Exception as e:
         db.session.rollback()
         print("❌ add_product_api ERROR:", str(e))
-        return jsonify({'success': False, 'message': _tr('هەڵە / خطأ: {p0}', p0=str(e))}), 500
+        return jsonify({'success': False, 'message': _tr('خەلەتی / خطأ: {p0}', p0=str(e))}), 500
 
 
 @admin_bp.route('/products/add', methods=['POST'])
@@ -1219,17 +1219,17 @@ def add_product():
             try:
                 success, message = XPrinterService.print_barcode_label(product.id, product.name_ku or 'Product', product.price, product.barcode)
                 if not success:
-                    flash(_tr('زیادکرا بەڵام چاپکردن سەرکەوتوو نەبوو: {p0}', p0=message), 'warning')
+                    flash(_tr('هاتە زێدەکرن بەلێ چاپکرن سەرنەکەفت: {p0}', p0=message), 'warning')
                 else:
-                    flash(_tr('بەرهەم زیادکرا و لێبڵ چاپکرا!'), 'success')
+                    flash(_tr('بەرهەم هاتە زێدەکرن و لێبل هاتە چاپکرن!'), 'success')
             except Exception:
-                flash(_tr('بەرهەم زیادکرا بەڵام چاپکردن سەرکەوتوو نەبوو'), 'warning')
+                flash(_tr('بەرهەم هاتە زێدەکرن بەلێ چاپکرن سەرنەکەفت'), 'warning')
         else:
-            flash(_tr('بەرهەم بە سەرکەوتوویی زیادکرا!'), 'success')
+            flash(_tr('بەرهەم ب سەرکەفتیانە هاتە زێدەکرن!'), 'success')
         return redirect(url_for('admin.manage_products'))
     except Exception as e:
         db.session.rollback()
-        flash(_tr('هەڵە: {p0}', p0=str(e)), 'danger')
+        flash(_tr('خەلەتی: {p0}', p0=str(e)), 'danger')
         return redirect(url_for('admin.manage_products'))
 
 
@@ -1463,10 +1463,10 @@ def add_category():
     data = request.get_json() or {}
     name_ku = (data.get('name_ku') or '').strip()
     if not name_ku:
-        return jsonify({'success': False, 'message': _tr('ناوی پۆل (کوردی) پێویستە')}), 400
+        return jsonify({'success': False, 'message': _tr('ناڤێ پۆلێ (کوردی) پێدڤییە')}), 400
     existing = Category.query.filter(func.lower(func.trim(Category.name_ku)) == name_ku.lower()).first()
     if existing:
-        return jsonify({'success': False, 'message': _tr('ئەم پۆلە پێشتر تۆمارکراوە')}), 409
+        return jsonify({'success': False, 'message': _tr('ئەڤ پۆلە بەری نوکە هاتییە تۆمارکرن')}), 409
     try:
         category = Category(name_ku=data.get('name_ku'), name_ar=data.get('name_ar') or None,
             name_en=data.get('name_en') or None, description_ku=data.get('description_ku') or None,
@@ -1479,7 +1479,7 @@ def add_category():
                 title="Added category", note=f"{category.name_ku or category.name_ar or category.name_en}", payment_method="store")
         except Exception as e:
             print("❌ Activity log error:", e)
-        return jsonify({'success': True, 'message': _tr('پۆل بە سەرکەوتوویی زیاد کرا'),
+        return jsonify({'success': True, 'message': _tr('پۆل ب سەرکەفتیانە هاتە زێدەکرن'),
             'category_id': category.id, 'category': category.to_dict()}), 201
     except Exception as e:
         db.session.rollback()

@@ -1,2 +1,86 @@
-{# Placeholder until the store and gaming pages are designed. #}
-{% extends 'public/soon.html' %}
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_checkout_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_store_label') }}</span>
+    <h1 class="ws-display ws-h2">{{ t('ws_checkout_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_checkout_lead') }}</p>
+  </header>
+  {% include 'partials/flashes.html' %}
+
+  <section class="ws-section" style="padding-top: 0">
+    {% if cart_items %}
+    <form class="bk" method="post" action="{{ url_for('store.place_order') }}" id="stCheckout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <div class="bk-step">
+          <h2 class="bk-step__h"><span>01</span>{{ t('ws_checkout_you') }}</h2>
+          <div class="bk-fields">
+            <div class="bk-field"><label for="cName">{{ t('ws_checkout_name') }}</label><input id="cName" name="customer_name" autocomplete="name" required maxlength="100"></div>
+            <div class="bk-field"><label for="cPhone">{{ t('ws_checkout_phone') }}</label><input id="cPhone" name="customer_phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required maxlength="20"></div>
+            <div class="bk-field is-wide"><label for="cEmail">{{ t('ws_checkout_email') }}</label><input id="cEmail" name="customer_email" type="email" autocomplete="email" dir="ltr" maxlength="100"></div>
+          </div>
+        </div>
+        <div class="bk-step">
+          <h2 class="bk-step__h"><span>02</span>{{ t('ws_checkout_how') }}</h2>
+          <div class="st-choice">
+            <label><input type="radio" name="delivery_method" value="pickup" checked>
+              <span><strong>{{ t('ws_checkout_pickup') }}</strong><small>{{ t('ws_checkout_pickup_sub') }}</small></span></label>
+            <label><input type="radio" name="delivery_method" value="delivery">
+              <span><strong>{{ t('ws_checkout_delivery') }}</strong><small>{{ t('ws_checkout_delivery_sub').replace('{fee}', delivery_fee|iqd) }}</small></span></label>
+          </div>
+          <div class="bk-fields" id="stAddress" hidden style="margin-top: 16px">
+            <div class="bk-field"><label for="cArea">{{ t('ws_checkout_area') }}</label><input id="cArea" name="area" autocomplete="address-level2" maxlength="100"></div>
+            <div class="bk-field"><label for="cAddr">{{ t('ws_checkout_address') }}</label><input id="cAddr" name="address" autocomplete="street-address"></div>
+          </div>
+          <div class="bk-fields" style="margin-top: 16px">
+            <div class="bk-field is-wide"><label for="cNotes">{{ t('ws_checkout_notes') }}</label><textarea id="cNotes" name="notes" rows="3"></textarea></div>
+          </div>
+        </div>
+      </div>
+      <aside class="bk-summary">
+        <h2>{{ t('ws_cart_title') }}</h2>
+        <ul class="st-mini">
+          {% for it in cart_items %}<li><span>{{ it.product.get_name(current_lang) }} × <span class="ws-num">{{ it.quantity }}</span></span><span class="ws-num">{{ it.subtotal|iqd }}</span></li>{% endfor %}
+          <li id="stFeeRow" hidden><span>{{ t('ws_delivery_fee') }}</span><span class="ws-num">{{ delivery_fee|iqd }}</span></li>
+        </ul>
+        <div class="bk-total">
+          <small>{{ t('ws_total') }}</small>
+          <strong class="ws-num" id="stTotal" data-pickup="{{ total|iqd }}" data-delivery="{{ (total + delivery_fee)|iqd }}">{{ total|iqd }}</strong>
+        </div>
+        <button class="ws-btn ws-btn--block" type="submit">{{ t('ws_checkout_place') }}</button>
+        <p class="bk-fine">{{ t('ws_checkout_lead') }}</p>
+      </aside>
+    </form>
+    {% else %}
+    <div class="ws-wrap">
+      <div class="st-empty">
+        <h2 class="ws-display ws-h3">{{ t('ws_cart_empty') }}</h2>
+        <div class="ws-actions" style="justify-content: center"><a class="ws-btn" href="{{ url_for('store.products') }}">{{ t('ws_nav_store') }}</a></div>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var form = document.getElementById('stCheckout');
+  if (!form) return;
+  var box = document.getElementById('stAddress'), fee = document.getElementById('stFeeRow'), total = document.getElementById('stTotal');
+  function sync() {
+    var delivery = form.delivery_method.value === 'delivery';
+    box.hidden = !delivery; fee.hidden = !delivery;
+    form.area.required = delivery; form.address.required = delivery;
+    total.textContent = delivery ? total.dataset.delivery : total.dataset.pickup;
+  }
+  form.addEventListener('change', sync); sync();
+  form.addEventListener('submit', function () { form.querySelector('[type=submit]').disabled = true; });
+})();
+</script>
+{% endblock %}

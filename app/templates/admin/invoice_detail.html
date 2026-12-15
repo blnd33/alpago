@@ -224,7 +224,7 @@
         <div class="inv-sub">
           {{ session.created_at|clock('%Y-%m-%d') }} · {{ session.get_location_name() }}
           {% if session.has_returns %}
-            · <span style="color:var(--alp-kummel);">{{ tr('has returns','فيها إرجاع','گەڕاندنەوەی هەیە') }}</span>
+            · <span style="color:var(--alp-kummel);">{{ tr('has returns','فيها إرجاع','زڤڕاندن هەیە') }}</span>
           {% endif %}
         </div>
       </div>
@@ -232,7 +232,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <a href="{{ url_for('admin.invoices', **back_args) }}" class="btn btn-sm btn-outline-light">
         <i class="fas fa-arrow-{% if is_rtl %}right{% else %}left{% endif %} me-1"></i>
-        {{ tr('Back','رجوع','گەڕانەوە') }}
+        {{ tr('Back','رجوع','زڤڕین') }}
       </a>
       <a href="{{ url_for('pos.receipt', session_id=session.id, back='invoices') }}"
          target="_blank" class="btn btn-sm btn-warning">
@@ -258,9 +258,9 @@
           <div class="meta-val">
             {% if session.payment_method == 'cash' %}<span class="bdg cash"><i class="fas fa-money-bill-wave"></i> {{ tr('Cash','نقدي','نەقد') }}</span>
             {% elif session.payment_method == 'card' %}<span class="bdg card"><i class="fas fa-credit-card"></i> {{ tr('Card','بطاقة','کارت') }}</span>
-            {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','قەرز') }}</span>
+            {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','دەین') }}</span>
             {% elif session.payment_method == 'split' %}<span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
-            {% elif session.payment_method == 'credit' %}<span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','باڵانسا کارتێ') }}</span>
+            {% elif session.payment_method == 'credit' %}<span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','بالانسا کارتێ') }}</span>
               {% for p in session.payment_parts() %}<div class="small" style="margin-top:4px">{{ p.payer }} · {{ tr('Cash','نقدي','نەقد') if p.method == 'cash' else tr('Card','بطاقة','کارت') }} · <bdi>{{ p.amount|iqd }}</bdi></div>{% endfor %}
             {% else %}—{% endif %}
           </div>
@@ -278,23 +278,23 @@
         </div>
         {% endif %}
         <div class="meta-item">
-          <div class="meta-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆی سەرەتایی') }}</div>
+          <div class="meta-lbl">{{ tr('Original total','الإجمالي الأصلي','کۆما سەرەتایی') }}</div>
           <div class="meta-val mono">{{ '{:,.0f}'.format(session.total_amount or 0) }} IQD</div>
         </div>
         {% if refunded > 0 %}
         <div class="meta-item">
-          <div class="meta-lbl">{{ tr('Refunded','المُرجع','گەڕێندراوە') }}</div>
+          <div class="meta-lbl">{{ tr('Refunded','المُرجع','هاتییە زڤڕاندن') }}</div>
           <div class="meta-val mono" style="color:var(--red);">-{{ '{:,.0f}'.format(refunded) }} IQD</div>
         </div>
         {% endif %}
         {% if exchanged > 0 %}
         <div class="meta-item">
-          <div class="meta-lbl">{{ tr('Exchange','الاستبدال','ئاڵوگۆڕ') }}</div>
+          <div class="meta-lbl">{{ tr('Exchange','الاستبدال','گوهۆڕین') }}</div>
           <div class="meta-val mono" style="color:var(--purple);">+{{ '{:,.0f}'.format(exchanged) }} IQD</div>
         </div>
         {% endif %}
         <div class="meta-item" style="background:rgba(110, 127, 92, .07); border-color:rgba(110, 127, 92, .25);">
-          <div class="meta-lbl">{{ tr('Current net','الصافي الحالي','پاکی ئێستا') }}</div>
+          <div class="meta-lbl">{{ tr('Current net','الصافي الحالي','سافیێ نوکە') }}</div>
           <div class="meta-val mono" style="color:var(--green);">{{ '{:,.0f}'.format(net_now) }} IQD</div>
         </div>
       </div>
@@ -304,11 +304,11 @@
         <i class="fas fa-circle-info me-1"></i>
         {{ tr('This invoice had a discount, so each returned item is refunded at',
               'هذه الفاتورة فيها خصم، لذلك يُحسب الإرجاع بنسبة',
-              'ئەم پسووڵەیە داشکاندنی هەبوو، بۆیە گەڕاندنەوە بە ڕێژەی') }}
+              'ئەڤێ پسوولێ داشکاندن هەبوو، لەوما هەر تشتەکێ دزڤڕیت ب ڕێژا') }}
         <strong>{{ '%.0f' % (factor * 100) }}%</strong>
         {{ tr('of its original price (fair discount share).',
               'من سعره الأصلي (توزيع عادل للخصم).',
-              'نرخی سەرەتایی دەژمێردرێت.') }}
+              'ژ بهایێ وی یێ سەرەتایی دهێتە زڤڕاندن.') }}
       </div>
       {% endif %}
     </div>
@@ -317,7 +317,7 @@
   {% if not can_return %}
   <div class="alert alert-danger">
     <i class="fas fa-triangle-exclamation me-1"></i>
-    {{ tr('Returns are only allowed on paid invoices.','الإرجاع متاح فقط للفواتير المدفوعة.','تەنها پسووڵەی پارەدراو دەگەڕێتەوە.') }}
+    {{ tr('Returns are only allowed on paid invoices.','الإرجاع متاح فقط للفواتير المدفوعة.','تنێ پسوولێن پارەدایی دهێنە زڤڕاندن.') }}
   </div>
   {% endif %}
 
@@ -333,15 +333,15 @@
         <!-- Items -->
         <div class="card-b">
           <div class="card-b-head">
-            <div><i class="fas fa-box lead"></i>{{ tr('Invoice items','منتجات الفاتورة','بەرهەمەکانی پسووڵە') }}</div>
+            <div><i class="fas fa-box lead"></i>{{ tr('Invoice items','منتجات الفاتورة','بەرهەمێن پسوولێ') }}</div>
             {% if can_return and anything_returnable %}
             <div style="display:flex; gap:6px;">
               <button type="button" class="btn-all" onclick="returnAll()">
                 <i class="fas fa-rotate-left me-1"></i>
-                {{ tr('Return everything','إرجاع الكل','هەمووی بگەڕێنەوە') }}
+                {{ tr('Return everything','إرجاع الكل','هەمیان بزڤڕینە') }}
               </button>
               <button type="button" class="btn-reset" onclick="resetQty()">
-                <i class="fas fa-eraser me-1"></i> {{ tr('Reset','تصفير','سڕینەوە') }}
+                <i class="fas fa-eraser me-1"></i> {{ tr('Reset','تصفير','ژێبرن') }}
               </button>
             </div>
             {% endif %}
@@ -353,12 +353,12 @@
               <thead>
                 <tr>
                   <th>{{ tr('Product','المنتج','بەرهەم') }}</th>
-                  <th>{{ tr('Unit price','سعر الوحدة','نرخی دانە') }}</th>
-                  <th>{{ tr('Sold','المباع','فرۆشراو') }}</th>
-                  <th>{{ tr('Already returned','مُرجع سابقاً','پێشتر گەڕێندراوە') }}</th>
+                  <th>{{ tr('Unit price','سعر الوحدة','بهایێ دانێ') }}</th>
+                  <th>{{ tr('Sold','المباع','فرۆتی') }}</th>
+                  <th>{{ tr('Already returned','مُرجع سابقاً','بەری نوکە هاتییە زڤڕاندن') }}</th>
                   <th>{{ tr('Available','المتاح للإرجاع','بەردەست') }}</th>
-                  <th>{{ tr('Return qty','كمية الإرجاع','بڕی گەڕاندنەوە') }}</th>
-                  <th>{{ tr('Refund','قيمة الإرجاع','بڕی پارە') }}</th>
+                  <th>{{ tr('Return qty','كمية الإرجاع','بڕێ زڤڕاندنێ') }}</th>
+                  <th>{{ tr('Refund','قيمة الإرجاع','بڕێ پارەی') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -391,11 +391,11 @@
                              onchange="recalc()">
                       <label class="form-check-label" for="playCheck"
                              style="font-size:12px; font-weight: 500; cursor:pointer;">
-                        {{ tr('Refund play time','إرجاع وقت اللعب','گەڕاندنەوەی کاتی یاری') }}
+                        {{ tr('Refund play time','إرجاع وقت اللعب','زڤڕاندنا دەمێ یاریێ') }}
                       </label>
                     </div>
                     {% else %}
-                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('refunded','مُرجع','گەڕێندراوە') }}</span>
+                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('refunded','مُرجع','هاتییە زڤڕاندن') }}</span>
                     {% endif %}
                   </td>
                   <td>
@@ -410,7 +410,7 @@
                     {{ line.product.name_ku if line.product else '—' }}
                     {% if line.is_exchange %}
                       <span class="bdg exc" style="margin-{% if is_rtl %}right{% else %}left{% endif %}:6px;">
-                        <i class="fas fa-right-left"></i> {{ tr('exchange','استبدال','ئاڵوگۆڕ') }}
+                        <i class="fas fa-right-left"></i> {{ tr('exchange','استبدال','گوهۆڕین') }}
                       </span>
                     {% endif %}
                   </td>
@@ -436,7 +436,7 @@
                       <button type="button" class="qty-btn" onclick="stepQty({{ line.item.id }}, 1)">+</button>
                     </div>
                     {% else %}
-                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('fully returned','مُرجع بالكامل','تەواو گەڕێندراوە') }}</span>
+                      <span class="bdg done"><i class="fas fa-check"></i> {{ tr('fully returned','مُرجع بالكامل','ب تەمامی هاتییە زڤڕاندن') }}</span>
                     {% endif %}
                   </td>
                   <td>
@@ -449,7 +449,7 @@
           </div>
           {% else %}
           <div class="card-b-body">
-            <div class="muted">{{ tr('This invoice has no products (play time only).','لا توجد منتجات في هذه الفاتورة (وقت لعب فقط).','هیچ بەرهەمێک نییە.') }}</div>
+            <div class="muted">{{ tr('This invoice has no products (play time only).','لا توجد منتجات في هذه الفاتورة (وقت لعب فقط).','چ بەرهەم نینن.') }}</div>
           </div>
           {% endif %}
         </div>
@@ -458,20 +458,20 @@
         {% if can_return %}
         <div class="card-b">
           <div class="card-b-head">
-            <div><i class="fas fa-right-left lead"></i>{{ tr('Exchange — give replacement products','استبدال — إعطاء منتجات بديلة','ئاڵوگۆڕ — بەرهەمی جێگرەوە') }}</div>
-            <span class="muted">{{ tr('optional','اختياري','ئارەزوومەندانە') }}</span>
+            <div><i class="fas fa-right-left lead"></i>{{ tr('Exchange — give replacement products','استبدال — إعطاء منتجات بديلة','گوهۆڕین — بەرهەمێ جهگر') }}</div>
+            <span class="muted">{{ tr('optional','اختياري','ب دلێ خۆ') }}</span>
           </div>
           <div class="card-b-body">
             <div class="ex-row">
               <div class="ex-field">
                 <label>{{ tr('Product','المنتج','بەرهەم') }}</label>
                 <select class="ex-select" id="exProduct">
-                  <option value="">{{ tr('— choose a product —','— اختر منتجاً —','— بەرهەمێک هەڵبژێرە —') }}</option>
+                  <option value="">{{ tr('— choose a product —','— اختر منتجاً —','— بەرهەمەکێ هەلبژێرە —') }}</option>
                   {% for p in products %}
                   <option value="{{ p.id }}" data-price="{{ p.price or 0 }}"
                           data-name="{{ p.name_ku }}" data-stock="{{ p.stock if p.stock is not none else -1 }}">
                     {{ p.name_ku }} — {{ '{:,.0f}'.format(p.price or 0) }} IQD
-                    {%- if p.stock is not none %} ({{ tr('stock','مخزون','کۆگا') }}: {{ p.stock }}){% endif %}
+                    {%- if p.stock is not none %} ({{ tr('stock','مخزون','کۆگەه') }}: {{ p.stock }}){% endif %}
                   </option>
                   {% endfor %}
                 </select>
@@ -494,7 +494,7 @@
         {% if returns %}
         <div class="card-b">
           <div class="card-b-head">
-            <div><i class="fas fa-clock-rotate-left lead"></i>{{ tr('Return history','سجل الإرجاع','مێژووی گەڕاندنەوە') }}</div>
+            <div><i class="fas fa-clock-rotate-left lead"></i>{{ tr('Return history','سجل الإرجاع','دیرۆکا زڤڕاندنێ') }}</div>
           </div>
           <div class="card-b-body">
             {% for ret in returns %}
@@ -503,18 +503,18 @@
                 <div>
                   <strong style="font-size:13px;">
                     {% if ret.return_type == 'exchange' %}
-                      <i class="fas fa-right-left" style="color:var(--purple);"></i> {{ tr('Exchange','استبدال','ئاڵوگۆڕ') }}
+                      <i class="fas fa-right-left" style="color:var(--purple);"></i> {{ tr('Exchange','استبدال','گوهۆڕین') }}
                     {% elif ret.return_type == 'full' %}
-                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Full return','إرجاع كامل','گەڕاندنەوەی تەواو') }}
+                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Full return','إرجاع كامل','زڤڕاندنا تەمام') }}
                     {% else %}
-                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Partial return','إرجاع جزئي','گەڕاندنەوەی بەشی') }}
+                      <i class="fas fa-rotate-left" style="color:var(--red);"></i> {{ tr('Partial return','إرجاع جزئي','زڤڕاندنا بەشەکی') }}
                     {% endif %}
                   </strong>
                   <span class="hist-meta">
                     · {{ ret.created_at|clock('%Y-%m-%d') if ret.created_at else '' }}
                     {% if ret.user %} · {{ ret.user.username }}{% endif %}
                     {% if not ret.restocked %}
-                      · <span class="bdg warn">{{ tr('not restocked','لم تُرجع للمخزون','نەگەڕێندراوەتەوە کۆگا') }}</span>
+                      · <span class="bdg warn">{{ tr('not restocked','لم تُرجع للمخزون','نەهاتینە زڤڕاندن بۆ کۆگەهێ') }}</span>
                     {% endif %}
                   </span>
                 </div>
@@ -524,7 +524,7 @@
                   <span class="mono" style="color:var(--purple); font-weight: 500;">+{{ '{:,.0f}'.format(ret.exchange_amount) }}</span>
                   {% endif %}
                   {% if current_user.role == 'super_admin' %}
-                  <button type="button" class="btn-rm" title="{{ tr('Undo','تراجع','گەڕانەوە') }}"
+                  <button type="button" class="btn-rm" title="{{ tr('Undo','تراجع','زڤڕین') }}"
                           onclick="undoReturn({{ ret.id }})">
                     <i class="fas fa-arrow-rotate-left"></i>
                   </button>
@@ -568,67 +568,67 @@
         <div class="sum-card">
           <div style="font-size:13.5px; font-weight: 500; color:var(--alp-espresso); margin-bottom:8px;">
             <i class="fas fa-calculator" style="color:var(--ph);"></i>
-            {{ tr('Live calculation','الحساب المباشر','ژمێریاری ڕاستەوخۆ') }}
+            {{ tr('Live calculation','الحساب المباشر','هژمارتنا ڕاستەوخۆ') }}
           </div>
 
           <div class="sum-line">
-            <span class="sum-lbl">{{ tr('Current net','الصافي الحالي','پاکی ئێستا') }}</span>
+            <span class="sum-lbl">{{ tr('Current net','الصافي الحالي','سافیێ نوکە') }}</span>
             <span class="sum-val">{{ '{:,.0f}'.format(net_now) }}</span>
           </div>
           <div class="sum-line">
-            <span class="sum-lbl">{{ tr('Refund total','قيمة الإرجاع','کۆی گەڕاندنەوە') }}</span>
+            <span class="sum-lbl">{{ tr('Refund total','قيمة الإرجاع','کۆما زڤڕاندنێ') }}</span>
             <span class="sum-val red" id="sumRefund">0</span>
           </div>
           <div class="sum-line">
-            <span class="sum-lbl">{{ tr('Replacement items','قيمة منتجات الاستبدال','بەرهەمی جێگرەوە') }}</span>
+            <span class="sum-lbl">{{ tr('Replacement items','قيمة منتجات الاستبدال','بەرهەمێ جهگر') }}</span>
             <span class="sum-val purple" id="sumExchange">0</span>
           </div>
 
           <div class="sum-total">
-            <span class="sum-lbl">{{ tr('New invoice total','إجمالي الفاتورة الجديد','کۆی نوێی پسووڵە') }}</span>
+            <span class="sum-lbl">{{ tr('New invoice total','إجمالي الفاتورة الجديد','کۆما نوو یا پسوولێ') }}</span>
             <span class="sum-val" id="sumNet">{{ '{:,.0f}'.format(net_now) }}</span>
           </div>
 
           <div class="balance-box zero" id="balanceBox">
-            {{ tr('No money movement yet','لا يوجد فرق مالي بعد','هێشتا گۆڕانی پارە نییە') }}
+            {{ tr('No money movement yet','لا يوجد فرق مالي بعد','هێشتا چ گوهۆڕین د پارەی دا نینە') }}
           </div>
 
           <hr style="margin:16px 0;">
 
           <div style="margin-bottom:10px;">
-            <label class="form-lbl">{{ tr('Settlement method','طريقة التسوية','شێوازی پارەدان') }}</label>
+            <label class="form-lbl">{{ tr('Settlement method','طريقة التسوية','ڕێکا پارەدانێ') }}</label>
             <select name="refund_method" class="form-ctl">
               <option value="cash" {{ 'selected' if session.payment_method not in ('card', 'debt', 'credit') }}>{{ tr('Cash','نقدي','نەقد') }}</option>
               <option value="card" {{ 'selected' if session.payment_method == 'card' }}>{{ tr('Card','بطاقة','کارت') }}</option>
-              <option value="debt" {{ 'selected' if session.payment_method == 'debt' }}>{{ tr('Adjust debt','تعديل الدين','گۆڕینی قەرز') }}</option>
+              <option value="debt" {{ 'selected' if session.payment_method == 'debt' }}>{{ tr('Adjust debt','تعديل الدين','گوهۆڕینا دەینی') }}</option>
               {% if session.member_id %}
-              <option value="credit" {{ 'selected' if session.payment_method == 'credit' }}>{{ tr('Membership card credit','رصيد بطاقة العضوية','باڵانسا کارتا ئەندامیێ') }}</option>
+              <option value="credit" {{ 'selected' if session.payment_method == 'credit' }}>{{ tr('Membership card credit','رصيد بطاقة العضوية','بالانسا کارتا ئەندامیێ') }}</option>
               {% endif %}
             </select>
           </div>
 
           <div style="margin-bottom:10px;">
-            <label class="form-lbl">{{ tr('Reason (optional)','السبب (اختياري)','هۆکار (ئارەزوومەندانە)') }}</label>
+            <label class="form-lbl">{{ tr('Reason (optional)','السبب (اختياري)','ئەگەر (ب دلێ خۆ)') }}</label>
             <textarea name="reason" class="form-ctl" rows="2"
-                      placeholder="{{ tr('e.g. wrong item, customer changed mind…','مثال: منتج خاطئ، الزبون غيّر رأيه…','نموونە: بەرهەمی هەڵە…') }}"></textarea>
+                      placeholder="{{ tr('e.g. wrong item, customer changed mind…','مثال: منتج خاطئ، الزبون غيّر رأيه…','نموونە: بەرهەمێ خەلەت…') }}"></textarea>
           </div>
 
           <div class="form-check" style="margin-bottom:6px;">
             <input class="form-check-input" type="checkbox" name="restock" value="1" id="restock" checked>
             <label class="form-check-label" for="restock" style="font-size:12.5px; font-weight: 500;">
-              {{ tr('Put returned items back in stock','إرجاع المنتجات إلى المخزون','بەرهەمەکان بگەڕێنەوە کۆگا') }}
+              {{ tr('Put returned items back in stock','إرجاع المنتجات إلى المخزون','بەرهەمان بزڤڕینە کۆگەهێ') }}
             </label>
           </div>
 
           <button type="submit" class="btn-confirm" id="btnConfirm" disabled>
             <i class="fas fa-check-double"></i>
-            {{ tr('Confirm & print','تأكيد وطباعة','پەسەندکردن و چاپ') }}
+            {{ tr('Confirm & print','تأكيد وطباعة','پەسەندکرن و چاپ') }}
           </button>
 
           <div class="muted" style="text-align:center; margin-top:8px; font-size:11.5px;">
             {{ tr('The updated receipt prints automatically after confirming.',
                   'تُطبع الفاتورة المحدّثة تلقائياً بعد التأكيد.',
-                  'پسووڵەی نوێکراوە خۆکار چاپ دەبێت.') }}
+                  'پسوولا نووکری دێ ب خۆکاری هێتە چاپکرن.') }}
           </div>
         </div>
       </div>
@@ -712,7 +712,7 @@ function addExchange() {
   const newQty = (existing ? existing.quantity : 0) + qty;
 
   if (stock >= 0 && newQty > stock) {
-    alert('{{ tr("Not enough stock! Available: ","المخزون غير كافي! المتاح: ","کۆگا بەس نییە! بەردەست: ")|trim }}' + stock);
+    alert('{{ tr("Not enough stock! Available: ","المخزون غير كافي! المتاح: ","کۆگەه بەس نینە! بەردەست: ")|trim }}' + stock);
     return;
   }
 
@@ -744,7 +744,7 @@ function renderExchange() {
   if (!box) return;
 
   if (!exchangeCart.length) {
-    box.innerHTML = '<div class="muted">{{ tr("No replacement products added.","لم تُضف منتجات بديلة.","هیچ بەرهەمێکی جێگرەوە زیاد نەکراوە.") }}</div>';
+    box.innerHTML = '<div class="muted">{{ tr("No replacement products added.","لم تُضف منتجات بديلة.","چ بەرهەمێ جهگر نەهاتینە زێدەکرن.") }}</div>';
     return;
   }
 
@@ -752,7 +752,7 @@ function renderExchange() {
     '<th>{{ tr("Product","المنتج","بەرهەم") }}</th>' +
     '<th>{{ tr("Price","السعر","نرخ") }}</th>' +
     '<th>{{ tr("Qty","الكمية","بڕ") }}</th>' +
-    '<th>{{ tr("Total","الإجمالي","کۆ") }}</th>' +
+    '<th>{{ tr("Total","الإجمالي","کۆم") }}</th>' +
     '<th></th></tr></thead><tbody>';
 
   exchangeCart.forEach(it => {
@@ -825,18 +825,18 @@ function recalc() {
 
   if (returnedCount === 0 && !playBack && exchangeCart.length === 0) {
     box.classList.add('zero');
-    box.textContent = '{{ tr("No money movement yet","لا يوجد فرق مالي بعد","هێشتا گۆڕانی پارە نییە") }}';
+    box.textContent = '{{ tr("No money movement yet","لا يوجد فرق مالي بعد","هێشتا چ گوهۆڕین د پارەی دا نینە") }}';
   } else if (balance > 0) {
     box.classList.add('back');
     box.innerHTML = '<i class="fas fa-hand-holding-dollar"></i> ' +
-      '{{ tr("Give back to customer","يُعاد للزبون","بگەڕێنەوە بۆ کڕیار") }}: ' + fmt(balance) + ' IQD';
+      '{{ tr("Give back to customer","يُعاد للزبون","بزڤڕینە بۆ کڕیاری") }}: ' + fmt(balance) + ' IQD';
   } else if (balance < 0) {
     box.classList.add('owe');
     box.innerHTML = '<i class="fas fa-money-bill-transfer"></i> ' +
-      '{{ tr("Customer pays","على الزبون دفع","کڕیار دەدات") }}: ' + fmt(-balance) + ' IQD';
+      '{{ tr("Customer pays","على الزبون دفع","کڕیار ددەت") }}: ' + fmt(-balance) + ' IQD';
   } else {
     box.classList.add('zero');
-    box.textContent = '{{ tr("Even exchange — no money movement","استبدال متكافئ — لا يوجد فرق","ئاڵوگۆڕی یەکسان") }}';
+    box.textContent = '{{ tr("Even exchange — no money movement","استبدال متكافئ — لا يوجد فرق","گوهۆڕینا وەکهەڤ") }}';
   }
 
   document.getElementById('f_mode').value = everything ? 'full' : 'partial';
@@ -849,7 +849,7 @@ function recalc() {
 }
 
 async function undoReturn(returnId) {
-  if (!(await Alp.confirm('{{ tr("Undo this return? Stock and totals will be restored.","التراجع عن هذا الإرجاع؟ سيُعاد المخزون والمجاميع.","گەڕانەوە لەم کردارە؟") }}', { danger: true }))) return;
+  if (!(await Alp.confirm('{{ tr("Undo this return? Stock and totals will be restored.","التراجع عن هذا الإرجاع؟ سيُعاد المخزون والمجاميع.","ڤێ زڤڕاندنێ پاشڤە ببەی؟") }}', { danger: true }))) return;
   const form = document.getElementById('undoForm');
   form.action = UNDO_URL.replace('/0/undo', '/' + returnId + '/undo');
   form.submit();

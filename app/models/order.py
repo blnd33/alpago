@@ -30,7 +30,7 @@ class Order(db.Model):
     sheet_sent_at = db.Column(db.DateTime, nullable=True)
     sheet_last_error = db.Column(db.Text, nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)   # local time, like POS payments (reports group by local day)
 
     # Relationships
     items = db.relationship(

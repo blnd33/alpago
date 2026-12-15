@@ -156,7 +156,7 @@
         <div>
             <h2>
                 <i class="fas fa-times-circle text-danger me-2"></i>
-                {% if current_lang == 'ku' %}داواکارییەکانی هەڵوەشاندنەوە
+                {% if current_lang == 'ku' %}داخوازیێن هەلوەشاندنێ
                 {% elif current_lang == 'ar' %}طلبات الإلغاء
                 {% else %}Cancel Requests{% endif %}
                 {% if bookings %}
@@ -165,14 +165,14 @@
             </h2>
             <p>
                 {% if current_lang == 'ar' %}قرر قبول أو رفض كل طلب إلغاء{% if modules.tapane %} — سيتم إرسال القرار لـ Tapane تلقائياً{% endif %}
-                {% elif current_lang == 'ku' %}هەر داواکارییەک پەسەند یان ڕەت بکەرەوە{% if modules.tapane %} — بۆ Tapane دەنێردرێت{% endif %}
+                {% elif current_lang == 'ku' %}هەر داخوازیەکێ پەسەند یان ڕەت بکە{% if modules.tapane %} — بۆ Tapane دهێتە فرێکرن{% endif %}
                 {% else %}Approve or reject each cancellation request{% if modules.tapane %}. Decisions sync to Tapane automatically{% endif %}.{% endif %}
             </p>
         </div>
         <div class="header-right">
             <a href="{{ url_for('admin.pending_bookings') }}" class="btn btn-outline-warning btn-sm">
                 <i class="fas fa-clock me-1"></i>
-                {% if current_lang == 'ar' %}الحجوزات المعلقة{% elif current_lang == 'ku' %}چاوەڕوانەکان{% else %}Pending Bookings{% endif %}
+                {% if current_lang == 'ar' %}الحجوزات المعلقة{% elif current_lang == 'ku' %}یێن چاڤەڕێ{% else %}Pending Bookings{% endif %}
             </a>
         </div>
     </div>
@@ -271,8 +271,8 @@
     {% else %}
     <div class="empty-state">
         <i class="fas fa-check-circle"></i>
-        <h5>{% if current_lang == 'ar' %}لا توجد طلبات إلغاء{% elif current_lang == 'ku' %}هیچ داواکارییەکی هەڵوەشاندنەوە نییە{% else %}No Cancel Requests{% endif %}</h5>
-        <p>{% if current_lang == 'ar' %}جميع الحجوزات بخير ✅{% elif current_lang == 'ku' %}هەموو حجوزەکان باشن ✅{% else %}All bookings are fine ✅{% endif %}</p>
+        <h5>{% if current_lang == 'ar' %}لا توجد طلبات إلغاء{% elif current_lang == 'ku' %}چ داخوازیێن هەلوەشاندنێ نینن{% else %}No Cancel Requests{% endif %}</h5>
+        <p>{% if current_lang == 'ar' %}جميع الحجوزات بخير ✅{% elif current_lang == 'ku' %}هەمی حجز د باشن ✅{% else %}All bookings are fine ✅{% endif %}</p>
         <a href="{{ url_for('admin.manage_bookings') }}" class="btn btn-outline-primary btn-sm mt-1">
             <i class="fas fa-list me-1"></i>
             {% if current_lang == 'ar' %}عرض كل الحجوزات{% else %}View All Bookings{% endif %}

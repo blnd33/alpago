@@ -1,2 +1,47 @@
-{# Placeholder until the store and gaming pages are designed. #}
-{% extends 'public/soon.html' %}
+{% extends 'public/base.html' %}
+{% from 'store/_card.html' import product_card, store_script with context %}
+{% block title %}{{ t('ws_nav_store') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_store_label') }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_store_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_store_lead') }}</p>
+  </header>
+  {% include 'partials/flashes.html' %}
+
+  <section class="ws-section" style="padding-top: 0">
+    <div class="ws-wrap">
+      {% if categories|length > 1 %}
+      <nav class="st-filter" aria-label="{{ t('ws_store_filter') }}">
+        <a href="{{ url_for('store.products') }}" {% if not current_category %}aria-current="page"{% endif %}>{{ t('ws_store_all') }}</a>
+        {% for c in categories %}
+        <a href="{{ url_for('store.products', category=c.id) }}" {% if current_category == c.id %}aria-current="page"{% endif %}>{{ c.get_name(current_lang) }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+
+      {% if products %}
+      <div class="st-grid">
+        {% for p in products %}{{ product_card(p) }}{% endfor %}
+      </div>
+      <p class="st-status" id="stStatus" role="status" aria-live="polite"></p>
+      {% else %}
+      <div class="st-empty">
+        <h2 class="ws-display ws-h3">{{ t('ws_store_empty_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_store_empty_body') }}</p>
+        <div class="ws-actions" style="justify-content: center">
+          {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+          <a class="ws-link" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      {% endif %}
+
+      <p class="st-note"><span aria-hidden="true">·</span>{{ t('ws_store_pickup_note') }}</p>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}{{ store_script() }}{% endblock %}

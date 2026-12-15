@@ -99,7 +99,7 @@
   </section>
 
   <div class="d-flex flex-wrap gap-2 justify-content-end border-top pt-4">
-    <a class="btn btn-outline-secondary" href="{{ url_for('admin.tournaments') if is_new else url_for('admin.tournament_detail', tournament_id=tr.id) }}">{{ t('cancel') }}</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.tournaments') if is_new else url_for('admin.tournament_detail', tournament_id=tr.id) }}">{{ t('dismiss') }}</a>
     {% if is_new %}
     <button type="submit" class="btn btn-outline-primary" name="publish" value="0">{{ t('save_draft') }}</button>
     <button type="submit" class="btn btn-primary" name="publish" value="1"><i class="icon-trophy"></i> {{ t('create_open_signups') }}</button>

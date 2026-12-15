@@ -52,8 +52,12 @@ def index():
     if current_settings_module('tournaments'):
         next_tournament = (Tournament.query.filter(Tournament.status.in_(['open', 'closed', 'live']), Tournament.day >= date.today())
                            .order_by(Tournament.day, Tournament.start_hour).first())
+    has_plans = False
+    if current_settings_module('members'):
+        from app.models.membership import MembershipPlan
+        has_plans = MembershipPlan.query.filter_by(is_active=True).first() is not None
     return render_template('main/index.html', courts=_courts(), coaches=coaches, facts=_venue_facts(),
-                           next_tournament=next_tournament)
+                           next_tournament=next_tournament, has_plans=has_plans)
 
 
 @main_bp.route('/about')

@@ -10,7 +10,7 @@
         <div class="col-md-3">
     <label class="form-label">
         {% if current_lang == 'ku' %}
-            دۆخ
+            ڕەوش
         {% elif current_lang == 'ar' %}
             الحالة
         {% else %}
@@ -87,7 +87,7 @@
             <label class="form-label">{{ t('search') }}</label>
             <input type="text" id="filter-search" class="form-control"
                    value="{{ current_q or '' }}"
-                   placeholder="{% if current_lang == 'ku' %}ناو یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
+                   placeholder="{% if current_lang == 'ku' %}ناڤ یان ژمارە{% elif current_lang == 'ar' %}الاسم أو الرقم{% else %}Name or phone{% endif %}">
         </div>
     </div>
 
@@ -102,7 +102,7 @@
                     <th>{{ t('delivery_method') }}</th>
                     <th>{{ t('products') }}</th>
                     <th>{{ t('total') }}</th>
-                    <th>{% if current_lang == 'ku' %}دۆخ{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
+                    <th>{% if current_lang == 'ku' %}ڕەوش{% elif current_lang == 'ar' %}الحالة{% else %}Status{% endif %}</th>
                     <th>{{ t('actions') }}</th>
                 </tr>
             </thead>
@@ -174,7 +174,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">
-                    {% if current_lang == 'ku' %}زانیاری داواکاری{% elif current_lang == 'ar' %}تفاصيل الطلب{% else %}Order Details{% endif %}
+                    {% if current_lang == 'ku' %}زانیاریێن داخوازێ{% elif current_lang == 'ar' %}تفاصيل الطلب{% else %}Order Details{% endif %}
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -266,10 +266,10 @@ document.querySelectorAll('.btn-view').forEach(btn => {
                 <div class="col-md-6">
                     <p class="text-muted mb-1">{{ t('address') }}</p>
                     <h6 style="color: green; font-weight: 500;">
-                        {% if current_lang == 'ku' %}وەرگرتن لە فرۆشگاکە{% elif current_lang == 'ar' %}استلام من المتجر{% else %}Pickup from store{% endif %}
+                        {% if current_lang == 'ku' %}وەرگرتن ژ فرۆشگەهێ{% elif current_lang == 'ar' %}استلام من المتجر{% else %}Pickup from store{% endif %}
                     </h6>
                     <small class="text-muted">
-                        {% if current_lang == 'ku' %}کڕیار دێت بۆ وەرگرتنی داواکاری{% elif current_lang == 'ar' %}الزبون سيأتي لاستلام الطلب{% else %}Customer will come to pick up the order{% endif %}
+                        {% if current_lang == 'ku' %}کڕیار دێ هێت بۆ وەرگرتنا داخوازێ{% elif current_lang == 'ar' %}الزبون سيأتي لاستلام الطلب{% else %}Customer will come to pick up the order{% endif %}
                     </small>
                 </div>
             `;
@@ -291,7 +291,7 @@ document.querySelectorAll('.btn-view').forEach(btn => {
                     <h6>
                         ${method === 'pickup'
                             ? '{% if current_lang == "ku" %}وەرگرتن{% elif current_lang == "ar" %}استلام{% else %}Pickup{% endif %}'
-                            : '{% if current_lang == "ku" %}گەیاندن{% elif current_lang == "ar" %}توصيل{% else %}Delivery{% endif %}'
+                            : '{% if current_lang == "ku" %}گەهاندن{% elif current_lang == "ar" %}توصيل{% else %}Delivery{% endif %}'
                         }
                     </h6>
                 </div>
@@ -338,7 +338,7 @@ async function updateOrderStatus(id, status) {
 
 document.querySelectorAll('.btn-confirm').forEach(btn => {
     btn.addEventListener('click', async function() {
-        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت؟{% elif current_lang == "ar" %}هل أنت متأكد؟{% else %}Are you sure?{% endif %}'))) {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}تو پشتڕاستی؟{% elif current_lang == "ar" %}هل أنت متأكد؟{% else %}Are you sure?{% endif %}'))) {
             updateOrderStatus(this.dataset.id, 'confirmed');
         }
     });
@@ -346,7 +346,7 @@ document.querySelectorAll('.btn-confirm').forEach(btn => {
 
 document.querySelectorAll('.btn-deliver').forEach(btn => {
     btn.addEventListener('click', async function() {
-        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت لە گەیاندن؟{% elif current_lang == "ar" %}هل أنت متأكد من التوصيل؟{% else %}Mark as delivered?{% endif %}'))) {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}تو ژ گەهاندنێ پشتڕاستی؟{% elif current_lang == "ar" %}هل أنت متأكد من التوصيل؟{% else %}Mark as delivered?{% endif %}'))) {
             updateOrderStatus(this.dataset.id, 'delivered');
         }
     });
@@ -354,7 +354,7 @@ document.querySelectorAll('.btn-deliver').forEach(btn => {
 
 document.querySelectorAll('.btn-cancel').forEach(btn => {
     btn.addEventListener('click', async function() {
-        if ((await Alp.confirm('{% if current_lang == "ku" %}دڵنیایت لە هەڵوەشاندنەوە؟{% elif current_lang == "ar" %}هل أنت متأكد من الإلغاء؟{% else %}Are you sure you want to cancel?{% endif %}', { danger: true }))) {
+        if ((await Alp.confirm('{% if current_lang == "ku" %}تو ژ هەلوەشاندنێ پشتڕاستی؟{% elif current_lang == "ar" %}هل أنت متأكد من الإلغاء؟{% else %}Are you sure you want to cancel?{% endif %}', { danger: true }))) {
             updateOrderStatus(this.dataset.id, 'cancelled');
         }
     });

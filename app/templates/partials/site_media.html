@@ -20,9 +20,9 @@
   <defs>
     <linearGradient id="g-{{ kind }}" x1="0" y1="0" x2="1" y2="1">
       {%- if kind == 'hero' %}
-      <stop offset="0" stop-color="#2c231c"/><stop offset=".55" stop-color="#4a3a2d"/><stop offset="1" stop-color="#7d6650"/>
+      <stop offset="0" stop-color="var(--ws-dark)"/><stop offset=".55" stop-color="var(--ws-mid)"/><stop offset="1" stop-color="var(--ws-primary-deep)"/>
       {%- else %}
-      <stop offset="0" stop-color="#e6dccb"/><stop offset="1" stop-color="#cdbb9e"/>
+      <stop offset="0" stop-color="var(--alp-sand-soft)"/><stop offset="1" stop-color="var(--alp-sand)"/>
       {%- endif %}
     </linearGradient>
     <radialGradient id="l-{{ kind }}" cx=".72" cy=".2" r=".7">
@@ -32,8 +32,8 @@
   <rect width="1600" height="1000" fill="url(#g-{{ kind }})"/>
   <rect width="1600" height="1000" fill="url(#l-{{ kind }})"/>
   <g transform="translate(830 520) rotate(-16) scale({{ '1.55' if kind == 'hero' else '1.35' }})" fill="none"
-     stroke="{{ '#d9cbb3' if kind == 'hero' else '#3a2e25' }}" stroke-opacity="{{ '.55' if kind == 'hero' else '.42' }}" stroke-width="1.4" vector-effect="non-scaling-stroke">
-    <rect x="-400" y="-200" width="800" height="400" fill="{{ '#b59d7a' if kind == 'hero' else '#f7f3ec' }}" fill-opacity="{{ '.07' if kind == 'hero' else '.35' }}"/>
+     stroke="{{ 'var(--ws-bg)' if kind == 'hero' else 'var(--ws-dark)' }}" stroke-opacity="{{ '.55' if kind == 'hero' else '.42' }}" stroke-width="1.4" vector-effect="non-scaling-stroke">
+    <rect x="-400" y="-200" width="800" height="400" fill="{{ 'var(--ws-primary)' if kind == 'hero' else 'var(--ws-bg)' }}" fill-opacity="{{ '.07' if kind == 'hero' else '.35' }}"/>
     <rect x="-412" y="-212" width="824" height="424" stroke-opacity="{{ '.25' if kind == 'hero' else '.2' }}"/>
     <line x1="0" y1="-222" x2="0" y2="222" stroke-width="2.2"/>
     <line x1="-278" y1="-200" x2="-278" y2="200"/>
@@ -42,19 +42,19 @@
     <line x1="-400" y1="0" x2="-385" y2="0"/><line x1="385" y1="0" x2="400" y2="0"/>
     <path d="M-400 -200 L-400 -120 M-400 200 L-400 120 M400 -200 L400 -120 M400 200 L400 120" stroke-width="3" stroke-opacity="{{ '.35' if kind == 'hero' else '.3' }}"/>
   </g>
-  <circle cx="{{ '1180' if kind == 'hero' else '470' }}" cy="{{ '300' if kind == 'hero' else '720' }}" r="13" fill="{{ '#e8dcc4' if kind == 'hero' else '#3a2e25' }}" fill-opacity=".8"/>
+  <circle cx="{{ '1180' if kind == 'hero' else '470' }}" cy="{{ '300' if kind == 'hero' else '720' }}" r="13" fill="{{ 'var(--ws-primary-soft)' if kind == 'hero' else 'var(--ws-dark)' }}" fill-opacity=".8"/>
 </svg>
 {%- elif kind == 'academy' %}
 {#- Racket face with its hole pattern, cropped large. -#}
 <svg class="ws-art" viewBox="0 0 1000 1250" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <defs><linearGradient id="g-ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2e25"/><stop offset="1" stop-color="#5a4736"/></linearGradient></defs>
+  <defs><linearGradient id="g-ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ws-dark)"/><stop offset="1" stop-color="var(--ws-primary-deep)"/></linearGradient></defs>
   <rect width="1000" height="1250" fill="url(#g-ac)"/>
   <g transform="translate(540 560) rotate(18)">
     <path d="M0 -430 C 260 -430 340 -230 340 -60 C 340 150 200 300 0 330 C -200 300 -340 150 -340 -60 C -340 -230 -260 -430 0 -430 Z"
-          fill="#b59d7a" fill-opacity=".1" stroke="#d9cbb3" stroke-opacity=".6" stroke-width="2"/>
-    <path d="M-60 325 L-46 560 L46 560 L60 325" fill="none" stroke="#d9cbb3" stroke-opacity=".5" stroke-width="2"/>
-    <path d="M-46 640 L-46 900 L46 900 L46 640 Z" fill="#d9cbb3" fill-opacity=".12" stroke="#d9cbb3" stroke-opacity=".4" stroke-width="2"/>
-    <g fill="#f7f3ec" fill-opacity=".55">
+          fill="var(--ws-primary)" fill-opacity=".1" stroke="var(--ws-bg)" stroke-opacity=".6" stroke-width="2"/>
+    <path d="M-60 325 L-46 560 L46 560 L60 325" fill="none" stroke="var(--ws-bg)" stroke-opacity=".5" stroke-width="2"/>
+    <path d="M-46 640 L-46 900 L46 900 L46 640 Z" fill="var(--ws-bg)" fill-opacity=".12" stroke="var(--ws-bg)" stroke-opacity=".4" stroke-width="2"/>
+    <g fill="var(--ws-bg)" fill-opacity=".55">
       {%- for row in range(-6, 6) %}{% for col in range(-5, 6) %}
         {%- set x = col * 52 + (26 if row % 2 else 0) %}{% set y = row * 50 - 20 %}
         {%- if (x * x) / (290 * 290) + ((y + 40) * (y + 40)) / (330 * 330) < 1 %}<circle cx="{{ x }}" cy="{{ y }}" r="7"/>{% endif %}
@@ -65,60 +65,77 @@
 {%- elif kind == 'lounge' %}
 {#- Arches and a low sun: the lounge, warm and quiet. -#}
 <svg class="ws-art" viewBox="0 0 1000 1250" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <defs><linearGradient id="g-lo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4c1a1"/><stop offset="1" stop-color="#b59d7a"/></linearGradient></defs>
+  <defs><linearGradient id="g-lo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ws-primary-soft)"/><stop offset="1" stop-color="var(--ws-primary)"/></linearGradient></defs>
   <rect width="1000" height="1250" fill="url(#g-lo)"/>
-  <circle cx="640" cy="430" r="150" fill="#f7f3ec" fill-opacity=".55"/>
-  <g fill="none" stroke="#3a2e25" stroke-opacity=".38" stroke-width="2">
+  <circle cx="640" cy="430" r="150" fill="var(--ws-bg)" fill-opacity=".55"/>
+  <g fill="none" stroke="var(--ws-dark)" stroke-opacity=".38" stroke-width="2">
     {%- for i in range(4) %}
     <path d="M{{ 90 + i * 220 }} 1250 V 720 A 95 95 0 0 1 {{ 280 + i * 220 }} 720 V 1250"/>
     {%- endfor %}
     <line x1="0" y1="1080" x2="1000" y2="1080" stroke-opacity=".22"/>
   </g>
-  <g transform="translate(500 1010)" fill="#3a2e25" fill-opacity=".5">
+  <g transform="translate(500 1010)" fill="var(--ws-dark)" fill-opacity=".5">
     <path d="M-60 -70 H60 L50 0 H-50 Z" fill-opacity=".35"/>
-    <path d="M60 -55 C 95 -55 95 -15 55 -15" fill="none" stroke="#3a2e25" stroke-opacity=".5" stroke-width="2"/>
-    <path d="M-20 -95 C -35 -120 -5 -130 -20 -155 M15 -95 C 0 -120 30 -130 15 -155" fill="none" stroke="#3a2e25" stroke-opacity=".35" stroke-width="2"/>
+    <path d="M60 -55 C 95 -55 95 -15 55 -15" fill="none" stroke="var(--ws-dark)" stroke-opacity=".5" stroke-width="2"/>
+    <path d="M-20 -95 C -35 -120 -5 -130 -20 -155 M15 -95 C 0 -120 30 -130 15 -155" fill="none" stroke="var(--ws-dark)" stroke-opacity=".35" stroke-width="2"/>
   </g>
 </svg>
 {%- elif kind == 'tournaments' %}
 {#- A draw bracket fading into the distance. -#}
 <svg class="ws-art" viewBox="0 0 1000 1250" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <rect width="1000" height="1250" fill="#efe8dc"/>
-  <g fill="none" stroke="#3a2e25" stroke-width="2" stroke-opacity=".4">
+  <rect width="1000" height="1250" fill="var(--alp-cream)"/>
+  <g fill="none" stroke="var(--ws-dark)" stroke-width="2" stroke-opacity=".4">
     {%- for i in range(8) %}<line x1="120" y1="{{ 230 + i * 110 }}" x2="330" y2="{{ 230 + i * 110 }}"/>{% endfor %}
     {%- for i in range(4) %}<path d="M330 {{ 230 + i * 220 }} H390 V{{ 340 + i * 220 }} H330 M390 {{ 285 + i * 220 }} H560"/>{% endfor %}
     {%- for i in range(2) %}<path d="M560 {{ 285 + i * 440 }} H620 V{{ 505 + i * 440 }} H560 M620 {{ 395 + i * 440 }} H760"/>{% endfor %}
     <path d="M760 395 H810 V835 H760 M810 615 H900"/>
   </g>
-  <circle cx="900" cy="615" r="16" fill="#b59d7a"/>
+  <circle cx="900" cy="615" r="16" fill="var(--ws-primary)"/>
 </svg>
 {%- elif kind == 'membership' %}
 {#- A member card resting on a sand ground. -#}
 <svg class="ws-art" viewBox="0 0 1000 1250" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <rect width="1000" height="1250" fill="#e6dccb"/>
+  <rect width="1000" height="1250" fill="var(--alp-sand-soft)"/>
   <g transform="translate(500 640) rotate(-9)">
     <rect x="-300" y="-190" width="600" height="380" rx="22" fill="#000" fill-opacity=".1" transform="translate(18 26)"/>
-    <rect x="-300" y="-190" width="600" height="380" rx="22" fill="#3a2e25"/>
-    <rect x="-300" y="-190" width="600" height="380" rx="22" fill="none" stroke="#b59d7a" stroke-opacity=".6" stroke-width="2"/>
-    <g transform="translate(-250 -150) scale(.6) translate(-4 -4)" fill="#d9cbb3"><use href="{{ url_for('static', filename='img/brand/alpago-logo.svg') }}#alpago-logo"/></g>
-    <rect x="-250" y="-30" width="74" height="54" rx="8" fill="#b59d7a" fill-opacity=".75"/>
-    <g fill="#d9cbb3" fill-opacity=".7">{% for i in range(4) %}<rect x="{{ -250 + i * 105 }}" y="110" width="80" height="10" rx="5"/>{% endfor %}</g>
+    <rect x="-300" y="-190" width="600" height="380" rx="22" fill="var(--ws-dark)"/>
+    <rect x="-300" y="-190" width="600" height="380" rx="22" fill="none" stroke="var(--ws-primary)" stroke-opacity=".6" stroke-width="2"/>
+    <g transform="translate(-250 -150) scale(.6) translate(-4 -4)" fill="var(--ws-bg)"><use href="{{ url_for('static', filename='img/brand/alpago-logo.svg') }}#alpago-logo"/></g>
+    <rect x="-250" y="-30" width="74" height="54" rx="8" fill="var(--ws-primary)" fill-opacity=".75"/>
+    <g fill="var(--ws-bg)" fill-opacity=".7">{% for i in range(4) %}<rect x="{{ -250 + i * 105 }}" y="110" width="80" height="10" rx="5"/>{% endfor %}</g>
   </g>
+</svg>
+{%- elif kind in ('store', 'product') %}
+{#- Store: a tube of balls and a loose ball on terracotta; 'product' is the quiet version for items without a photo. -#}
+<svg class="ws-art" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <rect width="1000" height="1000" fill="{{ 'var(--ws-primary)' if kind == 'store' else 'var(--alp-cream)' }}"/>
+  <circle cx="760" cy="230" r="230" fill="#fff" fill-opacity="{{ '.08' if kind == 'store' else '.5' }}"/>
+  {%- set ink = 'var(--ws-bg)' if kind == 'store' else 'var(--ws-dark)' %}
+  <g transform="translate(430 520) rotate(-14)">
+    <rect x="-95" y="-330" width="190" height="620" rx="95" fill="{{ ink }}" fill-opacity=".1" stroke="{{ ink }}" stroke-opacity=".55" stroke-width="2"/>
+    <rect x="-100" y="-350" width="200" height="40" rx="12" fill="{{ ink }}" fill-opacity=".5"/>
+    {%- for i in range(3) %}
+    <g transform="translate(0 {{ -200 + i * 180 }})"><circle r="80" fill="{{ 'var(--ws-bg)' if kind == 'store' else 'var(--ws-primary)' }}" fill-opacity=".85"/>
+      <path d="M-70 -38 C -20 -10 -20 10 -70 38 M70 -38 C 20 -10 20 10 70 38" fill="none" stroke="{{ 'var(--ws-primary)' if kind == 'store' else 'var(--ws-bg)' }}" stroke-width="5"/></g>
+    {%- endfor %}
+  </g>
+  <g transform="translate(760 790)"><circle r="78" fill="{{ ink }}" fill-opacity=".9"/>
+    <path d="M-68 -36 C -18 -8 -18 12 -68 40 M68 -36 C 18 -8 18 12 68 40" fill="none" stroke="{{ 'var(--ws-primary)' if kind == 'store' else 'var(--ws-bg)' }}" stroke-width="5"/></g>
 </svg>
 {%- elif kind in ('club', 'visit') %}
 {#- Contour lines of the hills around Duhok, with a pin. -#}
 <svg class="ws-art" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <rect width="1600" height="1000" fill="{{ '#3a2e25' if kind == 'club' else '#efe8dc' }}"/>
-  <g fill="none" stroke="{{ '#d9cbb3' if kind == 'club' else '#8a7a69' }}" stroke-opacity="{{ '.35' if kind == 'club' else '.45' }}" stroke-width="1.6">
+  <rect width="1600" height="1000" fill="{{ 'var(--ws-dark)' if kind == 'club' else 'var(--alp-cream)' }}"/>
+  <g fill="none" stroke="{{ 'var(--ws-bg)' if kind == 'club' else 'var(--alp-taupe)' }}" stroke-opacity="{{ '.35' if kind == 'club' else '.45' }}" stroke-width="1.6">
     {%- for i in range(11) %}
     <path d="M-50 {{ 820 - i * 62 }} C 260 {{ 700 - i * 70 }}, 520 {{ 900 - i * 58 }}, 820 {{ 690 - i * 64 }} S 1360 {{ 560 - i * 52 }}, 1680 {{ 640 - i * 60 }}"/>
     {%- endfor %}
   </g>
   {%- if kind == 'visit' %}
-  <g transform="translate(980 470)"><path d="M0 0 C -40 -50 -48 -70 -48 -92 A 48 48 0 0 1 48 -92 C 48 -70 40 -50 0 0 Z" fill="#3a2e25"/><circle cy="-92" r="16" fill="#efe8dc"/></g>
+  <g transform="translate(980 470)"><path d="M0 0 C -40 -50 -48 -70 -48 -92 A 48 48 0 0 1 48 -92 C 48 -70 40 -50 0 0 Z" fill="var(--ws-dark)"/><circle cy="-92" r="16" fill="var(--alp-cream)"/></g>
   {%- endif %}
 </svg>
 {%- else %}
-<svg class="ws-art" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><rect width="10" height="10" fill="#e6dccb"/></svg>
+<svg class="ws-art" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><rect width="10" height="10" fill="var(--alp-sand-soft)"/></svg>
 {%- endif %}
 {%- endmacro %}

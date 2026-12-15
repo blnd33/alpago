@@ -1,0 +1,39 @@
+{#- Store helpers. Product photos are uploaded in Admin > Products (static/images/products). -#}
+{% from 'partials/site_media.html' import illustration %}
+
+{% macro product_img(p, eager=False) -%}
+  {%- if p.image -%}
+  <img src="{{ url_for('static', filename='images/products/' ~ p.image) }}" alt="{{ p.get_name(current_lang) }}" {{ 'fetchpriority=high' if eager else 'loading=lazy' }} decoding="async">
+  {%- else -%}
+  <div class="ws-media" style="height: 100%">{{ illustration('product') }}</div>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro product_card(p) -%}
+{%- set sold_out = p.stock is not none and p.stock <= 0 %}
+<article class="st-card">
+  {% if sold_out %}<span class="st-tag">{{ t('ws_store_sold_out') }}</span>
+  {% elif p.stock is not none and p.stock <= 3 %}<span class="st-tag st-tag--hot">{{ t('ws_store_left').replace('{n}', p.stock|string) }}</span>{% endif %}
+  <a class="st-card__media" href="{{ url_for('store.product_detail', product_id=p.id) }}" tabindex="-1" aria-hidden="true">{{ product_img(p) }}</a>
+  <div class="st-card__body">
+    {% if p.category %}<span class="st-card__meta">{{ p.category.get_name(current_lang) }}</span>{% endif %}
+    <a class="st-card__name" href="{{ url_for('store.product_detail', product_id=p.id) }}">{{ p.get_name(current_lang) }}</a>
+    <span class="st-card__price ws-num">{{ p.price|iqd }}</span>
+    {% if not sold_out %}
+    <button class="ws-link st-add" type="button" data-st-add="{{ p.id }}">{{ t('ws_store_add') }} <span class="ws-arr" aria-hidden="true">+</span></button>
+    {% endif %}
+  </div>
+</article>
+{%- endmacro %}
+
+{% macro store_script() -%}
+<script>
+  window.ST = {
+    csrf: {{ csrf_token()|tojson }},
+    urls: { add: {{ url_for('store.add_to_cart')|tojson }}, update: {{ url_for('store.update_cart')|tojson }},
+            remove: {{ url_for('store.remove_from_cart')|tojson }}, cart: {{ url_for('store.cart')|tojson }} },
+    t: { added: {{ t('ws_store_added')|tojson }}, view: {{ t('ws_store_view_bag')|tojson }}, error: {{ t('ws_store_err_generic')|tojson }} }
+  };
+</script>
+<script src="{{ url_for('static', filename='js/store.js') }}?v={{ asset_v }}"></script>
+{%- endmacro %}

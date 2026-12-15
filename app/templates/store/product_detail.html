@@ -1,2 +1,52 @@
-{# Placeholder until the store and gaming pages are designed. #}
-{% extends 'public/soon.html' %}
+{% extends 'public/base.html' %}
+{% from 'store/_card.html' import product_card, product_img, store_script with context %}
+{% set name = product.get_name(current_lang) %}
+{% block title %}{{ name }} · {{ t('ws_nav_store') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(28px, 5vw, 64px))">
+    <div class="st-product">
+      <div class="st-product__media">{{ product_img(product, eager=True) }}</div>
+      <div class="st-product__info">
+        <a class="ws-link" href="{{ url_for('store.products', category=product.category_id) if product.category_id else url_for('store.products') }}">
+          <span class="ws-arr" aria-hidden="true" style="transform: scaleX(-1)">→</span> {{ product.category.get_name(current_lang) if product.category else t('ws_store_back') }}
+        </a>
+        <h1 class="ws-display ws-h2">{{ name }}</h1>
+        <p class="st-product__price ws-num">{{ product.price|iqd }}</p>
+        {% set desc = product.get_description(current_lang) %}
+        {% if desc %}<p class="st-product__desc">{{ desc }}</p>{% endif %}
+
+        {% set sold_out = product.stock is not none and product.stock <= 0 %}
+        {% if sold_out %}
+        <p class="ws-label">{{ t('ws_store_sold_out') }}</p>
+        {% if wa_number %}<a class="ws-btn ws-btn--line ws-btn--block" href="https://wa.me/{{ wa_number }}?text={{ name|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+        {% else %}
+        <div class="st-buy">
+          <div class="st-qty" role="group" aria-label="{{ t('ws_store_qty') }}">
+            <button type="button" data-st-step="-1" aria-controls="stQty" aria-label="{{ t('ws_cart_less') }}">−</button>
+            <input id="stQty" type="number" inputmode="numeric" min="1" {% if product.stock is not none %}max="{{ product.stock }}"{% endif %} value="1" aria-label="{{ t('ws_store_qty') }}">
+            <button type="button" data-st-step="1" aria-controls="stQty" aria-label="{{ t('ws_cart_more') }}">+</button>
+          </div>
+          <button class="ws-btn" type="button" data-st-add="{{ product.id }}" data-st-qty="stQty">{{ t('ws_store_add') }}</button>
+        </div>
+        {% if product.stock is not none and product.stock <= 3 %}<p class="st-note">{{ t('ws_store_left').replace('{n}', product.stock|string) }}</p>{% endif %}
+        <p class="st-status" id="stStatus" role="status" aria-live="polite"></p>
+        {% endif %}
+        <p class="st-note"><span aria-hidden="true">·</span>{{ t('ws_store_pickup_note') }}</p>
+      </div>
+    </div>
+  </section>
+
+  {% if related_products %}
+  <section class="ws-section ws-section--cream ws-section--tight">
+    <div class="ws-wrap">
+      <h2 class="ws-display ws-h3" style="margin-bottom: clamp(24px, 3vw, 40px)">{{ t('ws_store_related') }}</h2>
+      <div class="st-grid">{% for p in related_products %}{{ product_card(p) }}{% endfor %}</div>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block extra_js %}{{ store_script() }}{% endblock %}

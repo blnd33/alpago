@@ -1,37 +1,119 @@
 {% extends 'public/base.html' %}
 {% from 'partials/site_media.html' import media with context %}
 {% set ws_hero = true %}
-{% block title %}{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}{% endblock %}
+{% block title %}{{ t('ws_hero_title') }}{% endblock %}
 {% block splash %}{% include 'partials/splash.html' %}{% endblock %}
+
+{#- Texts are editable in Admin > Website, so they are escaped first and only then
+    get their {placeholders} filled with our own markup. Never add |safe to a t() call. -#}
+{% macro num(value) %}<span class="ws-num">{{ value }}</span>{% endmacro %}
 
 {% block page %}
 <main id="main">
   {# ---------- hero ---------- #}
   <section class="ws-hero" data-ws-hero aria-labelledby="heroTitle">
+    {% set video = hero_video() %}
+    {% if video %}
+    {#- Muted looping video behind the title (Admin > Website > Photos & video). Phones get the small file;
+        visitors who ask for reduced motion only see the still. -#}
+    <div class="ws-media ws-hero__video{{ ' is-tinted' if video.tint }}" data-rotate="{{ '1' if video.rotate else '0' }}">
+      <video autoplay muted loop playsinline preload="auto" poster="{{ video.poster or '' }}" aria-hidden="true" data-ws-video
+             data-start="{{ video.start }}" data-end="{{ video.end }}">
+        {% if video.small %}<source src="{{ video.small }}" type="video/mp4" media="(max-width: 767px)">{% endif %}
+        <source src="{{ video.main }}" type="video/mp4">
+      </video>
+      {% if video.poster %}<img class="ws-hero__still" src="{{ video.poster }}" alt="" fetchpriority="high">{% endif %}
+    </div>
+    {% else %}
     {{ media('hero', t('ws_hero_alt'), eager=True) }}
+    {% endif %}
     <div class="ws-hero__inner">
       <span class="ws-label">{{ t('ws_hero_label') }}</span>
-      <h1 class="ws-display ws-h1" id="heroTitle">{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}</h1>
+      <h1 class="ws-display ws-h1" id="heroTitle">{{ t('ws_hero_title') }}</h1>
       <p class="ws-lead">{{ t('ws_hero_lead') }}</p>
       <div class="ws-actions">
-        <a class="ws-btn ws-btn--light" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+        {#- On the terracotta-tinted video a terracotta button would disappear, so it turns off-white. -#}
+        <a class="ws-btn{{ ' ws-btn--light' if video and video.tint }}" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+        {% if has_plans %}
+        <a class="ws-link" href="{{ url_for('main.membership') }}">{{ t('ws_become_member') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        {% else %}
         <a class="ws-link" href="{{ url_for('main.about') }}">{{ t('ws_discover_club') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        {% endif %}
       </div>
+      {% if section_on('price') %}
+      {#- Price per hour and per player: groups of four split the bill. -#}
+      <p class="ws-hero__price">
+        {{ (t('ws_hero_price_from' if facts.price_to != facts.price_from else 'ws_hero_price')|e)
+             .replace('{price}', num(facts.price_from|iqd(unit=False)))
+             .replace('{each}', num((facts.price_from / 4)|round|int|iqd(unit=False))) }}
+        {%- if facts.discount %}<span class="ws-hero__quiet">{{ (t('ws_hero_quiet')|e)
+             .replace('{pct}', num(facts.discount ~ '%'))
+             .replace('{from}', num(facts.discount_start|hour))
+             .replace('{to}', num(facts.discount_end|hour)) }}</span>{% endif %}
+      </p>
+      {% endif %}
     </div>
     <span class="ws-hero__cue" aria-hidden="true"></span>
   </section>
   {% include 'partials/flashes.html' %}
 
+  {# ---------- doors: one tap to each part of the club ---------- #}
+  {% if section_on('doors') %}
+  <nav class="ws-doors" aria-label="{{ t('ws_doors_label') }}">
+    <a class="ws-door" href="{{ url_for('booking.booking_page') }}">
+      <div class="ws-ratio">{{ media('courts', '') }}</div>
+      <span class="ws-label">{{ t('ws_nav_courts') }}</span>
+      <strong class="ws-display">{{ t('ws_book_court') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+    {% if module_on('training') %}
+    <a class="ws-door" href="{{ url_for('public.coach_lessons') }}">
+      <div class="ws-ratio">{{ media('academy', '') }}</div>
+      <span class="ws-label">{{ t('ws_nav_academy') }}</span>
+      <strong class="ws-display">{{ t('ws_book_lesson') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+    {% endif %}
+    {% if module_on('tournaments') %}
+    <a class="ws-door" href="{{ url_for('public.tournament_detail', tournament_id=next_tournament.id) if next_tournament else url_for('public.tournaments') }}">
+      <div class="ws-ratio">{{ media('tournaments', '', art='tournaments') }}</div>
+      <span class="ws-label">{{ t('ws_nav_tournaments') }}</span>
+      <strong class="ws-display">{{ next_tournament.name if next_tournament else t('ws_tile_tour_title') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+    {% endif %}
+    {% if module_on('store') %}
+    <a class="ws-door" href="{{ url_for('store.products') }}">
+      <div class="ws-ratio">{{ media('store', '', art='store') }}</div>
+      <span class="ws-label">{{ t('ws_nav_store') }}</span>
+      <strong class="ws-display">{{ t('ws_door_store') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+    {% endif %}
+    {% if module_on('members') %}
+    <a class="ws-door" href="{{ url_for('main.membership') }}">
+      <div class="ws-ratio">{{ media('membership', '', art='membership') }}</div>
+      <span class="ws-label">{{ t('ws_nav_membership') }}</span>
+      <strong class="ws-display">{{ t('ws_tile_member_title') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+    {% endif %}
+    <a class="ws-door" href="{{ settings.map_url if settings and settings.map_url else url_for('main.contact') }}"{% if settings and settings.map_url %} target="_blank" rel="noopener"{% endif %}>
+      <div class="ws-ratio">{{ media('visit', '') }}</div>
+      <span class="ws-label">{{ t('ws_door_location') }}</span>
+      <strong class="ws-display">{{ t('ws_door_find_us') }} <span class="ws-arr" aria-hidden="true">→</span></strong>
+    </a>
+  </nav>
+  {% endif %}
+
   {# ---------- statement ---------- #}
+  {% if section_on('intro') %}
   <section class="ws-section ws-center" aria-labelledby="introLabel">
     <div class="ws-narrow ws-reveal">
       <span class="ws-label" id="introLabel">{{ t('ws_intro_label') }}</span>
       <p class="ws-statement">{{ t('ws_intro_statement') }}</p>
     </div>
   </section>
+  {% endif %}
 
   {# ---------- courts ---------- #}
-  <section class="ws-section" style="padding-top: 0" aria-labelledby="courtsTitle">
+  {% if section_on('courts') %}
+  <section class="ws-section"{% if section_on('intro') %} style="padding-top: 0"{% endif %} aria-labelledby="courtsTitle">
     <div class="ws-split">
       <a class="ws-split__media ws-reveal" href="{{ url_for('booking.booking_page') }}" tabindex="-1" aria-hidden="true">{{ media('courts', '') }}</a>
       <div class="ws-split__text ws-reveal">
@@ -49,9 +131,10 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   {# ---------- academy ---------- #}
-  {% if module_on('training') %}
+  {% if module_on('training') and section_on('academy') %}
   <section class="ws-section ws-section--cream" aria-labelledby="academyTitle">
     <div class="ws-split ws-split--reverse">
       <a class="ws-split__media ws-reveal" href="{{ url_for('public.coach_lessons') }}" tabindex="-1" aria-hidden="true">{{ media('academy', '') }}</a>
@@ -72,52 +155,25 @@
   </section>
   {% endif %}
 
-  {# ---------- three tiles ---------- #}
+  {# ---------- the lounge ---------- #}
+  {% if section_on('lounge') %}
   <section class="ws-section" aria-labelledby="moreTitle">
-    <div class="ws-wrap">
-      <div class="ws-head-row ws-reveal">
-        <div>
-          <span class="ws-label">{{ t('ws_more_label') }}</span>
-          <h2 class="ws-display ws-h2" id="moreTitle">{{ t('ws_more_title') }}</h2>
+    <div class="ws-split">
+      <a class="ws-split__media ws-reveal" href="{{ url_for('main.about') }}#lounge" tabindex="-1" aria-hidden="true">{{ media('lounge', '') }}</a>
+      <div class="ws-split__text ws-reveal">
+        <span class="ws-label">{{ t('ws_more_label') }}</span>
+        <h2 class="ws-display ws-h2" id="moreTitle">{{ t('ws_more_title') }}</h2>
+        <p class="ws-lead">{{ t('ws_tile_lounge_body') }}</p>
+        <div class="ws-actions">
+          <a class="ws-link" href="{{ url_for('main.about') }}#lounge">{{ t('ws_discover') }} <span class="ws-arr" aria-hidden="true">→</span></a>
         </div>
-      </div>
-      <div class="ws-tiles">
-        <a class="ws-tile ws-reveal" href="{{ url_for('main.about') }}#lounge">
-          <div class="ws-ratio">{{ media('lounge', '') }}</div>
-          <div class="ws-tile__cap">
-            <span class="ws-label">{{ t('ws_tile_lounge_label') }}</span>
-            <h3 class="ws-display">{{ t('ws_tile_lounge_title') }}</h3>
-            <p>{{ t('ws_tile_lounge_body') }}</p>
-            <span class="ws-link">{{ t('ws_discover') }} <span class="ws-arr" aria-hidden="true">→</span></span>
-          </div>
-        </a>
-        {% if module_on('tournaments') %}
-        <a class="ws-tile ws-reveal" href="{{ url_for('public.tournament_detail', tournament_id=next_tournament.id) if next_tournament else url_for('public.tournaments') }}">
-          <div class="ws-ratio">{{ media('tournaments', '', art='tournaments') }}</div>
-          <div class="ws-tile__cap">
-            <span class="ws-label">{{ t('ws_tile_tour_label') }}</span>
-            <h3 class="ws-display">{{ next_tournament.name if next_tournament else t('ws_tile_tour_title') }}</h3>
-            <p>{% if next_tournament %}{{ t('weekday_' ~ next_tournament.day.weekday()) }} {{ next_tournament.day.day }}/{{ next_tournament.day.month }} · <span class="ws-num">{{ next_tournament.start_hour|hour }}</span>{% else %}{{ t('ws_tile_tour_body') }}{% endif %}</p>
-            <span class="ws-link">{{ t('ws_enter_online') if next_tournament else t('ws_see_tournaments') }} <span class="ws-arr" aria-hidden="true">→</span></span>
-          </div>
-        </a>
-        {% endif %}
-        {% if module_on('members') %}
-        <a class="ws-tile ws-reveal" href="{{ url_for('main.membership') }}">
-          <div class="ws-ratio">{{ media('membership', '', art='membership') }}</div>
-          <div class="ws-tile__cap">
-            <span class="ws-label">{{ t('ws_tile_member_label') }}</span>
-            <h3 class="ws-display">{{ t('ws_tile_member_title') }}</h3>
-            <p>{{ t('ws_tile_member_body') }}</p>
-            <span class="ws-link">{{ t('ws_discover') }} <span class="ws-arr" aria-hidden="true">→</span></span>
-          </div>
-        </a>
-        {% endif %}
       </div>
     </div>
   </section>
+  {% endif %}
 
   {# ---------- plan your visit ---------- #}
+  {% if section_on('plan') %}
   <section class="ws-section ws-section--dark" aria-labelledby="planTitle">
     <div class="ws-wrap">
       <div class="ws-head-row ws-reveal">
@@ -152,8 +208,10 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   {# ---------- visit ---------- #}
+  {% if section_on('visit') %}
   <section class="ws-section" aria-labelledby="visitTitle">
     <div class="ws-split">
       <div class="ws-split__media ws-reveal" style="aspect-ratio: 16 / 11">{{ media('visit', '') }}</div>
@@ -169,5 +227,6 @@
       </div>
     </div>
   </section>
+  {% endif %}
 </main>
 {% endblock %}

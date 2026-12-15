@@ -7,6 +7,29 @@ from app.models.order import Order, OrderItem
 store_bp = Blueprint('store', __name__)
 
 
+def _msg(key):
+    """A store message in the visitor's language (editable in Admin > Website)."""
+    from app.services import site_content
+    from app.translations import get_translation
+    lang = session.get('lang', 'en')
+    return site_content.text(key, lang) or get_translation(key, lang)
+
+
+def _delivery_fee():
+    from app.services import site_content
+    try:
+        return max(0, int(site_content.opt('store_delivery_fee', '5000')))
+    except (TypeError, ValueError):
+        return 5000
+
+
+def _on_website():
+    """Products the website may show: active, marked for the website, and not in a category hidden from it."""
+    return Product.query.outerjoin(Category, Product.category_id == Category.id).filter(
+        Product.is_active == True, Product.show_in_website == True,
+        db.or_(Product.category_id == None, db.and_(Category.is_active == True, Category.show_on_website == True)))
+
+
 # -----------------------------
 # ✅ Notifications Hook (SAFE)
 # -----------------------------
@@ -60,12 +83,12 @@ def _validate_cart_stock(cart_items):
 
         product = Product.query.get(pid)
         if not product or not product.is_active or not product.show_in_website:
-            return False, "يوجد منتج غير متاح في السلة. يرجى تحديث السلة."
+            return False, _msg('ws_store_err_unavailable')
 
         if _is_stock_limited(product):
             if _available_stock(product) < qty:
-                pname = product.get_name('ar') if hasattr(product, 'get_name') else (product.name_ar or product.name_ku)
-                return False, f"المخزون غير كافي للمنتج: {pname} | المتوفر: {_available_stock(product)}"
+                pname = product.get_name(session.get('lang', 'en'))
+                return False, _msg('ws_store_err_stock').replace('{name}', pname).replace('{n}', str(_available_stock(product)))
 
     return True, ""
 
@@ -79,12 +102,12 @@ def products():
     category_id = request.args.get('category', type=int)
 
     categories = Category.query.filter_by(is_active=True, show_on_website=True).all()
-    query = Product.query.filter_by(is_active=True, show_in_website=True)
+    query = _on_website()
 
     if category_id:
-        query = query.filter_by(category_id=category_id)
+        query = query.filter(Product.category_id == category_id)
 
-    products = query.all()
+    products = query.order_by(Product.id.desc()).all()
 
     return render_template(
         'store/products.html',
@@ -102,11 +125,12 @@ def product_detail(product_id):
     if not product.is_active or not product.show_in_website:
         abort(404)
 
-    related_products = Product.query.filter(
+    if product.category and not (product.category.is_active and product.category.show_on_website):
+        abort(404)
+
+    related_products = _on_website().filter(
         Product.category_id == product.category_id,
         Product.id != product.id,
-        Product.is_active == True,
-        Product.show_in_website == True
     ).limit(4).all()
 
     return render_template(
@@ -152,7 +176,7 @@ def add_to_cart():
 
     product = Product.query.get(product_id)
     if not product or not product.is_active or not product.show_in_website:
-        return jsonify({'success': False, 'message': 'المنتج غير متاح'}), 404
+        return jsonify({'success': False, 'message': _msg('ws_store_err_unavailable')}), 404
 
     cart = _get_cart()
     existing_qty = _cart_qty_for(cart, product.id)
@@ -161,13 +185,13 @@ def add_to_cart():
     # ✅ تحقق المخزون مع مجموع السلة
     if _is_stock_limited(product):
         if _available_stock(product) <= 0:
-            return jsonify({'success': False, 'message': 'المنتج غير متوفر حالياً'}), 400
+            return jsonify({'success': False, 'message': _msg('ws_store_sold_out')}), 400
 
         if _available_stock(product) < new_qty:
-            pname = product.get_name('ar') if hasattr(product, 'get_name') else (product.name_ar or product.name_ku)
+            pname = product.get_name(session.get('lang', 'en'))
             return jsonify({
                 'success': False,
-                'message': f'المخزون غير كافي للمنتج: {pname} | المتوفر: {_available_stock(product)}'
+                'message': _msg('ws_store_err_stock').replace('{name}', pname).replace('{n}', str(_available_stock(product)))
             }), 400
 
     found = False
@@ -219,14 +243,14 @@ def update_cart():
 
             product = Product.query.get(product_id)
             if not product or not product.is_active or not product.show_in_website:
-                return jsonify({'success': False, 'message': 'المنتج غير متاح'}), 404
+                return jsonify({'success': False, 'message': _msg('ws_store_err_unavailable')}), 404
 
             if _is_stock_limited(product):
                 if _available_stock(product) < new_qty:
-                    pname = product.get_name('ar') if hasattr(product, 'get_name') else (product.name_ar or product.name_ku)
+                    pname = product.get_name(session.get('lang', 'en'))
                     return jsonify({
                         'success': False,
-                        'message': f'المخزون غير كافي للمنتج: {pname} | المتوفر: {_available_stock(product)}'
+                        'message': _msg('ws_store_err_stock').replace('{name}', pname).replace('{n}', str(_available_stock(product)))
                     }), 400
 
             item['quantity'] = new_qty
@@ -264,7 +288,7 @@ def cart_count():
 def checkout():
     cart_items = _get_cart()
     if not cart_items:
-        return render_template('store/checkout.html', cart_items=[], total=0, subtotal=0)
+        return render_template('store/checkout.html', cart_items=[], total=0, subtotal=0, delivery_fee=_delivery_fee())
 
     products = []
     total = 0
@@ -281,7 +305,7 @@ def checkout():
             })
             total += subtotal
 
-    return render_template('store/checkout.html', cart_items=products, total=total, subtotal=total)
+    return render_template('store/checkout.html', cart_items=products, total=total, subtotal=total, delivery_fee=_delivery_fee())
 
 
 # -----------------------------
@@ -307,13 +331,13 @@ def create_order_api():
         cart_items = data.get('items', []) or _get_cart()
 
         if not cart_items:
-            return jsonify({'success': False, 'message': 'السلة فارغة'}), 400
+            return jsonify({'success': False, 'message': _msg('ws_cart_empty')}), 400
 
         if not customer_name or not customer_phone:
-            return jsonify({'success': False, 'message': 'الاسم ورقم الهاتف مطلوبان'}), 400
+            return jsonify({'success': False, 'message': _msg('ws_store_err_contact')}), 400
 
         if delivery_method == 'delivery' and (not address or not area):
-            return jsonify({'success': False, 'message': 'يرجى إدخال المنطقة والعنوان للتوصيل'}), 400
+            return jsonify({'success': False, 'message': _msg('ws_store_err_address')}), 400
 
         # ✅ توحيد شكل العناصر (id / product_id)
         normalized_cart = []
@@ -351,9 +375,9 @@ def create_order_api():
                 })
 
         if not order_items_data:
-            return jsonify({'success': False, 'message': 'لم يتم العثور على منتجات صالحة'}), 400
+            return jsonify({'success': False, 'message': _msg('ws_store_err_unavailable')}), 400
 
-        delivery_fee = 5000 if delivery_method == 'delivery' else 0
+        delivery_fee = _delivery_fee() if delivery_method == 'delivery' else 0
         total_price = subtotal + delivery_fee
 
         order = Order(
@@ -387,8 +411,8 @@ def create_order_api():
                 # حماية إضافية (حتى لو صار طلبين بنفس اللحظة)
                 if _available_stock(product) < qty:
                     db.session.rollback()
-                    pname = product.get_name('ar') if hasattr(product, 'get_name') else (product.name_ar or product.name_ku)
-                    return jsonify({'success': False, 'message': f'المخزون تغير أثناء الطلب. المنتج: {pname}'}), 400
+                    pname = product.get_name(session.get('lang', 'en'))
+                    return jsonify({'success': False, 'message': _msg('ws_store_err_stock').replace('{name}', pname).replace('{n}', str(_available_stock(product)))}), 400
                 product.stock = _available_stock(product) - qty
 
         db.session.commit()
@@ -401,14 +425,16 @@ def create_order_api():
         )
 
         session['cart'] = []
+        session['last_order'] = order.id
         session.modified = True
 
-        return jsonify({'success': True, 'message': f'تم إرسال الطلب بنجاح! رقم الطلب: {order.id}', 'order_id': order.id})
+        return jsonify({'success': True, 'message': _msg('ws_order_title'), 'order_id': order.id,
+                        'redirect': url_for('store.order_success', order_id=order.id)})
 
     except Exception as e:
         db.session.rollback()
         print(f"Order error: {e}")
-        return jsonify({'success': False, 'message': f'خطأ: {str(e)}'}), 500
+        return jsonify({'success': False, 'message': _msg('ws_store_err_generic')}), 500
 
 
 # -----------------------------
@@ -418,7 +444,7 @@ def create_order_api():
 def place_order():
     cart = _get_cart()
     if not cart:
-        flash('السلة فارغة', 'error')
+        flash(_msg('ws_cart_empty'), 'error')
         return redirect(url_for('store.cart'))
 
     try:
@@ -435,11 +461,11 @@ def place_order():
         notes = request.form.get('notes', '')
 
         if not customer_name or not customer_phone:
-            flash('الاسم ورقم الهاتف مطلوبان', 'error')
+            flash(_msg('ws_store_err_contact'), 'error')
             return redirect(url_for('store.checkout'))
 
         if delivery_method == 'delivery' and (not address or not area):
-            flash('يرجى إدخال المنطقة والعنوان للتوصيل', 'error')
+            flash(_msg('ws_store_err_address'), 'error')
             return redirect(url_for('store.checkout'))
 
         # ✅ تحقق مخزون قبل إنشاء الطلب
@@ -461,7 +487,7 @@ def place_order():
                 items_list.append(f"{pname} x{qty}")
                 items_for_create.append((product, qty))
 
-        delivery_fee = 5000 if delivery_method == 'delivery' else 0
+        delivery_fee = _delivery_fee() if delivery_method == 'delivery' else 0
         total_price = subtotal + delivery_fee
 
         order = Order(
@@ -490,8 +516,8 @@ def place_order():
             if _is_stock_limited(product):
                 if _available_stock(product) < qty:
                     db.session.rollback()
-                    pname = product.get_name('ar') if hasattr(product, 'get_name') else (product.name_ar or product.name_ku)
-                    flash(f'المخزون تغير أثناء الطلب. المنتج: {pname}', 'error')
+                    pname = product.get_name(session.get('lang', 'en'))
+                    flash(_msg('ws_store_err_stock').replace('{name}', pname).replace('{n}', str(_available_stock(product))), 'error')
                     return redirect(url_for('store.cart'))
                 product.stock = _available_stock(product) - qty
 
@@ -504,19 +530,23 @@ def place_order():
             ntype="order_created"
         )
 
-        flash('تم إرسال طلبك بنجاح!', 'success')
         session['cart'] = []
         session.modified = True
 
-        return render_template('store/order_success.html', order=order)
+        session['last_order'] = order.id
+        return redirect(url_for('store.order_success', order_id=order.id))
 
     except Exception as e:
         db.session.rollback()
-        flash(f'خطأ في الطلب: {str(e)}', 'error')
+        print(f'Order error: {e}')
+        flash(_msg('ws_store_err_generic'), 'error')
         return redirect(url_for('store.checkout'))
 
 
 @store_bp.route('/order-success/<int:order_id>')
 def order_success(order_id):
+    # Only the visitor who placed the order may see it (it shows their name and phone).
+    if session.get('last_order') != order_id:
+        abort(404)
     order = Order.query.get_or_404(order_id)
-    return render_template('store/order_success.html', order=order)
+    return render_template('store/order_success.html', order=order, delivery_fee=_delivery_fee())

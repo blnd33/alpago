@@ -1,0 +1,312 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('nav_website') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_system') }}</span>
+    <h1>{{ t('nav_website') }}</h1>
+    <p>Everything visitors read and see on the public website. Changes are live as soon as you save.</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.index') }}" target="_blank" rel="noopener"><i class="icon-eye"></i> Open the website</a>
+  </div>
+</header>
+
+<nav class="ws-admin-tabs" aria-label="Website sections">
+  <a href="{{ url_for('admin.website', tab='texts') }}" {% if tab == 'texts' %}aria-current="page"{% endif %}>Texts</a>
+  <a href="{{ url_for('admin.website', tab='look') }}" {% if tab == 'look' %}aria-current="page"{% endif %}>Colours, bar &amp; sections</a>
+  <a href="{{ url_for('admin.website', tab='photos') }}" {% if tab == 'photos' %}aria-current="page"{% endif %}>Photos &amp; video</a>
+  <a href="#more">Courts, coaches, products…</a>
+</nav>
+
+{# ======================= TEXTS ======================= #}
+{% if tab == 'texts' %}
+<div class="ws-admin-texts">
+  <aside class="ws-admin-groups">
+    <form method="get" action="{{ url_for('admin.website') }}" role="search">
+      <input type="hidden" name="tab" value="texts">
+      <label class="form-label small" for="q">Find a text</label>
+      <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="e.g. Book a court">
+    </form>
+    <ul>
+      {% for name, gkeys in groups %}
+      <li><a href="{{ url_for('admin.website', tab='texts', group=name) }}" {% if not q and name == group %}aria-current="page"{% endif %}>
+        {{ name }} <small>{{ gkeys|length }}{% if counts[name] %} · {{ counts[name] }} edited{% endif %}</small></a></li>
+      {% endfor %}
+    </ul>
+  </aside>
+
+  <div>
+    <p class="small alp-muted">
+      {% if q %}{{ keys|length }} text{{ 's' if keys|length != 1 }} matching “{{ q }}”. {% endif %}
+      Empty means the original text (shown in grey) is used. Keep words in <code>{curly brackets}</code>: the website fills them in, for example with the price or a name.
+      The moving bar takes one message per line.
+    </p>
+    {% if keys %}
+    <form method="post" action="{{ url_for('admin.website_texts_save') }}" class="pb-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="q" value="{{ q }}">
+      {% for key in keys %}
+      {% set d = defaults[key] %}{% set row = edited.get(key) %}{% set ph = placeholders(d[0]) %}
+      <fieldset class="ws-admin-text{{ ' is-edited' if row }}">
+        <input type="hidden" name="keys" value="{{ key }}">
+        <legend>
+          <span>{{ d[0]|truncate(90) }}</span>
+          <code>{{ key }}</code>
+          {% if ph %}<small>keeps {{ ph|sort|join(' ') }}</small>{% endif %}
+          {% if row %}<span class="badge text-bg-warning">edited</span>
+            <button class="btn btn-link btn-sm p-0" type="submit" formaction="{{ url_for('admin.website_text_reset', key=key) }}" formnovalidate>reset</button>{% endif %}
+        </legend>
+        {% set long = d[0]|length > 70 or '\n' in d[0] %}
+        {% for lang, i, dir, label in [('en', 0, 'ltr', 'English'), ('ar', 1, 'rtl', 'العربية'), ('ku', 2, 'rtl', 'کوردی')] %}
+        <label>
+          <span>{{ label }}</span>
+          <textarea class="form-control" name="{{ key }}__{{ lang }}" dir="{{ dir }}" lang="{{ lang }}" rows="{{ (d[i].count('\n') + 1) if '\n' in d[i] else (3 if long else 1) }}"
+                    placeholder="{{ d[i] }}">{{ row[lang] if row and row[lang] else '' }}</textarea>
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      <div class="alp-savebar">
+        <span class="small alp-muted">Saves the {{ keys|length }} text{{ 's' if keys|length != 1 }} on this page.</span>
+        <button type="submit" class="btn btn-primary"><i class="icon-check"></i> {{ t('save_changes') }}</button>
+      </div>
+    </form>
+    {% else %}
+    <p>No text matches “{{ q }}”.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# ======================= LOOK ======================= #}
+{% if tab == 'look' %}
+<form method="post" action="{{ url_for('admin.website_look_save') }}" class="pb-5">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Brand colours</h2>
+      <p>The whole website is built from these three colours. Lighter fills and lines are mixed from them automatically. The admin panel and the POS keep their own colours.</p>
+    </div>
+    <div class="row g-3">
+      {% for key, label, default, help in colors %}
+      <div class="col-sm-6 col-xxl-4">
+        <label class="form-label" for="{{ key }}">{{ label }}</label>
+        <div class="input-group">
+          <input type="color" class="form-control form-control-color" value="{{ current_colors[key] }}" aria-label="{{ label }} picker" data-sync="{{ key }}">
+          <input class="form-control font-monospace" style="min-width: 7.5em" id="{{ key }}" name="{{ key }}" value="{{ current_colors[key] }}" pattern="#?[0-9a-fA-F]{6}" maxlength="7" required>
+        </div>
+        <small class="alp-muted">{{ help }} Original {{ default }}.</small>
+      </div>
+      {% endfor %}
+      <div class="col-12">
+        <div class="ws-admin-swatch" id="swatch" style="--p: {{ current_colors.color_primary }}; --b: {{ current_colors.color_bg }}; --d: {{ current_colors.color_dark }}">
+          <span class="ws-admin-swatch__bar">Moving bar · club news</span>
+          <strong>Padel, privately.</strong>
+          <span class="ws-admin-swatch__btn">Book a court</span>
+        </div>
+        <button class="btn btn-link btn-sm px-0" type="submit" name="reset_colors" value="1" formnovalidate>Back to terracotta, off-white and black</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Moving bar</h2>
+      <p>The thin strip that slides across the very top of every page. Its messages are edited under Texts → Header, menu, footer &amp; moving bar, one per line, in each language.</p>
+    </div>
+    <div>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="bar_on" name="bar_on" value="1" {{ 'checked' if bar_on }}>
+        <label class="form-check-label" for="bar_on">Show the moving bar</label>
+      </div>
+      <a class="small" href="{{ url_for('admin.website', tab='texts', q='ws_bar_items') }}">Edit the messages</a>
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Home page sections</h2>
+      <p>Switch a section off to hide it. Academy, tournaments, store and membership also follow the modules in Settings.</p>
+    </div>
+    <div class="d-grid gap-2">
+      {% for key, label in sections %}
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="sec_{{ key }}" name="sections" value="{{ key }}" {{ 'checked' if section_on(key) }}>
+        <label class="form-check-label" for="sec_{{ key }}">{{ label }}</label>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="alp-setting-block">
+    <div>
+      <h2>Store</h2>
+      <p>Delivery fee added at checkout when a customer chooses delivery. Collecting at the club is free. Products and their photos are on the Products page.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="store_delivery_fee">Delivery fee (IQD)</label>
+        <input class="form-control" id="store_delivery_fee" name="store_delivery_fee" inputmode="numeric" value="{{ delivery_fee }}">
+      </div>
+      <div class="col-12 small">
+        {% if not module_on('store') %}<span class="badge text-bg-secondary">Store is off</span> Switch it on in <a href="{{ url_for('admin.manage_settings') }}">Settings → Modules</a>.{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="alp-savebar">
+    <span class="small alp-muted">Colours, bar, sections and store.</span>
+    <button type="submit" class="btn btn-primary"><i class="icon-check"></i> {{ t('save_changes') }}</button>
+  </div>
+</form>
+{% endif %}
+
+{# ======================= PHOTOS ======================= #}
+{% if tab == 'photos' %}
+<section class="alp-setting-block" id="home-video">
+  <div>
+    <h2>Home video</h2>
+    <p>Plays muted and on a loop behind the big title on the home page. Phones get the smaller file if you add one. The still shows while the video loads and for visitors who turn motion off.</p>
+    <p class="small">MP4 only, up to {{ video_max }} MB each. A 10–25 second landscape clip at 960 or 1280 px wide works best.</p>
+  </div>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('admin.website_video_save') }}" class="d-grid gap-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if video %}
+    <div class="ws-admin-video{{ ' is-tinted' if video_tint }}" style="--p: {{ current_colors.color_primary }}">
+      <video src="{{ video.main }}" poster="{{ video.poster or '' }}" muted loop autoplay playsinline></video>
+    </div>
+    <small class="alp-muted">{{ 'Your uploaded video.' if video.custom else 'The built-in video: an overhead padel match (Pexels, free licence).' }}</small>
+    {% endif %}
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" id="v_show" name="show" value="1" {{ 'checked' if video_on }}>
+      <label class="form-check-label" for="v_show">Show the video (off: the home photo or drawing instead)</label>
+    </div>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" id="v_tint" name="tint" value="1" {{ 'checked' if video_tint }}>
+      <label class="form-check-label" for="v_tint">Colour it in the brand terracotta</label>
+    </div>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" id="v_rotate" name="rotate" value="1" {{ 'checked' if video_rotate }}>
+      <label class="form-check-label" for="v_rotate">On phones held upright, turn the video a quarter so the whole court fits (only for clips filmed from straight above)</label>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-md-3"><label class="form-label small" for="v_start">Loop from (seconds)</label><input class="form-control form-control-sm" id="v_start" name="start" inputmode="decimal" value="{{ video_start }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="v_end">Loop until (seconds)</label><input class="form-control form-control-sm" id="v_end" name="end" inputmode="decimal" value="{{ video_end or '' }}" placeholder="end of video"></div>
+      <div class="col-12 col-md-6 small alp-muted align-self-end">Only this part of the video plays, over and over. Leave “until” empty to play the whole video.</div>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label small" for="v_main">New video</label><input class="form-control form-control-sm" id="v_main" type="file" name="main" accept="video/mp4"></div>
+      <div class="col-md-4"><label class="form-label small" for="v_small">Phone version (optional)</label><input class="form-control form-control-sm" id="v_small" type="file" name="small" accept="video/mp4"></div>
+      <div class="col-md-4"><label class="form-label small" for="v_poster">Still image (optional)</label><input class="form-control form-control-sm" id="v_poster" type="file" name="poster" accept="image/jpeg,image/png,image/webp"></div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="icon-check"></i> {{ t('save_changes') }}</button>
+      {% if video and video.custom %}<button class="btn btn-outline-secondary" type="submit" name="restore" value="1">Back to the built-in video</button>{% endif %}
+    </div>
+  </form>
+</section>
+<section class="alp-setting-block" id="site-photos">
+  <div>
+    <h2>Website photos</h2>
+    <p>Large photos for the public website. Landscape JPG, PNG or WebP, ideally 2400 px wide. Until a photo is added the website shows a drawing in the brand colours. Court, coach and product photos are added on their own pages.</p>
+  </div>
+  <div class="alp-photo-grid">
+    {% for slot, label, hint in photos %}
+    {% set src = site_photo(slot) %}
+    <form class="alp-photo" method="post" enctype="multipart/form-data" action="{{ url_for('admin.site_photo_save', slot=slot) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="alp-photo__img">
+        {% if src %}<img src="{{ src }}" alt="" loading="lazy">{% else %}<span>No photo yet</span>{% endif %}
+      </div>
+      <strong>{{ label }}</strong>
+      <small class="alp-muted">{{ hint }}</small>
+      <input class="form-control form-control-sm" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="{{ label }} photo" required>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-primary" type="submit"><i class="icon-upload"></i> {{ 'Replace' if src else 'Upload' }}</button>
+        {% if src %}<button class="btn btn-sm btn-outline-secondary" type="submit" name="remove" value="1" formnovalidate>Remove</button>{% endif %}
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ======================= ELSEWHERE ======================= #}
+<section class="alp-setting-block" id="more">
+  <div>
+    <h2>Also on the website</h2>
+    <p>These come straight from the pages where you already manage them, so the website is never out of date.</p>
+  </div>
+  <ul class="ws-admin-more">
+    <li><a href="{{ url_for('admin.manage_settings') }}">Settings</a><span>Opening hours, court price, quiet-hours discount, address, phone, WhatsApp, email, map, social links, and which modules are on.</span></li>
+    <li><a href="{{ url_for('admin.manage_stadiums') }}">Courts</a><span>Court names, types and photos on the home and booking pages.</span></li>
+    <li><a href="{{ url_for('admin.manage_coaches') }}">Coaches</a><span>Academy coaches, prices and photos.</span></li>
+    <li><a href="{{ url_for('admin.manage_products') }}">Products</a> · <a href="{{ url_for('admin.manage_categories') }}">Categories</a><span>Store items, prices, stock and photos. A product shows when “show on website” is on for it and its category.</span></li>
+    <li><a href="{{ url_for('admin.tournaments') }}">Tournaments</a><span>Tournament pages and the tournaments tile.</span></li>
+    <li><a href="{{ url_for('admin.card_types') }}">Card types</a> · <a href="{{ url_for('admin.offers') }}">Offers</a><span>Membership plans on the Membership page.</span></li>
+  </ul>
+</section>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .ws-admin-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--alp-sand); margin-bottom: 28px; }
+  .ws-admin-tabs a { padding: 10px 0; text-decoration: none; color: var(--alp-taupe-text); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .ws-admin-tabs a[aria-current] { color: var(--alp-espresso); border-color: var(--alp-espresso); font-weight: 500; }
+  .ws-admin-texts { display: grid; gap: 28px; }
+  @media (min-width: 992px) { .ws-admin-texts { grid-template-columns: 240px minmax(0, 1fr); } .ws-admin-groups { position: sticky; top: 84px; align-self: start; } }
+  .ws-admin-groups ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 2px; }
+  .ws-admin-groups a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; text-decoration: none; color: var(--alp-espresso); border-radius: 2px; }
+  .ws-admin-groups a:hover { background: var(--alp-cream); }
+  .ws-admin-groups a[aria-current] { background: var(--alp-espresso); color: var(--alp-ivory); }
+  .ws-admin-groups small { opacity: .7; white-space: nowrap; }
+  .ws-admin-text { border: 1px solid var(--alp-sand); background: #fff; padding: 14px 16px 16px; margin: 0 0 12px; display: grid; gap: 8px; }
+  @media (min-width: 1200px) { .ws-admin-text { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ws-admin-text legend { grid-column: 1 / -1; } }
+  .ws-admin-text.is-edited { border-color: var(--alp-kummel); box-shadow: inset 3px 0 0 var(--alp-kummel); }
+  .ws-admin-text legend { float: none; width: 100%; font-size: 14px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+  .ws-admin-text legend span:first-child { font-weight: 500; }
+  .ws-admin-text legend code, .ws-admin-text legend small { font-size: 12px; color: var(--alp-taupe-text); }
+  .ws-admin-text label { display: grid; gap: 4px; font-size: 12px; color: var(--alp-taupe-text); }
+  .ws-admin-text textarea { font-size: 14px; resize: vertical; min-height: 38px; }
+  .ws-admin-text textarea::placeholder { color: #a99c8d; }
+  .alp-savebar { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+                 margin-top: 16px; padding: 14px 0; background: var(--alp-ivory); border-top: 1px solid var(--alp-sand); }
+  .ws-admin-swatch { --p: #B4532F; --b: #F6F1EA; --d: #161412; display: grid; gap: 10px; justify-items: start; background: var(--b); color: var(--d); border: 1px solid var(--alp-sand); padding: 0 0 18px; overflow: hidden; }
+  .ws-admin-swatch__bar { width: 100%; background: var(--d); color: var(--b); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; padding: 8px 16px; }
+  .ws-admin-swatch strong { font-family: var(--alp-font-display); font-weight: 300; font-size: 30px; padding: 0 16px; }
+  .ws-admin-swatch__btn { margin: 0 16px; background: var(--p); color: #fff; padding: 10px 18px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; }
+  .ws-admin-video { position: relative; aspect-ratio: 16 / 9; max-width: 560px; overflow: hidden; background: #161412; }
+  .ws-admin-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ws-admin-video.is-tinted video { filter: grayscale(1) contrast(1.1) brightness(.92); }
+  .ws-admin-video.is-tinted::after { content: ""; position: absolute; inset: 0; background: var(--p); mix-blend-mode: multiply; opacity: .78; }
+  .alp-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+  .alp-photo { display: flex; flex-direction: column; gap: 8px; }
+  .alp-photo__img { aspect-ratio: 3 / 2; background: var(--alp-cream); border: 1px solid var(--alp-sand); display: grid; place-items: center; overflow: hidden; }
+  .alp-photo__img img { width: 100%; height: 100%; object-fit: cover; }
+  .alp-photo__img span { font-size: .8rem; color: var(--alp-taupe-text); }
+  .ws-admin-more { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .ws-admin-more li { display: grid; gap: 2px; }
+  .ws-admin-more span { color: var(--alp-taupe-text); font-size: 14px; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var swatch = document.getElementById('swatch');
+  var vars = { color_primary: '--p', color_bg: '--b', color_dark: '--d' };
+  document.querySelectorAll('[data-sync]').forEach(function (picker) {
+    var text = document.getElementById(picker.dataset.sync);
+    function paint(v) { if (swatch && /^#[0-9a-f]{6}$/i.test(v)) swatch.style.setProperty(vars[picker.dataset.sync], v); }
+    picker.addEventListener('input', function () { text.value = picker.value.toUpperCase(); paint(picker.value); });
+    text.addEventListener('input', function () {
+      var v = text.value.charAt(0) === '#' ? text.value : '#' + text.value;
+      if (/^#[0-9a-f]{6}$/i.test(v)) { picker.value = v; paint(v); }
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,2 +1,64 @@
-{# Placeholder until the store and gaming pages are designed. #}
-{% extends 'public/soon.html' %}
+{% extends 'public/base.html' %}
+{% from 'store/_card.html' import product_img, store_script with context %}
+{% block title %}{{ t('ws_cart_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_store_label') }}</span>
+    <h1 class="ws-display ws-h2">{{ t('ws_cart_title') }}</h1>
+  </header>
+  {% include 'partials/flashes.html' %}
+
+  <section class="ws-section" style="padding-top: 0">
+    {% if cart_items %}
+    <div class="bk">
+      <div>
+        <ul class="st-lines">
+          {% for it in cart_items %}{% set p = it.product %}
+          <li class="st-line">
+            <a class="st-line__media" href="{{ url_for('store.product_detail', product_id=p.id) }}" tabindex="-1" aria-hidden="true">{{ product_img(p) }}</a>
+            <div>
+              <a class="st-line__name" href="{{ url_for('store.product_detail', product_id=p.id) }}">{{ p.get_name(current_lang) }}</a>
+              <span class="st-line__unit ws-num">{{ p.price|iqd }}</span>
+            </div>
+            <div class="st-qty" role="group" aria-label="{{ t('ws_store_qty') }}">
+              <button type="button" data-st-change="-1" data-st-id="{{ p.id }}" aria-label="{{ t('ws_cart_less') }}" {% if it.quantity <= 1 %}disabled{% endif %}>−</button>
+              <output class="ws-num">{{ it.quantity }}</output>
+              <button type="button" data-st-change="1" data-st-id="{{ p.id }}" aria-label="{{ t('ws_cart_more') }}">+</button>
+            </div>
+            <div class="st-line__end">
+              <span class="st-line__total ws-num">{{ it.subtotal|iqd }}</span>
+              <button class="st-remove" type="button" data-st-remove="{{ p.id }}">{{ t('ws_cart_remove') }}</button>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="st-status" id="stStatus" role="status" aria-live="polite"></p>
+        <a class="ws-link" href="{{ url_for('store.products') }}" style="margin-top: 18px">{{ t('ws_cart_continue') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+      </div>
+      <aside class="bk-summary">
+        <h2>{{ t('ws_cart_title') }}</h2>
+        <div class="bk-total" style="margin-top: 0; border-top: 0; padding-top: 0">
+          <small>{{ t('ws_cart_subtotal') }}</small>
+          <strong class="ws-num">{{ total|iqd }}</strong>
+        </div>
+        <a class="ws-btn ws-btn--block" href="{{ url_for('store.checkout') }}">{{ t('ws_cart_checkout') }}</a>
+        <p class="bk-fine">{{ t('ws_store_pickup_note') }}</p>
+      </aside>
+    </div>
+    {% else %}
+    <div class="ws-wrap">
+      <div class="st-empty">
+        <h2 class="ws-display ws-h3">{{ t('ws_cart_empty') }}</h2>
+        <p class="ws-lead">{{ t('ws_cart_empty_body') }}</p>
+        <div class="ws-actions" style="justify-content: center"><a class="ws-btn" href="{{ url_for('store.products') }}">{{ t('ws_nav_store') }}</a></div>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}{{ store_script() }}{% endblock %}

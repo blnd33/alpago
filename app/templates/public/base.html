@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% block title %}{{ settings.tagline if settings and settings.tagline and current_lang == 'en' else t('ws_hero_title') }}{% endblock %} · {{ site_name }}</title>
+  <title>{% block title %}{{ t('ws_hero_title') }}{% endblock %} · {{ site_name }}</title>
   <meta name="description" content="{% block description %}{{ t('ws_meta_description') }}{% endblock %}">
-  <meta name="theme-color" content="#F7F3EC">
+  {%- set brand = site_colors() %}
+  <meta name="theme-color" content="{{ brand.color_bg }}">
   {% block manifest %}<link rel="manifest" href="{{ url_for('static', filename='manifest_public.json') }}">{% endblock %}
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,31 +25,44 @@
 {%- macro navlink(endpoint, label, match=None) -%}
   <a href="{{ url_for(endpoint) }}" {% if ep.startswith(match or endpoint) %}aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
-<body class="ws">
+{#- Brand colours come from Admin > Website (validated as #RRGGBB on save). -#}
+{%- set bar_items = (t('ws_bar_items') or '').split('\n') | map('trim') | select | list if bar_on() else [] %}
+<body class="ws{{ ' has-bar' if bar_items }}" style="--ws-primary: {{ brand.color_primary }}; --ws-bg: {{ brand.color_bg }}; --ws-dark: {{ brand.color_dark }};">
   <a class="ws-skip" href="#main">{{ t('ws_skip') }}</a>
   {% block splash %}{% endblock %}
 
   <header class="ws-head{{ ' is-over' if ws_hero }}" id="wsHead">
+    {% if bar_items %}
+    <div class="ws-bar" role="marquee" aria-label="{{ t('ws_bar_label') }}">
+      <div class="ws-bar__track">
+        {#- Two identical halves slide by half their width for a seamless loop; each half repeats the messages so it is wider than the screen. -#}
+        {% for half in range(2) %}
+        <ul{% if half %} aria-hidden="true"{% endif %}>
+          {% for _ in range(3) %}{% for item in bar_items %}<li>{{ item }}</li>{% endfor %}{% endfor %}
+        </ul>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
     <div class="ws-head__bar">
       <div class="ws-head__start">
         <button type="button" class="ws-iconbtn" data-ws-menu aria-controls="wsDrawer" aria-expanded="false" aria-label="{{ t('ws_menu') }}">
           <span class="ws-burger" aria-hidden="true"></span><span class="ws-hide-sm">{{ t('ws_menu') }}</span>
         </button>
       </div>
-      <a class="ws-mark" href="{{ url_for('main.index') }}" aria-label="{{ site_name }} · {{ t('home') }}">{% include 'partials/wordmark.html' %}</a>
+      {%- set logo_word = t('ws_logo_word')|trim %}
+      <a class="ws-mark" href="{{ url_for('main.index') }}" dir="ltr" aria-label="{{ site_name }}{{ ' ' ~ logo_word if logo_word }} · {{ t('home') }}">{% include 'partials/wordmark.html' %}{% if logo_word %}<span class="ws-mark__word" aria-hidden="true">{{ logo_word }}</span>{% endif %}</a>
       <div class="ws-head__end">
         <nav class="ws-langs ws-hide-sm" aria-label="{{ t('ws_language') }}">
           {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" hreflang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
         </nav>
-        <a class="ws-iconbtn" href="{{ url_for('booking.booking_page') }}" aria-label="{{ t('ws_book_court') }}">
-          <i class="icon-calendar-days ws-show-sm" aria-hidden="true"></i><span class="ws-hide-sm">{{ t('ws_book') }}</span>
-        </a>
       </div>
     </div>
     <nav class="ws-head__nav" aria-label="{{ t('ws_main_nav') }}">
       {{ navlink('booking.booking_page', t('ws_nav_courts'), 'booking.') }}
       {% if module_on('training') %}{{ navlink('public.coach_lessons', t('ws_nav_academy'), 'public.coach') }}{% endif %}
       {% if module_on('tournaments') %}{{ navlink('public.tournaments', t('ws_nav_tournaments'), 'public.tournament') }}{% endif %}
+      {% if module_on('store') %}{{ navlink('store.products', t('ws_nav_store'), 'store.') }}{% endif %}
       {% if module_on('members') %}{{ navlink('main.membership', t('ws_nav_membership')) }}{% endif %}
       {{ navlink('main.about', t('ws_nav_club')) }}
       {{ navlink('main.contact', t('ws_nav_visit')) }}
@@ -59,13 +73,14 @@
     <div class="ws-drawer__scrim"></div>
     <div class="ws-drawer__panel">
       <div class="ws-drawer__top">
-        <span class="ws-mark" style="font-size: 18px">{% include 'partials/wordmark.html' %}</span>
+        {%- set logo_word = t('ws_logo_word')|trim %}<span class="ws-mark" dir="ltr" style="font-size: 18px">{% include 'partials/wordmark.html' %}{% if logo_word %}<span class="ws-mark__word" aria-hidden="true">{{ logo_word }}</span>{% endif %}</span>
         <button type="button" class="ws-iconbtn" data-ws-close aria-label="{{ t('ws_close') }}"><i class="icon-x" aria-hidden="true"></i></button>
       </div>
       <ul class="ws-drawer__main">
         <li><a href="{{ url_for('booking.booking_page') }}" {% if ep.startswith('booking.') %}aria-current="page"{% endif %}>{{ t('ws_nav_courts') }} <small>{{ t('ws_book') }}</small></a></li>
         {% if module_on('training') %}<li><a href="{{ url_for('public.coach_lessons') }}" {% if ep.startswith('public.coach') %}aria-current="page"{% endif %}>{{ t('ws_nav_academy') }}</a></li>{% endif %}
         {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}" {% if ep.startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
+        {% if module_on('store') %}<li><a href="{{ url_for('store.products') }}" {% if ep.startswith('store.') %}aria-current="page"{% endif %}>{{ t('ws_nav_store') }}</a></li>{% endif %}
         {% if module_on('members') %}<li><a href="{{ url_for('main.membership') }}" {% if ep == 'main.membership' %}aria-current="page"{% endif %}>{{ t('ws_nav_membership') }}</a></li>{% endif %}
         <li><a href="{{ url_for('main.about') }}" {% if ep == 'main.about' %}aria-current="page"{% endif %}>{{ t('ws_nav_club') }}</a></li>
         <li><a href="{{ url_for('main.contact') }}" {% if ep == 'main.contact' %}aria-current="page"{% endif %}>{{ t('ws_nav_visit') }}</a></li>
@@ -92,7 +107,7 @@
   <footer class="ws-foot">
     <div class="ws-foot__top">
       <div>
-        <a class="ws-mark" href="{{ url_for('main.index') }}">{% include 'partials/wordmark.html' %}</a>
+        {%- set logo_word = t('ws_logo_word')|trim %}<a class="ws-mark" href="{{ url_for('main.index') }}" dir="ltr" aria-label="{{ site_name }}{{ ' ' ~ logo_word if logo_word }}">{% include 'partials/wordmark.html' %}{% if logo_word %}<span class="ws-mark__word" aria-hidden="true">{{ logo_word }}</span>{% endif %}</a>
         <p>{{ t('ws_foot_blurb') }}</p>
       </div>
       <div>
@@ -101,6 +116,7 @@
           <li><a href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a></li>
           {% if module_on('training') %}<li><a href="{{ url_for('public.coach_lessons') }}">{{ t('ws_book_lesson') }}</a></li>{% endif %}
           {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}">{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
+          {% if module_on('store') %}<li><a href="{{ url_for('store.products') }}">{{ t('ws_nav_store') }}</a></li>{% endif %}
           <li><a href="{{ url_for('public.waitlist') }}">{{ t('ws_waitlist_link') }}</a></li>
         </ul>
       </div>
@@ -126,11 +142,11 @@
       </div>
     </div>
     <div class="ws-foot__bottom">
-      <span>© {{ now_year or '' }} {{ site_name }} · Duhok</span>
+      <span>© {{ now_year or '' }} {{ site_name }} · {{ t('ws_foot_city') }}</span>
       <nav class="ws-langs" aria-label="{{ t('ws_language') }}">
         {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
       </nav>
-      <span>Developed by Coda Agency</span>
+      <span>{{ t('ws_foot_credit') }}</span>
     </div>
   </footer>
 

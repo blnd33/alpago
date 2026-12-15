@@ -7,7 +7,7 @@ empty box.
 """
 import os
 
-SLOTS = ('hero', 'courts', 'academy', 'lounge', 'club', 'visit')
+SLOTS = ('hero', 'courts', 'academy', 'lounge', 'club', 'visit', 'tournaments', 'membership', 'store')
 _REL = ('uploads', 'site')
 
 
@@ -38,6 +38,62 @@ def save_photo(static_folder, slot, file_storage, max_side=2400):
     img.thumbnail((max_side, max_side))
     os.makedirs(folder(static_folder), exist_ok=True)
     img.save(os.path.join(folder(static_folder), f'{slot}.webp'), 'WEBP', quality=82, method=6)
+
+
+# ---------------- Home page video ----------------
+# The built-in video ships in static/media (tracked in git). A video uploaded in
+# Admin > Website goes to static/uploads/site and wins over the built-in one.
+VIDEO_FILES = {'main': 'hero.mp4', 'small': 'hero-small.mp4', 'poster': 'hero-poster.jpg'}
+VIDEO_MAX_MB = 9   # nginx accepts 10 MB per upload
+
+
+def _url(static_folder, rel_parts, name):
+    path = os.path.join(static_folder, *rel_parts, name)
+    if not os.path.exists(path):
+        return None
+    return f"/static/{'/'.join(rel_parts)}/{name}?v={int(os.path.getmtime(path))}"
+
+
+def video_urls(static_folder):
+    """{'main', 'small', 'poster', 'custom'}; uploaded files first, then the built-in ones. None if no video."""
+    out = {'custom': False}
+    for key, name in VIDEO_FILES.items():
+        url = _url(static_folder, _REL, name)
+        if url:
+            out['custom'] = True
+        out[key] = url or _url(static_folder, ('media',), name)
+    return out if out['main'] else None
+
+
+def save_video(static_folder, key, file_storage):
+    """key: main | small | poster. Raises ValueError on a bad file."""
+    if key not in VIDEO_FILES:
+        raise ValueError('Unknown video file')
+    data = file_storage.stream.read(VIDEO_MAX_MB * 1024 * 1024 + 1)
+    if len(data) > VIDEO_MAX_MB * 1024 * 1024:
+        raise ValueError(f'Keep the file under {VIDEO_MAX_MB} MB so it loads quickly')
+    if key == 'poster':
+        from PIL import Image, ImageOps
+        try:
+            img = ImageOps.exif_transpose(Image.open(__import__('io').BytesIO(data))).convert('RGB')
+        except Exception:
+            raise ValueError('Choose a JPG, PNG or WebP image for the still')
+        img.thumbnail((1920, 1920))
+        os.makedirs(folder(static_folder), exist_ok=True)
+        img.save(os.path.join(folder(static_folder), VIDEO_FILES[key]), 'JPEG', quality=82, optimize=True)
+        return
+    if data[4:8] != b'ftyp':
+        raise ValueError('Choose an MP4 video')
+    os.makedirs(folder(static_folder), exist_ok=True)
+    with open(os.path.join(folder(static_folder), VIDEO_FILES[key]), 'wb') as fh:
+        fh.write(data)
+
+
+def delete_uploaded_video(static_folder):
+    for name in VIDEO_FILES.values():
+        path = os.path.join(folder(static_folder), name)
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def delete_photo(static_folder, slot):

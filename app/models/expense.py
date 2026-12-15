@@ -1,6 +1,6 @@
 # app/models/expense.py
 from app import db
-from datetime import datetime
+from datetime import date, datetime
 
 
 class Expense(db.Model):
@@ -13,7 +13,7 @@ class Expense(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 
     # Basic Info
-    date = db.Column(db.Date, nullable=False, default=datetime.utcnow().date, index=True)
+    date = db.Column(db.Date, nullable=False, default=date.today, index=True)   # evaluated per row, local day
     category = db.Column(db.String(50), nullable=False, index=True)  # رواتب، فواتير، صيانة، إلخ
     amount = db.Column(db.Integer, nullable=False)  # المبلغ بالدينار العراقي
 

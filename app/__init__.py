@@ -163,8 +163,12 @@ def create_app(config_name=None):
         settings = current_settings()
         current_lang = session.get('lang', 'en')
 
+        from app.services import site_content
+
         def t(key):
-            return get_translation(key, current_lang)
+            # Website texts edited in Admin > Website win over the built-in ones.
+            edited = site_content.text(key, current_lang)
+            return edited if edited is not None else get_translation(key, current_lang)
 
         def L(text):  # Arabic-only text inherited from the cloned templates
             return legacy_text(text, current_lang)
@@ -187,6 +191,10 @@ def create_app(config_name=None):
             'site_photo': lambda slot: site_photo_url(app.static_folder, slot),
             'wa_number': _wa_number(settings),
             'now_year': datetime.now().year,
+            'site_colors': site_content.colors,
+            'section_on': site_content.section_on,
+            'bar_on': site_content.bar_on,
+            'hero_video': site_content.hero_video,
         }
 
     app.jinja_env.filters['iqd'] = format_iqd

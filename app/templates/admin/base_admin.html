@@ -139,6 +139,7 @@
             <div class="alp-nav-group__label">{{ t('nav_system') }}</div>
             {% if u.has_perm('can_manage_settings') %}
             {{ nav('admin.manage_settings', 'settings', t('settings')) }}
+            {{ nav('admin.website', 'layout-dashboard', t('nav_website'), active_when='admin.website') }}
             {% endif %}
             {{ nav('main.index', 'globe', t('view_site'), ext=True) }}
         </div>
