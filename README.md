@@ -201,9 +201,9 @@ Back as root, install the service and the site:
 ```bash
 cp /srv/alpago/deploy/alpago.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now alpago
-cp /srv/alpago/deploy/nginx-alpago.conf /etc/nginx/sites-available/alpago   # edit the domain
+cp /srv/alpago/deploy/nginx-alpago.conf /etc/nginx/sites-available/alpago
 ln -s /etc/nginx/sites-available/alpago /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
-certbot --nginx -d alpago.iq -d www.alpago.iq
+certbot --nginx -d alpago.coda-agency.net
 ```
 
 Gunicorn runs a single worker with 8 threads, so the booking-reminder scheduler only runs once.
