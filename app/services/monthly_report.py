@@ -332,7 +332,7 @@ def build_pdf(data):
             pdf.cell(W, 4.5, sub, new_x='LMARGIN', new_y='NEXT')
         pdf.ln(2)
 
-    section('Revenue per day', 'Court bookings, till bills, online orders and paid lessons, in IQD')
+    section('Revenue per day', 'Court bookings, till bills, online orders and paid sessions, in IQD')
     daily = data['daily']
     top = _nice_max(max((v for _d, v in daily), default=0))
     ch_x, ch_y, ch_w, ch_h = X0 + 12, pdf.get_y() + 4, W - 12, 52
@@ -420,7 +420,7 @@ def build_pdf(data):
 
     row_pair('Revenue by source',
              [('Court bookings', vs(src['bookings'], prev['bookings'])), ('Till (lounge, court time, shop)', vs(src['pos'], prev['pos'])),
-              ('Online store', vs(src['store'], prev['store'])), ('Coach lessons', vs(src['lessons'], prev['lessons']))],
+              ('Online store', vs(src['store'], prev['store'])), ('Coach sessions', vs(src['lessons'], prev['lessons']))],
              ('Total', iqd(data['revenue'])),
              'How guests paid at the till',
              [('Cash', iqd(data['methods']['cash'])), ('Card', iqd(data['methods']['card'])),
@@ -445,10 +445,10 @@ def build_pdf(data):
 
     ls = data['lessons']
     m = data['members']
-    row_pair('Coach lessons',
-             [('Lessons given', f'{ls["held"]} · {ls["hours"]} h'), ('No-shows / cancelled', f'{ls["no_show"]} / {ls["cancelled"]}')]
+    row_pair('Coach sessions',
+             [('Sessions given', f'{ls["held"]} · {ls["hours"]} h'), ('No-shows / cancelled', f'{ls["no_show"]} / {ls["cancelled"]}')]
              + [(f'  {n}', f'{h} h') for n, h in ls['coaches']],
-             ('Lesson money received', iqd(ls['paid'])),
+             ('Session money received', iqd(ls['paid'])),
              'Membership cards',
              [('New cards sold', f'{m["sold"]}'), ('Renewals', f'{m["renewed"]}'),
               ('Money in (sales and top-ups)', iqd(m['money_in'])), ('Credit spent by members', iqd(m['credit_spent'])),
@@ -531,7 +531,7 @@ def send(year, month, to):
         f'Expenses: {iqd(data["expenses"])}\n'
         f'Net profit: {iqd(data["profit"])}\n'
         f'Court bookings: {data["bookings"]:,} ({data["occupancy"]:.0f}% of court time)\n'
-        f'Coach lessons: {data["lessons"]["held"]}\n\n'
+        f'Coach sessions: {data["lessons"]["held"]}\n\n'
         f'This email is sent automatically on the 1st of each month. Turn it off in Admin, Settings, Monthly report.\n')
     msg.add_attachment(pdf, maintype='application', subtype='pdf', filename=filename(data))
     ctx = ssl.create_default_context()

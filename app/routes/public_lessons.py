@@ -106,18 +106,18 @@ def lesson_status(token):
 def lesson_cancel(token):
     lesson = _lesson_or_404(token)
     if not _guest_can_cancel(lesson):
-        flash(f'Lessons can be cancelled online until {GUEST_CANCEL_HOURS} hours before they start. '
+        flash(f'Sessions can be cancelled online until {GUEST_CANCEL_HOURS} hours before they start. '
               f'Please message us on WhatsApp.', 'warning')
         return redirect(url_for('public.lesson_status', token=token))
     ls.cancel(lesson, 'Cancelled by the player')
     try:
         from app.services.notify import notify_admins
-        notify_admins(title='Lesson cancelled by player',
+        notify_admins(title='Session cancelled by player',
                       message=f'{lesson.player_name} · {lesson.coach.name} · {lesson.day:%d %b} {format_clock(lesson.start_at)}',
                       url='/admin/lessons', ntype='lesson_request')
     except Exception as exc:
         print('Notify error:', exc)
-    flash('Your lesson is cancelled.', 'success')
+    flash('Your session is cancelled.', 'success')
     return redirect(url_for('public.lesson_status', token=token))
 
 

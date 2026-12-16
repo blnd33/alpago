@@ -112,7 +112,7 @@ def upcoming_days(coach, count=BOOK_AHEAD_DAYS):
 def _hold_court(lesson, court):
     lesson.stadium_id = court.id
     lesson.court_block = CourtBlock(stadium_id=court.id, start_at=lesson.start_at, end_at=lesson.end_at, kind='lesson',
-                                    reason=f'Lesson · {lesson.coach.name} · {lesson.player_name}'[:200],
+                                    reason=f'Session · {lesson.coach.name} · {lesson.player_name}'[:200],
                                     created_by=lesson.created_by)
 
 
@@ -125,7 +125,7 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
     if not coach or not coach.is_active:
         raise LessonError('Choose a coach.')
     if source == 'website' and not coach.bookable:
-        raise LessonError('This coach is not taking lessons online right now.')
+        raise LessonError('This coach is not taking sessions online right now.')
     if not name or len(phone_digits(phone)) < 7:
         raise LessonError('Enter your name and phone number.')
     if not isinstance(day, date):
@@ -141,17 +141,17 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
     i = open_hours.index(hour)
     block = open_hours[i:i + hours]
     if len(block) < hours:
-        raise LessonError('That lesson would run past closing time.')
+        raise LessonError('That session would run past closing time.')
     if check_hours and any(x not in coach.hours_for(day.weekday()) for x in block):
         raise LessonError(f'{coach.name} does not teach at that time.')
     if source == 'website' and day > date.today() + timedelta(days=BOOK_AHEAD_DAYS):
-        raise LessonError(f'Lessons can be booked up to {BOOK_AHEAD_DAYS} days ahead.')
+        raise LessonError(f'Sessions can be booked up to {BOOK_AHEAD_DAYS} days ahead.')
     start = slot_start(day, hour, s)
     if start <= datetime.now():
         raise LessonError('That time has already passed.')
     end = start + timedelta(hours=hours)
     if coach_busy(coach.id, start, end):
-        raise LessonError(f'{coach.name} already has a lesson at that time.')
+        raise LessonError(f'{coach.name} already has a session at that time.')
     court = None
     if stadium_id:
         court = db.session.get(Stadium, int(stadium_id))
@@ -174,7 +174,7 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
     if source == 'website':
         try:
             from app.services.notify import notify_admins
-            notify_admins(title='New lesson request',
+            notify_admins(title='New session request',
                           message=f'{name} · {coach.name} · {day:%d %b} {format_clock(start)} · {court.name}',
                           url='/admin/lessons', ntype='lesson_request')
         except Exception as exc:
@@ -184,7 +184,7 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
 
 def confirm(lesson):
     if lesson.status != 'pending':
-        raise LessonError('Only a pending lesson can be confirmed.')
+        raise LessonError('Only a pending session can be confirmed.')
     lesson.status, lesson.confirmed_at = 'confirmed', datetime.utcnow()
     db.session.commit()
 
@@ -192,7 +192,7 @@ def confirm(lesson):
 def cancel(lesson, reason=None):
     """Cancel and free the court (people on the waitlist for that time are told)."""
     if lesson.status not in CoachLesson.ACTIVE:
-        raise LessonError('This lesson is not active.')
+        raise LessonError('This session is not active.')
     lesson.status, lesson.cancelled_at = 'cancelled', datetime.utcnow()
     lesson.cancel_reason = (reason or '').strip()[:200] or None
     court_id, start, end = lesson.stadium_id, lesson.start_at, lesson.end_at
@@ -214,7 +214,7 @@ def set_outcome(lesson, status):
     if status not in ('completed', 'no_show'):
         raise LessonError('Unknown status.')
     if lesson.status not in ('pending', 'confirmed', 'completed', 'no_show'):
-        raise LessonError('This lesson was cancelled.')
+        raise LessonError('This session was cancelled.')
     lesson.status = status
     db.session.commit()
 
@@ -224,7 +224,7 @@ def mark_paid(lesson, amount, method='cash'):
     if amount < 0:
         raise LessonError('Enter the amount received.')
     if lesson.status == 'cancelled':
-        raise LessonError('This lesson was cancelled.')
+        raise LessonError('This session was cancelled.')
     lesson.paid_amount = amount
     lesson.paid_method = (method if method in ('cash', 'card') else 'cash') if amount else None
     # Local time, like POS payments: Reports and Owner live group money by the local day.
@@ -243,10 +243,10 @@ def player_whatsapp(lesson, status_url=None):
         return None
     site = (settings().site_name or 'Alpago')
     if lesson.status == 'cancelled':
-        msg = (f'{site}: your lesson with {lesson.coach.name} on {lesson.day:%a %d %b} at {format_clock(lesson.start_at)} '
+        msg = (f'{site}: your session with {lesson.coach.name} on {lesson.day:%a %d %b} at {format_clock(lesson.start_at)} '
                f'was cancelled.' + (f' {lesson.cancel_reason}' if lesson.cancel_reason else '') + ' Sorry, we hope to see you soon.')
     else:
-        msg = (f'{site}: your lesson with {lesson.coach.name} is confirmed for {lesson.day:%a %d %b}, '
+        msg = (f'{site}: your session with {lesson.coach.name} is confirmed for {lesson.day:%a %d %b}, '
                f'{lesson.time_label}' + (f' on {lesson.court_name}' if lesson.court_name else '') +
                (f'. Price {lesson.price:,} IQD, pay at the venue' if lesson.price else '') +
                f'. Booking code {lesson.code}.' + (f' Details: {status_url}' if status_url else ''))
@@ -258,5 +258,5 @@ def coach_whatsapp(coach, link):
     if not phone:
         return None
     site = (settings().site_name or 'Alpago')
-    msg = f'{site}: hi {coach.name}, this is your private lesson schedule. Keep the link to yourself: {link}'
+    msg = f'{site}: hi {coach.name}, this is your private session schedule. Keep the link to yourself: {link}'
     return f'https://wa.me/{phone}?text={quote(msg)}'
