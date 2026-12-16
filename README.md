@@ -55,7 +55,7 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 - Home, The club (`/about`), Visit us (`/contact`, hours and FAQ), Membership (`/membership`) and the court booking page (`/booking/`), in English, Arabic and Kurdish, built for phones first and RTL-aware.
 - Quiet, editorial look in the Alpago palette and fonts (`static/css/site.css`, `static/js/site.js`, layout `templates/public/base.html`). Text lives in `app/translations_site.py`.
 - Online booking in five steps: court, day, free start times (with quiet-hour discounts), length and contact details. It uses each court's own price, is rate limited, and the confirmation page needs the booking code in the link.
-- Photos: add them in **Settings → Website photos** (hero, courts, academy, lounge, club, visit). Until a photo is added the site shows a line drawing in the brand colours. Court cards use the photo set on each court.
+- Photos: add them in **Website → Photos & video** in the admin (`/admin/website?tab=photos`): hero, courts, academy, lounge, club, visit, tournaments, membership and store, plus the home video. Until a photo is added the site shows a line drawing in the brand colours. Court cards use the photo set on each court.
 - The shop and gaming pages show a "coming soon" page in the new style.
 
 **Admin panel**

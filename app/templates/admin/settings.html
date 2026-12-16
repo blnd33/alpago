@@ -250,7 +250,10 @@
     <h2>Website</h2>
     <p>Texts, colours, photos, home sections and the moving bar at the top of the website are edited on the Website page.</p>
   </div>
-  <div><a class="btn btn-outline-secondary" href="{{ url_for('admin.website') }}"><i class="icon-globe"></i> Open the Website page</a></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.website', tab='photos') }}"><i class="icon-image"></i> Photos &amp; video</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.website') }}"><i class="icon-globe"></i> Open the Website page</a>
+  </div>
 </section>
 {% endblock %}
 
