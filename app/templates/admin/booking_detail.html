@@ -36,11 +36,6 @@
                     <h6>
                         {% if booking.status == 'pending' %}
                             <span class="badge badge-pending">{{ t('pending') }}</span>
-                        {% elif booking.status == 'pending_cancel' %}
-                            <span class="badge bg-warning text-dark">
-                                <i class="fas fa-exclamation-triangle me-1"></i>
-                                {% if current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
-                            </span>
                         {% elif booking.status == 'confirmed' %}
                             <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
                         {% elif booking.status == 'cancelled' %}
@@ -151,21 +146,6 @@
                 <i class="fas fa-times me-2"></i>{{ t('cancel') }}
             </button>
 
-            {% elif booking.status == 'pending_cancel' %}
-            <!-- ✅ أزرار طلب الإلغاء -->
-            <div class="alert alert-warning py-2 mb-3">
-                <i class="fas fa-exclamation-triangle me-1"></i>
-                {% if current_lang == 'ar' %}العميل طلب إلغاء هذا الحجز{% else %}Customer requested to cancel this booking{% endif %}
-            </div>
-            <button class="btn btn-danger w-100 mb-2" id="btn-approve-cancel">
-                <i class="fas fa-check me-2"></i>
-                {% if current_lang == 'ar' %}قبول الإلغاء{% else %}Approve Cancel{% endif %}
-            </button>
-            <button class="btn btn-success w-100 mb-2" id="btn-reject-cancel">
-                <i class="fas fa-undo me-2"></i>
-                {% if current_lang == 'ar' %}رفض الإلغاء{% else %}Reject Cancel{% endif %}
-            </button>
-
             {% elif booking.status == 'confirmed' %}
             <button class="btn btn-info w-100 mb-2" id="btn-complete">
                 <i class="fas fa-check-double me-2"></i>
@@ -240,20 +220,6 @@ document.getElementById('btn-cancel')?.addEventListener('click', async () => {
 document.getElementById('btn-complete')?.addEventListener('click', async () => {
     if ((await Alp.confirm('{% if current_lang == "ar" %}هل أنت متأكد من الإكمال؟{% else %}Are you sure you want to mark as complete?{% endif %}'))) {
         updateStatus('completed');
-    }
-});
-
-// ✅ قبول طلب الإلغاء
-document.getElementById('btn-approve-cancel')?.addEventListener('click', async () => {
-    if ((await Alp.confirm('{% if current_lang == "ar" %}قبول طلب الإلغاء؟ سيتم إلغاء الحجز نهائياً.{% else %}Approve cancel request? Booking will be cancelled permanently.{% endif %}', { danger: true }))) {
-        updateStatus('cancelled');
-    }
-});
-
-// ✅ رفض طلب الإلغاء
-document.getElementById('btn-reject-cancel')?.addEventListener('click', async () => {
-    if ((await Alp.confirm('{% if current_lang == "ar" %}رفض طلب الإلغاء؟ سيبقى الحجز مؤكداً.{% else %}Reject cancel request? Booking will remain confirmed.{% endif %}', { danger: true }))) {
-        updateStatus('confirmed');
     }
 });
 

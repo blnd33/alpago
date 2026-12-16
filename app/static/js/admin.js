@@ -43,7 +43,6 @@
         setBadge('pendingBookingsBadge', c.pending_bookings);
         setBadge('pendingOrdersBadge', c.pending_orders);
         setBadge('lessonsBadge', c.pending_lessons);
-        setBadge('cancelRequestsBadge', c.cancel_requests || 0);
         setBadge('notifBadge', c.unread_notifications);
         setText('statTotalBookings', fmt(s.total_bookings));
         setText('statTodayBookings', fmt(s.today_bookings));

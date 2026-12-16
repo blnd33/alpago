@@ -258,7 +258,7 @@ def _pending_lessons():
 
 
 # =====================================================================
-# ✅ FIX 1: inject_admin_counts — فصل pending عن pending_cancel
+# inject_admin_counts — badge numbers for the admin menu
 # =====================================================================
 @admin_bp.app_context_processor
 def inject_admin_counts():
@@ -269,7 +269,6 @@ def inject_admin_counts():
             'pending_bookings_count': 0,
             'pending_orders_count': 0,
             'pending_lessons_count': 0,
-            'cancel_requests_count': 0
         }
 
     # ✅ pending فقط — لا يشمل pending_cancel
@@ -278,9 +277,6 @@ def inject_admin_counts():
     ).count()
 
     pending_orders_count = Order.query.filter_by(status='pending').count()
-
-    # ✅ cancel requests عداد منفصل
-    cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
 
     low_stock_count = waitlist_count = pending_lessons_count = 0
     try:
@@ -301,7 +297,6 @@ def inject_admin_counts():
         'waitlist_count': waitlist_count,
         'pending_bookings_count': pending_bookings_count,
         'pending_orders_count': pending_orders_count,
-        'cancel_requests_count': cancel_requests_count
     }
 
 
@@ -453,16 +448,6 @@ def pending_bookings():
     return render_template('admin/pending_bookings.html', bookings=bookings, stadiums=stadiums)
 
 
-# ✅ صفحة Cancel Requests المنفصلة
-@admin_bp.route('/cancel-requests')
-@login_required
-@permission_required('can_manage_bookings')
-def cancel_requests():
-    # ✅ pending_cancel فقط
-    bookings = Booking.query.filter(
-        Booking.status == 'pending_cancel'
-    ).order_by(Booking.created_at.desc()).all()
-    return render_template('admin/cancel_requests.html', bookings=bookings)
 
 
 @admin_bp.route('/api/booking/<int:booking_id>/approve', methods=['POST'])
@@ -650,7 +635,7 @@ def update_booking_status(booking_id):
     new_status = (data.get('status') or '').strip().lower()
     reason = (data.get('reason') or '').strip()
 
-    if new_status not in ['pending', 'pending_cancel', 'confirmed', 'completed', 'cancelled']:
+    if new_status not in ['pending', 'confirmed', 'completed', 'cancelled']:
         return jsonify({'success': False, 'message': 'Invalid status'}), 400
 
     old_status = booking.status
@@ -661,21 +646,6 @@ def update_booking_status(booking_id):
             booking.confirmed_at = datetime.utcnow()
             if hasattr(booking, 'confirmed_by'):
                 booking.confirmed_by = current_user.id
-        if old_status == 'pending_cancel':
-            existing_notes = booking.notes or ''
-            extra_note = '[Cancel request rejected by admin]'
-            if extra_note not in existing_notes:
-                booking.notes = f"{existing_notes}\n{extra_note}".strip()
-
-    if new_status == 'pending_cancel':
-        if not booking.confirmed_at:
-            booking.confirmed_at = datetime.utcnow()
-        if hasattr(booking, 'confirmed_by') and not getattr(booking, 'confirmed_by', None):
-            booking.confirmed_by = current_user.id
-        existing_notes = booking.notes or ''
-        extra_note = '[Cancel requested]'
-        if extra_note not in existing_notes:
-            booking.notes = f"{existing_notes}\n{extra_note}".strip()
 
     if new_status == 'cancelled':
         booking.confirmed_at = None
@@ -2523,7 +2493,7 @@ def add_expense():
 
 
 # =====================================================================
-# ✅ FIX 3: admin_live_dashboard — أضف cancel_requests للـ JS badge
+# admin_live_dashboard — counts for the admin badges
 # =====================================================================
 @admin_bp.route('/api/live-dashboard', methods=['GET'])
 @login_required
@@ -2534,9 +2504,6 @@ def admin_live_dashboard():
     pending_bookings_count = Booking.query.filter(
         Booking.status == 'pending'
     ).count()
-
-    # ✅ cancel requests منفصل للـ badge الأحمر
-    cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
 
     pending_orders_count = Order.query.filter_by(status='pending').count()
     unread_notifications_count = Notification.query.filter(
@@ -2554,7 +2521,6 @@ def admin_live_dashboard():
     return jsonify({'success': True,
         'counts': {
             'pending_bookings': pending_bookings_count,
-            'cancel_requests': cancel_requests_count,      # ✅ جديد
             'pending_orders': pending_orders_count,
             'pending_lessons': _pending_lessons(),
             'unread_notifications': unread_notifications_count
@@ -2680,110 +2646,6 @@ def delete_expense(expense_id):
         db.session.rollback()
         flash(_tr('خطأ: {p0}', p0=str(e)), 'danger')
         return redirect(url_for('admin.manage_expenses'))
-
-
-
-# ========================================
-# ✅ CANCEL REQUESTS — قبول أو رفض طلب الإلغاء
-# ========================================
-
-@admin_bp.route('/api/booking/<int:booking_id>/approve-cancel', methods=['POST'])
-@login_required
-@permission_required('can_manage_bookings')
-def approve_cancel_request(booking_id):
-    """الأدمن يوافق على الإلغاء — يلغي الحجز"""
-    booking = Booking.query.get(booking_id)
-    if not booking:
-        return jsonify({'success': False, 'message': 'Booking not found'}), 404
-    if booking.status != 'pending_cancel':
-        return jsonify({'success': False, 'message': _tr('هذا الحجز ليس في حالة طلب إلغاء')}), 400
-
-    booking.status = 'cancelled'
-    booking.confirmed_at = None
-    if hasattr(booking, 'confirmed_by'):
-        booking.confirmed_by = None
-
-    existing_notes = booking.notes or ''
-    extra_note = '[Cancel approved by admin]'
-    if extra_note not in existing_notes:
-        booking.notes = f"{existing_notes}\n{extra_note}".strip()
-
-    try:
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'message': _tr('خطأ: {p0}', p0=str(e))}), 500
-
-
-    try:
-        notify_admins(
-            title="Cancel request approved ✅",
-            message=f"Booking #{booking.id} cancelled for {booking.customer_name}",
-            url=f"/admin/booking/{booking.id}",
-            ntype="booking_cancelled"
-        )
-    except Exception as e:
-        print("❌ Notification error:", e)
-
-    try:
-        log_activity(
-            action="approve_cancel_request", entity_type="booking", entity_id=booking.id,
-            title="Approved cancel request",
-            note=f"Customer: {booking.customer_name} | Source: {booking.source}",
-            amount=int(booking.final_price or 0), payment_method="booking"
-        )
-    except Exception as e:
-        print("❌ Activity log error:", e)
-
-    return jsonify({
-        'success': True,
-        'message': _tr('تم قبول طلب الإلغاء وإلغاء الحجز ✅'),
-        'booking_id': booking.id,
-        'new_status': 'cancelled'
-    })
-
-
-@admin_bp.route('/api/booking/<int:booking_id>/reject-cancel', methods=['POST'])
-@login_required
-@permission_required('can_manage_bookings')
-def reject_cancel_request(booking_id):
-    """الأدمن يرفض طلب الإلغاء — يرجع الحجز لـ confirmed"""
-    booking = Booking.query.get(booking_id)
-    if not booking:
-        return jsonify({'success': False, 'message': 'Booking not found'}), 404
-    if booking.status != 'pending_cancel':
-        return jsonify({'success': False, 'message': _tr('هذا الحجز ليس في حالة طلب إلغاء')}), 400
-
-    booking.status = 'confirmed'
-
-    existing_notes = booking.notes or ''
-    extra_note = '[Cancel request rejected by admin — booking remains confirmed]'
-    if extra_note not in existing_notes:
-        booking.notes = f"{existing_notes}\n{extra_note}".strip()
-
-    try:
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'message': _tr('خطأ: {p0}', p0=str(e))}), 500
-
-
-    try:
-        log_activity(
-            action="reject_cancel_request", entity_type="booking", entity_id=booking.id,
-            title="Rejected cancel request",
-            note=f"Customer: {booking.customer_name} | Booking remains confirmed",
-            amount=int(booking.final_price or 0), payment_method="booking"
-        )
-    except Exception as e:
-        print("❌ Activity log error:", e)
-
-    return jsonify({
-        'success': True,
-        'message': _tr('تم رفض طلب الإلغاء — الحجز لا يزال مؤكداً ✅'),
-        'booking_id': booking.id,
-        'new_status': 'confirmed'
-    })
 
 
 # Venue operations pages (closures, waitlist, recurring bookings, tournaments, stock).

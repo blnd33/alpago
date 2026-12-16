@@ -13,7 +13,6 @@ ADMIN_STRINGS = {
     # Pages
     'dashboard': ('Dashboard', 'لوحة التحكم', 'داشبۆرد'),
     'pending_bookings': ('Pending', 'بانتظار الموافقة', 'چاوەڕێ'),
-    'cancel_requests': ('Cancel requests', 'طلبات الإلغاء', 'داخوازیێن هەلوەشاندنێ'),
     'all_bookings': ('All bookings', 'كل الحجوزات', 'هەمی حجز'),
     'bookings': ('Bookings', 'الحجوزات', 'حجزکرن'),
     'gaming_bookings': ('Gaming bookings', 'حجوزات الألعاب', 'حجزێن یاریان'),
