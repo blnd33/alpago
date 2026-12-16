@@ -67,9 +67,6 @@
             {{ nav('admin.lessons', 'calendar-check', t('coach_lessons'), active_when='lesson', badge=pending_lessons_count, badge_id='lessonsBadge') }}
             {% endif %}
             {% endif %}
-            {% if modules.gaming %}
-            {{ nav('admin.manage_gaming_bookings', 'gamepad-2', t('gaming_bookings')) }}
-            {% endif %}
         </div>
         {% endif %}
 
@@ -85,7 +82,6 @@
             {% endif %}
             {% if u.has_perm('can_manage_stadiums') %}
             {{ nav('pos.manage_tables', 'armchair', t('tables')) }}
-            {% if modules.gaming %}{{ nav('admin.manage_gaming_stations', 'monitor', t('gaming_stations')) }}{% endif %}
             {% endif %}
         </div>
         {% endif %}

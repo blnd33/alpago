@@ -115,34 +115,7 @@
   {% endfor %}
 </div>
 
-<!-- Gaming (module) -->
-{% if modules.gaming and gaming_stations %}
-<header class="pos-section"><h2>{{ t('gaming') }}</h2><span class="alp-pill">{{ gaming_sessions|length }}/{{ gaming_stations|length }} {{ t('in_use_count') }}</span></header>
-<div class="row g-3 mb-5">
-  {% for station in gaming_stations %}
-    {% set gsess = gaming_sessions.get(station.id) %}
-    {% set busy = gsess is not none %}
-    {% set live = gaming_live.get(station.id) %}
-    <div class="col-6 col-md-4 col-xl-2">
-      <article class="pos-tile pos-tile--compact {{ 'is-busy' if busy }}">
-        <span class="alp-label">{{ station.get_type_label() }}</span>
-        <h3 class="pos-tile__name">{{ station.name }}</h3>
-        <div class="my-2">{{ tile_status(busy) }}</div>
-        {% if busy and live %}<div class="pos-tile__meta alp-num">{{ live.minutes }} {{ t('min_short') }} · {{ live.price|iqd }}</div>{% endif %}
-        <div class="pos-tile__actions pt-2">
-          {% if busy %}
-            <a href="{{ url_for('pos.session_detail', session_id=gsess.id) }}" class="btn btn-sm btn-primary">{{ t('open_session') }}</a>
-          {% else %}
-            <button class="btn btn-sm btn-outline-primary" type="button" data-start-gaming="{{ station.id }}" data-name="{{ station.name }}"><i class="icon-play"></i> {{ t('start') }}</button>
-          {% endif %}
-        </div>
-      </article>
-    </div>
-  {% endfor %}
-</div>
-{% endif %}
-
-<!-- Start session modal (courts + gaming) -->
+<!-- Start session modal (courts) -->
 <div class="modal fade" id="startModal" tabindex="-1" aria-labelledby="startModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" action="{{ url_for('pos.start_session') }}" method="post">
@@ -197,14 +170,13 @@
     modal.show();
   }
   document.addEventListener('click', function (e) {
-    var c = e.target.closest('[data-start-court]'), g = e.target.closest('[data-start-gaming]');
+    var c = e.target.closest('[data-start-court]');
     if (c && c.dataset.closed) {
       Alp.confirm(c.dataset.name + ': ' + {{ t('court_closed_start')|tojson }}.replace('{reason}', c.dataset.closed), { ok: {{ t('start_session')|tojson }} })
         .then(function (yes) { if (yes) open('stadium', c.dataset.startCourt, c.dataset.name); });
       return;
     }
     if (c) open('stadium', c.dataset.startCourt, c.dataset.name);
-    if (g) open('gaming', g.dataset.startGaming, g.dataset.name);
   });
 
   // Barcode price check

@@ -33,9 +33,6 @@ def _asset_version(static_dir):
 # Endpoint prefixes that belong to an optional module.
 MODULE_ENDPOINTS = {
     'store': ('store.',),
-    'gaming': ('admin.manage_gaming', 'admin.add_gaming', 'admin.edit_gaming', 'admin.toggle_gaming',
-               'admin.delete_gaming', 'admin.confirm_gaming', 'admin.cancel_gaming',
-               'booking.gaming_', 'booking.create_gaming'),
     'tapane': ('tapane.', 'admin.sync_tapane_bookings'),
     'training': ('main.training', 'admin.lesson', 'public.coach', 'public.lesson'),
     'tournaments': ('admin.tournament', 'public.tournament'),
@@ -140,7 +137,7 @@ def create_app(config_name=None):
         ep = request.endpoint or ''
         for key, prefixes in MODULE_ENDPOINTS.items():
             if ep.startswith(prefixes) and not module_on(key):
-                if request.path.startswith(('/admin/api', '/booking/gaming/api', '/tapane')) or request.is_json:
+                if request.path.startswith(('/admin/api', '/tapane')) or request.is_json:
                     return jsonify({'success': False, 'message': f'The {key} module is turned off.'}), 404
                 abort(404)
 
@@ -181,7 +178,7 @@ def create_app(config_name=None):
             'current_lang': current_lang,
             'is_rtl': current_lang in ('ar', 'ku'),
             'modules': settings.modules if settings else {k: module_on(k) for k in
-                                                          ('store', 'gaming', 'tapane', 'sheets', 'training', 'tournaments', 'members')},
+                                                          ('store', 'tapane', 'sheets', 'training', 'tournaments', 'members')},
             'module_on': module_on,
             'csrf_token': generate_csrf,
             'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),

@@ -19,8 +19,6 @@ import random
 import io
 import json
 from app.models.coach import Coach
-from app.models.gaming_station import GamingStation
-from app.models.gaming_booking import GamingBooking
 from app.models.push_subscription import PushSubscription
 from app.services.push_service import get_vapid_public_key
 
@@ -1720,110 +1718,6 @@ def delete_stadium(stadium_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': str(e)}), 500
-
-
-# ========================================
-# GAMING STATIONS
-# ========================================
-
-@admin_bp.route('/gaming-stations')
-@login_required
-@permission_required('can_manage_stadiums')
-def manage_gaming_stations():
-    stations = GamingStation.query.order_by(GamingStation.station_type.asc(), GamingStation.id.asc()).all()
-    return render_template('admin/gaming_stations.html', stations=stations)
-
-
-@admin_bp.route('/gaming-stations/add', methods=['POST'])
-@login_required
-@permission_required('can_manage_stadiums')
-def add_gaming_station():
-    name = (request.form.get('name') or '').strip()
-    station_type = request.form.get('station_type', 'PC')
-    price = float(request.form.get('price_per_hour') or 0)
-    if not name:
-        flash(_tr('الاسم مطلوب'), 'error')
-        return redirect(url_for('admin.manage_gaming_stations'))
-    station = GamingStation(name=name, station_type=station_type, price_per_hour=price, is_active=True)
-    db.session.add(station)
-    db.session.commit()
-    flash(_tr('تمت إضافة {p0} ✅', p0=name), 'success')
-    return redirect(url_for('admin.manage_gaming_stations'))
-
-
-@admin_bp.route('/gaming-stations/<int:station_id>/edit', methods=['POST'])
-@login_required
-@permission_required('can_manage_stadiums')
-def edit_gaming_station(station_id):
-    station = GamingStation.query.get_or_404(station_id)
-    station.name = (request.form.get('name') or station.name).strip()
-    station.station_type = request.form.get('station_type', station.station_type)
-    station.price_per_hour = float(request.form.get('price_per_hour') or 0)
-    station.is_active = bool(request.form.get('is_active'))
-    db.session.commit()
-    flash(_tr('تم تحديث المحطة ✅'), 'success')
-    return redirect(url_for('admin.manage_gaming_stations'))
-
-
-@admin_bp.route('/gaming-stations/<int:station_id>/toggle', methods=['POST'])
-@login_required
-@permission_required('can_manage_stadiums')
-def toggle_gaming_station(station_id):
-    station = GamingStation.query.get_or_404(station_id)
-    station.is_active = not station.is_active
-    db.session.commit()
-    flash((_tr('تم تفعيل') if station.is_active else _tr('تم تعطيل')) + ' ' + station.name, 'success')
-    return redirect(url_for('admin.manage_gaming_stations'))
-
-
-@admin_bp.route('/gaming-stations/<int:station_id>/delete', methods=['POST'])
-@login_required
-@permission_required('can_manage_stadiums')
-def delete_gaming_station(station_id):
-    station = GamingStation.query.get_or_404(station_id)
-    name = station.name
-    db.session.delete(station)
-    db.session.commit()
-    flash(_tr('تم حذف {p0}', p0=name), 'success')
-    return redirect(url_for('admin.manage_gaming_stations'))
-
-
-# ========================================
-# GAMING BOOKINGS
-# ========================================
-
-@admin_bp.route('/gaming-bookings')
-@login_required
-@permission_required('can_manage_bookings')
-def manage_gaming_bookings():
-    status_filter = request.args.get('status', '')
-    query = GamingBooking.query.order_by(GamingBooking.created_at.desc())
-    if status_filter:
-        query = query.filter_by(status=status_filter)
-    bookings = query.all()
-    return render_template('admin/gaming_bookings.html', bookings=bookings, status_filter=status_filter)
-
-
-@admin_bp.route('/gaming-bookings/<int:booking_id>/confirm', methods=['POST'])
-@login_required
-@permission_required('can_manage_bookings')
-def confirm_gaming_booking(booking_id):
-    b = GamingBooking.query.get_or_404(booking_id)
-    b.status = 'confirmed'
-    db.session.commit()
-    flash(f'Booking #{b.id} confirmed', 'success')
-    return redirect(url_for('admin.manage_gaming_bookings'))
-
-
-@admin_bp.route('/gaming-bookings/<int:booking_id>/cancel', methods=['POST'])
-@login_required
-@permission_required('can_manage_bookings')
-def cancel_gaming_booking(booking_id):
-    b = GamingBooking.query.get_or_404(booking_id)
-    b.status = 'cancelled'
-    db.session.commit()
-    flash(f'Booking #{b.id} cancelled', 'success')
-    return redirect(url_for('admin.manage_gaming_bookings'))
 
 
 # ========================================
