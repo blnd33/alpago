@@ -1086,7 +1086,6 @@ def manage_products():
 @login_required
 @permission_required('can_manage_products')
 def add_product_api():
-    print(">>> add_product_api route HIT")
     try:
         name_ku = (request.form.get('name_ku') or '').strip()
         name_ar = (request.form.get('name_ar') or '').strip() or None

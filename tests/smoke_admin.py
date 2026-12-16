@@ -614,6 +614,31 @@ with app.test_client() as c:
     expect(r.status_code == 200 and d.get('booking_code', '').encode() in r.data, '[site] confirmation with code')
     check(c, conf.split('?')[0], expect=(404,), label='[site no code] ')
     check(c, conf.split('?')[0] + '?code=ALP-NOPE00', expect=(404,), label='[site wrong code] ')
+    # the booking API follows Admin: hidden courts and closed hours are refused, not just hidden in the page
+    guest = {'date': day, 'duration_hours': 1, 'customer_name': 'API Guest', 'customer_phone': '07501112222'}
+    with app.app_context():
+        from app.models.stadium import Stadium
+        st = db.session.get(Stadium, court_id)
+        st.show_in_booking = False
+        s = Settings.query.first()
+        old_hours = (s.opening_hour, s.closing_hour)
+        s.opening_hour, s.closing_hour = 9, 23
+        db.session.commit()
+    r = c.post('/booking/api/create-booking', json={**guest, 'stadium_id': court_id, 'start_hour': 19})
+    expect(r.status_code == 404, '[site] a court hidden from online booking cannot be booked through the API')
+    with app.app_context():
+        db.session.get(Stadium, court_id).show_in_booking = True
+        db.session.commit()
+    hours = [x['hour'] for x in c.get(f'/booking/api/get-slots/{court_id}/{day}').get_json() or []]
+    expect(hours == list(range(9, 23)), '[site] a venue closing before midnight offers only its open hours')
+    for start, dur in ((4, 1), (22, 2)):
+        r = c.post('/booking/api/create-booking', json={**guest, 'stadium_id': court_id, 'start_hour': start,
+                                                        'duration_hours': dur})
+        expect(r.status_code == 400, f'[site] booking {start}:00 for {dur}h outside opening hours is refused')
+    with app.app_context():
+        s = Settings.query.first()
+        s.opening_hour, s.closing_hour = old_hours
+        db.session.commit()
 with app.test_client() as c:  # website photos are saved, shown and removed (in a temp static folder)
     import io
     from PIL import Image
