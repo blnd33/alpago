@@ -16,7 +16,6 @@ ADMIN_STRINGS = {
     'cancel_requests': ('Cancel requests', 'طلبات الإلغاء', 'داخوازیێن هەلوەشاندنێ'),
     'all_bookings': ('All bookings', 'كل الحجوزات', 'هەمی حجز'),
     'bookings': ('Bookings', 'الحجوزات', 'حجزکرن'),
-    'training_requests': ('Training requests', 'طلبات التدريب', 'داخوازیێن ڕاهێنانێ'),
     'gaming_bookings': ('Gaming bookings', 'حجوزات الألعاب', 'حجزێن یاریان'),
     'courts': ('Courts', 'الملاعب', 'یاریگەه'),
     'coaches': ('Coaches', 'المدربون', 'ڕاهێنەر'),

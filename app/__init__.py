@@ -37,9 +37,7 @@ MODULE_ENDPOINTS = {
                'admin.delete_gaming', 'admin.confirm_gaming', 'admin.cancel_gaming',
                'booking.gaming_', 'booking.create_gaming'),
     'tapane': ('tapane.', 'admin.sync_tapane_bookings'),
-    'training': ('admin.manage_training_requests', 'admin.update_training_request_status',
-                 'admin.delete_training_request', 'main.training', 'main.submit_training_request',
-                 'admin.lesson', 'public.coach', 'public.lesson'),
+    'training': ('main.training', 'admin.lesson', 'public.coach', 'public.lesson'),
     'tournaments': ('admin.tournament', 'public.tournament'),
     'members': ('admin.member', 'admin.card_type', 'admin.offer', 'public.card', 'pos.member', 'pos.card', 'main.membership'),
 }

@@ -19,7 +19,6 @@ import random
 import io
 import json
 from app.models.coach import Coach
-from app.models.coach_training_request import CoachTrainingRequest
 from app.models.gaming_station import GamingStation
 from app.models.gaming_booking import GamingBooking
 from app.models.push_subscription import PushSubscription
@@ -276,7 +275,6 @@ def inject_admin_counts():
             'waitlist_count': 0,
             'pending_bookings_count': 0,
             'pending_orders_count': 0,
-            'new_training_requests_count': 0,
             'pending_lessons_count': 0,
             'cancel_requests_count': 0
         }
@@ -287,7 +285,6 @@ def inject_admin_counts():
     ).count()
 
     pending_orders_count = Order.query.filter_by(status='pending').count()
-    new_training_requests_count = CoachTrainingRequest.query.filter_by(status='new').count()
 
     # ✅ cancel requests عداد منفصل
     cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
@@ -311,7 +308,6 @@ def inject_admin_counts():
         'waitlist_count': waitlist_count,
         'pending_bookings_count': pending_bookings_count,
         'pending_orders_count': pending_orders_count,
-        'new_training_requests_count': new_training_requests_count,
         'cancel_requests_count': cancel_requests_count
     }
 
@@ -480,83 +476,6 @@ def timeline_api():
     tl = _build_day_timeline(day)
     return jsonify({'success': True, 'date': str(day), 'hours': tl['hours'], 'now_index': tl['now_index'],
                     'courts': [{'id': c.id, 'name': c.name, 'blocks': tl['blocks'][c.id]} for c in tl['courts']]})
-
-
-# ========================================
-# COACH TRAINING REQUESTS
-# ========================================
-
-@admin_bp.route('/training-requests')
-@login_required
-@permission_required('can_manage_bookings')
-def manage_training_requests():
-    from sqlalchemy import or_
-    status_filter = request.args.get('status', 'all').strip()
-    coach_filter = request.args.get('coach_id', 'all').strip()
-    search_q = request.args.get('q', '').strip()
-    query = CoachTrainingRequest.query
-    if status_filter != 'all':
-        query = query.filter(CoachTrainingRequest.status == status_filter)
-    if coach_filter != 'all':
-        try:
-            query = query.filter(CoachTrainingRequest.coach_id == int(coach_filter))
-        except (ValueError, TypeError):
-            pass
-    if search_q:
-        like = f"%{search_q}%"
-        query = query.filter(or_(CoachTrainingRequest.full_name.ilike(like), CoachTrainingRequest.phone.ilike(like)))
-    requests_list = query.order_by(CoachTrainingRequest.created_at.desc()).all()
-    coaches = Coach.query.order_by(Coach.id.asc()).all()
-    return render_template('admin/training_requests.html', requests_list=requests_list, coaches=coaches,
-        current_status=status_filter, current_coach=coach_filter, current_q=search_q)
-
-
-@admin_bp.route('/api/training-request/<int:request_id>/status', methods=['POST'])
-@login_required
-@permission_required('can_manage_bookings')
-def update_training_request_status(request_id):
-    training_request = CoachTrainingRequest.query.get(request_id)
-    if not training_request:
-        return jsonify({'success': False, 'message': _tr('طلب التدريب غير موجود')}), 404
-    data = request.json or {}
-    new_status = (data.get('status') or '').strip().lower()
-    allowed_statuses = ['new', 'contacted', 'scheduled', 'cancelled']
-    if new_status not in allowed_statuses:
-        return jsonify({'success': False, 'message': _tr('حالة غير صالحة')}), 400
-    old_status = training_request.status
-    training_request.status = new_status
-    db.session.commit()
-    try:
-        log_activity(action="update_training_request_status", entity_type="coach_training_request",
-            entity_id=training_request.id, title="Updated training request status",
-            note=f"{training_request.full_name} | Old: {old_status} -> New: {new_status}", payment_method="system")
-    except Exception as e:
-        print("❌ Activity log error:", e)
-    return jsonify({'success': True, 'message': _tr('تم تحديث حالة طلب التدريب بنجاح'),
-        'request_id': training_request.id, 'old_status': old_status, 'new_status': new_status})
-
-
-@admin_bp.route('/api/training-request/<int:request_id>', methods=['DELETE'])
-@login_required
-@permission_required('can_manage_bookings')
-def delete_training_request(request_id):
-    training_request = CoachTrainingRequest.query.get(request_id)
-    if not training_request:
-        return jsonify({'success': False, 'message': _tr('طلب التدريب غير موجود')}), 404
-    try:
-        rid = training_request.id
-        name = training_request.full_name
-        db.session.delete(training_request)
-        db.session.commit()
-        try:
-            log_activity(action="delete_training_request", entity_type="coach_training_request",
-                entity_id=rid, title="Deleted training request", note=f"{name}", payment_method="system")
-        except Exception as e:
-            print("❌ Activity log error:", e)
-        return jsonify({'success': True, 'message': _tr('تم حذف طلب التدريب بنجاح')})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
 
 
 # ========================================
@@ -2842,7 +2761,6 @@ def admin_live_dashboard():
     cancel_requests_count = Booking.query.filter_by(status='pending_cancel').count()
 
     pending_orders_count = Order.query.filter_by(status='pending').count()
-    new_training_requests_count = CoachTrainingRequest.query.filter_by(status='new').count()
     unread_notifications_count = Notification.query.filter(
         ((Notification.user_id == None) | (Notification.user_id == current_user.id)),
         Notification.is_read == False
@@ -2860,7 +2778,6 @@ def admin_live_dashboard():
             'pending_bookings': pending_bookings_count,
             'cancel_requests': cancel_requests_count,      # ✅ جديد
             'pending_orders': pending_orders_count,
-            'new_training_requests': new_training_requests_count,
             'pending_lessons': _pending_lessons(),
             'unread_notifications': unread_notifications_count
         },
