@@ -74,8 +74,9 @@ def _load():
 
 def forget():
     """Drop the per-request cache after a save."""
-    if has_app_context() and hasattr(g, '_site_content'):
-        del g._site_content
+    if has_app_context():
+        g.pop('_site_content', None)
+        g.pop('_site_sponsors', None)
 
 
 def text(key, lang):
@@ -176,3 +177,22 @@ def _groups():
 
 
 GROUPS = _groups()
+
+
+def sponsors():
+    """Active sponsors for the moving bar, in their chosen order (cached per request)."""
+    if not has_app_context():
+        return []
+    cached = getattr(g, '_site_sponsors', None)
+    if cached is not None:
+        return cached
+    rows = []
+    try:
+        from app.models.site_content import Sponsor
+        rows = (Sponsor.query.filter_by(is_active=True)
+                .order_by(Sponsor.sort_order, Sponsor.id).all())
+    except Exception:
+        from app import db
+        db.session.rollback()
+    g._site_sponsors = rows
+    return rows

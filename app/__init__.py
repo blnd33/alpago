@@ -183,6 +183,7 @@ def create_app(config_name=None):
             'site_colors': site_content.colors,
             'section_on': site_content.section_on,
             'bar_on': site_content.bar_on,
+            'sponsors': site_content.sponsors,
             'hero_video': site_content.hero_video,
         }
 

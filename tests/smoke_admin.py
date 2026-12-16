@@ -764,6 +764,67 @@ with app.test_client() as c:
         app.static_folder = real_static
     c.post('/admin/website/video', data={'show': '1', 'tint': '1'})
 
+# Admin > Website > Sponsors: logos and names slide in the moving bar; none shown -> the text messages
+with app.app_context():
+    from app.models.site_content import SiteOption, Sponsor
+    row = SiteOption.query.get('bar_on') or SiteOption(key='bar_on')
+    row.value = '1'
+    db.session.add(row)
+    db.session.commit()
+with app.test_client() as c:
+    import io
+    from PIL import Image
+    c.get('/set-language/en')
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    home = c.get('/').data
+    expect(b'ws-bar--sponsors' not in home and b'class="ws-bar"' in home, '[sponsors] none yet: the bar shows its messages')
+    check(c, '/admin/website?tab=sponsors', label='[sponsors] ')
+    real_static = app.static_folder
+    app.static_folder = os.path.join(tmp, 'static_sp')
+    try:
+        buf = io.BytesIO()
+        Image.new('RGBA', (300, 100), (20, 120, 200, 0)).save(buf, 'PNG')
+        buf.seek(0)
+        r = c.post('/admin/website/sponsors', data={'name': 'Smoke Bank', 'url': 'smokebank.example', 'logo': (buf, 'logo.png')},
+                   content_type='multipart/form-data')
+        with app.app_context():
+            sp = Sponsor.query.filter_by(name='Smoke Bank').first()
+            sp_id, sp_logo, sp_url = (sp.id, sp.logo, sp.url) if sp else (None, None, None)
+        logo_path = os.path.join(app.static_folder, 'uploads', 'sponsors', sp_logo or 'missing')
+        expect(r.status_code == 302 and sp_id and os.path.exists(logo_path) and sp_logo.endswith('.webp'), '[sponsors] added with its logo as webp')
+        expect(sp_url == 'https://smokebank.example', '[sponsors] link gets https://')
+        c.post('/admin/website/sponsors', data={'name': 'Smoke Cafe'})
+        home = c.get('/').data.decode()
+        expect('ws-bar--sponsors' in home and 'has-sponsors' in home, '[sponsors] the bar slides the sponsors')
+        expect(f'/static/uploads/sponsors/{sp_logo}' in home and 'Smoke Bank' in home and 'Smoke Cafe' in home, '[sponsors] logo and names are shown')
+        expect('href="https://smokebank.example"' in home and 'rel="noopener sponsored"' in home, '[sponsors] the sponsor links out')
+        expect('class="ws-bar"' not in home and home.count('role="marquee"') == 1, '[sponsors] the messages give way to the sponsors')
+        page = c.get('/admin/website?tab=sponsors').data
+        expect(b'Smoke Bank' in page and b'Smoke Cafe' in page, '[sponsors] listed in the admin')
+        r = c.post('/admin/website/sponsors', data={'id': sp_id, 'name': 'Smoke Bank', 'logo': (io.BytesIO(b'not an image'), 'x.png')},
+                   content_type='multipart/form-data')
+        expect(r.status_code == 302 and os.path.exists(logo_path), '[sponsors] a bad logo is refused and the old one kept')
+        with app.app_context():
+            cafe_id = Sponsor.query.filter_by(name='Smoke Cafe').first().id
+        c.post('/admin/website/sponsors', data={'id': sp_id, 'name': 'Smoke Bank'})  # switch off
+        c.post('/admin/website/sponsors', data={'id': cafe_id, 'name': 'Smoke Cafe'})
+        home = c.get('/').data
+        expect(b'ws-bar--sponsors' not in home and b'class="ws-bar"' in home, '[sponsors] all hidden: back to the messages')
+        c.post(f'/admin/website/sponsors/{sp_id}/delete')
+        c.post(f'/admin/website/sponsors/{cafe_id}/delete')
+        with app.app_context():
+            expect(Sponsor.query.count() == 0, '[sponsors] deleted')
+        expect(not os.path.exists(logo_path), '[sponsors] the logo file goes with it')
+    finally:
+        app.static_folder = real_static
+with app.test_client() as c:
+    r = c.post('/admin/website/sponsors', data={'name': 'Sneaky'})
+    expect(r.status_code == 302 and '/auth/login' in r.headers.get('Location', ''), '[sponsors] adding needs login')
+    with app.app_context():
+        expect(Sponsor.query.filter_by(name='Sneaky').count() == 0, '[sponsors] nothing added by a visitor')
+
 # Store: product list, bag, checkout, order (needs a product on the website)
 with app.app_context():
     from app.models.product import Product

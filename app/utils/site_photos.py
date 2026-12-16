@@ -101,3 +101,42 @@ def delete_photo(static_folder, slot):
         path = os.path.join(folder(static_folder), f'{slot}.webp')
         if os.path.exists(path):
             os.remove(path)
+
+
+# ---------------- Sponsor logos (moving bar) ----------------
+# Saved as static/uploads/sponsors/<id>-<random>.webp; a new name on every upload
+# so browsers never keep showing an old logo. Transparency is kept.
+SPONSOR_REL = ('uploads', 'sponsors')
+
+
+def save_sponsor_logo(static_folder, sponsor_id, file_storage, old_name=None):
+    """Validate an uploaded logo, store it as WebP and return the new file name. Raises ValueError."""
+    import secrets
+    from PIL import Image, ImageOps
+    try:
+        img = Image.open(file_storage.stream)
+        img.load()
+    except Exception:
+        raise ValueError('Choose a PNG, JPG or WebP logo')
+    img = ImageOps.exif_transpose(img)
+    has_alpha = img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info)
+    img = img.convert('RGBA' if has_alpha else 'RGB')
+    if has_alpha:  # trim empty see-through edges so the logo fills its tile
+        box = img.getchannel('A').getbbox()
+        if box:
+            img = img.crop(box)
+    img.thumbnail((600, 200))
+    target = os.path.join(static_folder, *SPONSOR_REL)
+    os.makedirs(target, exist_ok=True)
+    name = f'{int(sponsor_id)}-{secrets.token_hex(4)}.webp'
+    img.save(os.path.join(target, name), 'WEBP', quality=90, method=6)
+    delete_sponsor_logo(static_folder, old_name)
+    return name
+
+
+def delete_sponsor_logo(static_folder, name):
+    if not name or '/' in name or '\\' in name or name.startswith('.'):
+        return
+    path = os.path.join(static_folder, *SPONSOR_REL, name)
+    if os.path.exists(path):
+        os.remove(path)
