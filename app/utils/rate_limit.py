@@ -15,8 +15,9 @@ _lock = threading.Lock()
 
 
 def _client_ip():
-    fwd = request.headers.get('X-Forwarded-For', '')
-    return (fwd.split(',')[0].strip() if fwd else request.remote_addr) or 'unknown'
+    # Behind nginx, ProxyFix (wsgi.py) has already set remote_addr to the visitor's IP. Reading
+    # X-Forwarded-For here would trust whatever the visitor sent and let them dodge the limit.
+    return request.remote_addr or 'unknown'
 
 
 def rate_limit(limit: int, per_seconds: int, scope: str = None):
