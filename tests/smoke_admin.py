@@ -765,6 +765,52 @@ for lang in ('ar', 'ku'):
             r = check(c, url, label=f'[store {lang}] ')
             expect(b'ws_' not in r.data, f'[store {lang}] {url} has no untranslated keys')
 
+# Store on WhatsApp: product buttons, the message in each language, and the bag saved as an order
+from urllib.parse import unquote  # noqa: E402
+with app.app_context():
+    s = Settings.query.first()
+    s.whatsapp = '0750 123 4567'
+    Product.query.get(racket_id).stock = 3
+    db.session.commit()
+wa_text = lambda resp: unquote(resp.headers.get('Location', '').split('?text=', 1)[-1])  # noqa: E731
+with app.test_client() as c:
+    c.get('/set-language/en')
+    page = c.get(f'/store/product/{racket_id}').data
+    expect(f'/store/whatsapp/product/{racket_id}'.encode() in page, '[store wa] product page has Order on WhatsApp')
+    expect(f'/store/whatsapp/product/{racket_id}'.encode() in c.get('/store/').data, '[store wa] product cards link to WhatsApp')
+    r = c.get(f'/store/whatsapp/product/{racket_id}?qty=2')
+    text = wa_text(r)
+    expect(r.status_code == 302 and r.headers['Location'].startswith('https://wa.me/9647501234567?text='),
+           '[store wa] product goes to the venue WhatsApp (07xx becomes 964)')
+    expect('I would like to order' in text and 'Smoke racket × 2' in text and '190,000' in text
+           and f'/store/product/{racket_id}' in text, '[store wa] message has the item, quantity, price and link')
+    expect('× 3' in wa_text(c.get(f'/store/whatsapp/product/{racket_id}?qty=50')), '[store wa] quantity capped at the stock')
+    check(c, f'/store/whatsapp/product/{drink_id}', expect=(404,), label='[store wa hidden] ')
+    c.post('/store/cart/add', json={'product_id': racket_id, 'quantity': 2})
+    page = c.get('/store/cart').data
+    expect(b'/store/whatsapp/order' in page and b'/store/checkout' in page, '[store wa] bag offers WhatsApp and checkout')
+    r = c.post('/store/whatsapp/order')
+    loc = r.headers.get('Location', '')
+    expect(r.status_code == 302 and '/store/order-success/' in loc, '[store wa] bag order saved')
+    page = c.get(loc).data.decode()
+    expect('Send on WhatsApp' in page and 'https://wa.me/9647501234567?text=' in page and 'sessionStorage' in page,
+           '[store wa] order page opens WhatsApp')
+    expect('Order+number' in page or 'Order%20number' in page, '[store wa] WhatsApp message carries the order number')
+    expect((c.get('/store/cart/count').get_json() or {}).get('count') == 0, '[store wa] bag emptied')
+    with app.app_context():
+        o = Order.query.order_by(Order.id.desc()).first()
+        expect(o.customer_name == 'WhatsApp customer' and o.status == 'pending' and o.total_price == 190000
+               and len(o.items) == 1 and o.items[0].quantity == 2, '[store wa] order in Admin > Orders')
+        expect(Product.query.get(racket_id).stock == 1, '[store wa] stock goes down')
+for lang, hello in (('ar', 'مرحباً ألباغو'), ('ku', 'سلاڤ ئالپاگۆ')):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        expect(hello in wa_text(c.get(f'/store/whatsapp/product/{racket_id}')), f'[store wa {lang}] message in {lang}')
+        c.post('/store/cart/add', json={'product_id': racket_id, 'quantity': 1})
+        for url in (f'/store/product/{racket_id}', '/store/cart'):
+            r = check(c, url, label=f'[store wa {lang}] ')
+            expect(b'ws_' not in r.data and b'/store/whatsapp/' in r.data, f'[store wa {lang}] {url} has the WhatsApp button, translated')
+
 shutil.rmtree(tmp, ignore_errors=True)
 print('\n%d failure(s)' % len(failures))
 for f in failures:

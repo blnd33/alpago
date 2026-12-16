@@ -355,6 +355,20 @@ SITE_STRINGS = {
     'ws_order_number': ('Order number', 'رقم الطلب', 'ژمارا داخوازێ'),
     'ws_order_items': ('Items', 'المنتجات', 'کالا'),
     'ws_order_wa_text': ('Hello Alpago, about my store order', 'مرحباً ألباغو، بخصوص طلبي من المتجر', 'سلاڤ ئالپاگۆ، دەربارەی داخوازا من ژ فرۆشگەهێ'),
+    # Ordering on WhatsApp: the buttons, and the message the customer sends (followed by the items, total and order number)
+    'ws_store_wa_order': ('Order on WhatsApp', 'اطلب عبر واتساب', 'ب واتسئاپێ داخواز بکە'),
+    'ws_store_wa_short': ('WhatsApp', 'واتساب', 'واتسئاپ'),
+    'ws_store_wa_hello': ('Hello Alpago, I would like to order:', 'مرحباً ألباغو، أريد أن أطلب:', 'سلاڤ ئالپاگۆ، من دڤێت داخواز بکەم:'),
+    'ws_store_wa_cart_note': ('WhatsApp opens with your order written out. Send it, and we confirm pickup or delivery with you there.',
+                              'يُفتح واتساب ورسالة طلبك جاهزة. أرسلها، ونؤكد معك الاستلام أو التوصيل هناك.',
+                              'واتسئاپ دگەل داخوازا تە یا نڤیسی ڤەدبیت. فرێکە، و ئەم ل وێرێ وەرگرتن یان گەهاندنێ دگەل تە پشتڕاست دکەین.'),
+    'ws_store_wa_or_checkout': ('Or check out on the website', 'أو أكمل الطلب على الموقع', 'یان داخوازێ ل مالپەڕی تەمام بکە'),
+    'ws_store_wa_ready_label': ('Order ready', 'الطلب جاهز', 'داخواز یا ئامادەیە'),
+    'ws_store_wa_ready_title': ('Send your order on WhatsApp.', 'أرسل طلبك عبر واتساب.', 'داخوازا خۆ ب واتسئاپێ فرێکە.'),
+    'ws_store_wa_ready_body': ('WhatsApp is opening with your order. If it did not open, use the button below. We reply there to confirm.',
+                               'يُفتح واتساب الآن مع طلبك. إن لم يُفتح، استخدم الزر أدناه. نرد عليك هناك للتأكيد.',
+                               'واتسئاپ دگەل داخوازا تە ڤەدبیت. ئەگەر ڤەنەبوو، دوگمەیا خوارێ بکاربینە. ئەم ل وێرێ بەرسڤێ ددەین بۆ پشتڕاستکرنێ.'),
+    'ws_store_wa_send': ('Send on WhatsApp', 'أرسل عبر واتساب', 'ب واتسئاپێ فرێکە'),
 
     # ---- placeholder pages ----
     'ws_soon_title': ('Coming soon.', 'قريباً.', 'بزوویی.'),
