@@ -95,7 +95,6 @@
 <div class="alp-timeline__legend">
   <span><i></i>{{ t('confirmed') }}</span>
   <span><i class="is-pending"></i>{{ t('pending') }}</span>
-  <span><i class="is-pending_cancel"></i>{{ t('cancel_requests') }}</span>
   <span><i class="is-closed"></i>{{ t('closed') }}</span>
   <span><i class="is-free"></i>{{ t('free') }}</span>
 </div>
@@ -220,7 +219,7 @@
   document.getElementById('dashGreeting').textContent = g + ', ' + {{ current_user.username|tojson }} + '.';
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
-  var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'pending_cancel': t('cancel_requests'), 'closed': t('closed')}|tojson }};
+  var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'closed': t('closed')}|tojson }};
 
   // ---- Timeline (date navigation + periodic refresh) ----
   var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate');

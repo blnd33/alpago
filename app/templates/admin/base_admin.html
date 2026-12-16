@@ -55,7 +55,6 @@
         <div class="alp-nav-group">
             <div class="alp-nav-group__label">{{ t('nav_bookings') }}</div>
             {{ nav('admin.pending_bookings', 'hourglass', t('pending_bookings'), badge=pending_bookings_count, badge_id='pendingBookingsBadge') }}
-            {{ nav('admin.cancel_requests', 'calendar-x', t('cancel_requests'), badge=cancel_requests_count, badge_id='cancelRequestsBadge', alert=True) }}
             {{ nav('admin.manage_bookings', 'calendar-days', t('all_bookings'), active_when='booking_detail') }}
             {{ nav('admin.booking_series_list', 'repeat', t('recurring_bookings'), active_when='series') }}
             {{ nav('admin.waitlist', 'list-ordered', t('waitlist'), badge=waitlist_count, badge_id='waitlistBadge') }}

@@ -21,9 +21,6 @@
             <select id="filter-status" class="form-select">
                 <option value="all" {% if not current_status or current_status == 'all' %}selected{% endif %}>{{ t('all') }}</option>
                 <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>{{ t('pending') }}</option>
-                <option value="pending_cancel" {% if current_status == 'pending_cancel' %}selected{% endif %}>
-                    {% if current_lang == 'ku' %}داخوازا هەلوەشاندنێ{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
-                </option>
                 <option value="confirmed" {% if current_status == 'confirmed' %}selected{% endif %}>{{ t('confirmed') }}</option>
                 <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{{ t('completed') }}</option>
                 <option value="cancelled" {% if current_status == 'cancelled' %}selected{% endif %}>{{ t('cancelled') }}</option>
@@ -122,10 +119,6 @@
                         <td>
                             {% if booking.status == 'pending' %}
                                 <span class="badge badge-pending">{{ t('pending') }}</span>
-                            {% elif booking.status == 'pending_cancel' %}
-                                <span class="badge bg-warning text-dark">
-                                    {% if current_lang == 'ku' %}داخوازا هەلوەشاندنێ{% elif current_lang == 'ar' %}طلب إلغاء{% else %}Cancel Request{% endif %}
-                                </span>
                             {% elif booking.status == 'confirmed' %}
                                 <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
                             {% elif booking.status == 'cancelled' %}
@@ -162,19 +155,6 @@
                                         onclick="cancelBooking({{ booking.id }}, this); return false;"
                                         title="{{ t('cancel') }}">
                                     <i class="fas fa-times"></i>
-                                </button>
-                                {% endif %}
-
-                                {% if booking.status == 'pending_cancel' %}
-                                <button type="button" class="btn btn-outline-danger"
-                                        onclick="approveCancelRequest({{ booking.id }}, this); return false;"
-                                        title="{% if current_lang == 'ku' %}پەسەندکرنا هەلوەشاندنێ{% elif current_lang == 'ar' %}قبول الإلغاء{% else %}Approve Cancel{% endif %}">
-                                    <i class="fas fa-times-circle"></i>
-                                </button>
-                                <button type="button" class="btn btn-outline-success"
-                                        onclick="rejectCancelRequest({{ booking.id }}, this); return false;"
-                                        title="{% if current_lang == 'ku' %}ڕەتکرنا هەلوەشاندنێ{% elif current_lang == 'ar' %}رفض الإلغاء{% else %}Reject Cancel{% endif %}">
-                                    <i class="fas fa-undo"></i>
                                 </button>
                                 {% endif %}
                             </div>
@@ -257,46 +237,6 @@ async function cancelBooking(id, btn) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error((data && data.message) || 'Cancel failed');
-        location.reload();
-    } catch (err) {
-        alert(err.message || 'Connection error');
-        btn.disabled = false;
-        btn.innerHTML = oldHtml;
-    }
-}
-
-async function approveCancelRequest(id, btn) {
-    btn.disabled = true;
-    const oldHtml = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    try {
-        const res = await fetch(`/admin/api/booking/${id}/status`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'cancelled' })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error((data && data.message) || 'Approve cancel failed');
-        location.reload();
-    } catch (err) {
-        alert(err.message || 'Connection error');
-        btn.disabled = false;
-        btn.innerHTML = oldHtml;
-    }
-}
-
-async function rejectCancelRequest(id, btn) {
-    btn.disabled = true;
-    const oldHtml = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    try {
-        const res = await fetch(`/admin/api/booking/${id}/status`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'confirmed' })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error((data && data.message) || 'Reject cancel failed');
         location.reload();
     } catch (err) {
         alert(err.message || 'Connection error');

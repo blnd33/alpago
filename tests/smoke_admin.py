@@ -639,6 +639,20 @@ with app.test_client() as c:
         s = Settings.query.first()
         s.opening_hour, s.closing_hour = old_hours
         db.session.commit()
+with app.test_client() as c:  # no cancel requests: the page and the status are gone; staff cancel directly
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    check(c, '/admin/cancel-requests', expect=(404,), label='[no cancel requests] ')
+    with app.app_context():
+        b = Booking.query.filter(Booking.status.in_(('pending', 'confirmed'))).first()
+        b_id, b_status = b.id, b.status
+    r = c.post(f'/admin/api/booking/{b_id}/status', json={'status': 'pending_cancel'})
+    expect(r.status_code == 400, '[no cancel requests] the status cannot be set any more')
+    expect(c.post(f'/admin/api/booking/{b_id}/approve-cancel').status_code == 404, '[no cancel requests] approve route gone')
+    expect('Cancel requests' not in c.get('/admin/dashboard').get_data(as_text=True), '[no cancel requests] not in the menu')
+    expect('cancel_requests' not in (c.get('/admin/dashboard/live-data').get_json() or {}).get('counts', {}),
+           '[no cancel requests] no badge count')
 with app.test_client() as c:  # the venue has no gaming: its pages are gone from the website, admin and till
     with c.session_transaction() as sess_tx:
         sess_tx['_user_id'] = str(admin_id)
