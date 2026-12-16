@@ -593,6 +593,15 @@ for lang in ('en', 'ar', 'ku'):
         for url in ('/', '/about', '/contact', '/membership', '/booking/', '/store/'):
             r = check(c, url, label=f'[site {lang}] ')
             expect(b'ws_' not in r.data.replace(b'ws_hero', b''), f'[site {lang}] {url} has no untranslated keys')
+for lang, word in (('en', 'Card types'), ('ar', 'أنواع البطاقات'), ('ku', 'جۆرێن کارتان')):
+    with app.test_client() as c:  # the admin menu shows real names for the members section, not key names
+        c.get(f'/set-language/{lang}')
+        with c.session_transaction() as sess_tx:
+            sess_tx['_user_id'] = str(admin_id)
+            sess_tx['_fresh'] = True
+        page = c.get('/admin/dashboard').get_data(as_text=True)
+        expect(word in page and not any(k in page for k in ('nav_members', '>card_types', 'member_offers<')),
+               f'[admin menu {lang}] members section is translated')
 with app.test_client() as c:
     from datetime import date, timedelta
     day = (date.today() + timedelta(days=6)).isoformat()

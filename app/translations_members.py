@@ -64,6 +64,11 @@ MEMBER_STRINGS = {
     'open_in_admin': ('Open in admin', 'فتح في لوحة التحكم', 'ل پانێلا ئەدمینی ڤەکە'),
     'sell_card': ('Sell a card', 'بيع بطاقة', 'کارتەکێ بفرۆشە'),
     'card_type': ('Card type', 'نوع البطاقة', 'جۆرێ کارتێ'),
+    # ---- Admin menu and member page titles ----
+    'nav_members': ('Members', 'الأعضاء', 'ئەندام'),
+    'members': ('Members', 'الأعضاء', 'ئەندام'),
+    'card_types': ('Card types', 'أنواع البطاقات', 'جۆرێن کارتان'),
+    'member_offers': ('Member offers', 'عروض الأعضاء', 'ئۆفەرێن ئەندامان'),
     'default_card': ('Standard card', 'بطاقة عادية', 'کارتا ئاسایی'),
     'includes_credit': ('includes credit', 'تشمل رصيد', 'بالانس تێدایە'),
     'first_topup': ('First top-up (IQD)', 'أول شحن (د.ع)', 'پڕکرنا ئێکێ (د.ع)'),
