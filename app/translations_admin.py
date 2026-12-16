@@ -152,7 +152,6 @@ ADMIN_STRINGS = {
                      'بەشێن هەلبژارتی چالاک یان ناچالاک بکە. مۆدیولێن ڤەشارتی ژ لیستێ و مالپەڕی دچن.'),
     'module_store': ('Online store', 'المتجر الإلكتروني', 'فرۆشگەها ئۆنلاین'),
     'module_gaming': ('Gaming lounge', 'صالة الألعاب', 'هۆلا یاریان'),
-    'module_tapane': ('Tapane sync', 'مزامنة Tapane', 'هاوکاتکرنا Tapane'),
     'module_sheets': ('Google Sheets sync', 'مزامنة Google Sheets', 'هاوکاتکرنا Google Sheets'),
     'module_training': ('Coaching & academy', 'التدريب والأكاديمية', 'ڕاهێنان و ئەکادیمی'),
 }

@@ -27,11 +27,6 @@ from app.services.notify import notify_admins
 from sqlalchemy import func
 from app.models.notification import Notification
 from app.models.manual_debt import ManualDebt
-from app.services.tapane_service import (
-    sync_booking_to_tapane,
-    sync_booking_status_to_tapane,
-    sync_tapane_bookings_to_local,
-)
 
 # Services
 from app.services.google_sheets import send_booking_to_sheet
@@ -310,54 +305,6 @@ def inject_admin_counts():
     }
 
 
-@admin_bp.route('/tapane/sync-bookings', methods=['POST', 'GET'])
-@login_required
-@permission_required('can_manage_bookings')
-def sync_tapane_bookings():
-    try:
-        date_filter = (request.values.get('date') or '').strip()
-        field_ids = request.values.getlist('field_id')
-        if not field_ids:
-            single_field = (request.values.get('field_id') or '').strip()
-            if single_field:
-                field_ids = [single_field]
-
-        ok, result = sync_tapane_bookings_to_local(date=date_filter or None, field_ids=field_ids or None, page_size=100)
-
-        if not ok:
-            message = result.get('error') or 'Tapane sync failed'
-            if request.is_json:
-                return jsonify({'success': False, 'message': message, 'result': result}), 500
-            flash(_tr('فشل مزامنة Tapane: {p0}', p0=message), 'danger')
-            return redirect(url_for('admin.manage_bookings', source='tapane'))
-
-        created_count = int(result.get('created', 0))
-        updated_count = int(result.get('updated', 0))
-        seen_count = int(result.get('seen', 0))
-        errors = result.get('errors', [])
-        msg = _tr('تمت مزامنة Tapane بنجاح ✅ | Seen: {p0} | Created: {p1} | Updated: {p2}', p0=seen_count, p1=created_count, p2=updated_count)
-        if errors:
-            msg += f' | Errors: {len(errors)}'
-
-        try:
-            log_activity(action="sync_tapane_bookings", entity_type="booking", entity_id=None,
-                title="Synced Tapane bookings", note=msg, payment_method="system")
-        except Exception as e:
-            print("❌ Activity log error:", e)
-
-        if request.is_json:
-            return jsonify({'success': True, 'message': msg, 'result': result}), 200
-
-        flash(msg, 'success')
-        return redirect(url_for('admin.manage_bookings', source='tapane'))
-
-    except Exception as e:
-        if request.is_json:
-            return jsonify({'success': False, 'message': str(e)}), 500
-        flash(_tr('خطأ أثناء مزامنة Tapane: {p0}', p0=str(e)), 'danger')
-        return redirect(url_for('admin.manage_bookings', source='tapane'))
-
-
 @admin_bp.route('/')
 @login_required
 def admin_home():
@@ -480,64 +427,6 @@ def timeline_api():
 # PENDING BOOKINGS & CANCEL REQUESTS
 # ========================================
 
-def _map_local_status_to_external_event(status: str):
-    status = (status or '').strip().lower()
-    mapping = {
-        'pending': 'booking.created',
-        'confirmed': 'booking.accepted',
-        'completed': 'booking.completed',
-        'cancelled': 'booking.cancelled'
-    }
-    return mapping.get(status)
-
-
-def _sync_booking_after_admin_status_change(booking, target_status):
-    tapane_synced = False
-    tapane_error = None
-    from flask import current_app
-    if not current_app.module_on('tapane'):
-        return False, None
-    try:
-        if booking.source == 'website':
-            if target_status == 'confirmed':
-                if booking.external_booking_id:
-                    ok, result = sync_booking_status_to_tapane(booking, target_status)
-                else:
-                    ok, result = sync_booking_to_tapane(booking)
-            else:
-                if booking.external_booking_id:
-                    ok, result = sync_booking_status_to_tapane(booking, target_status)
-                else:
-                    return False, None
-        elif booking.source == 'tapane':
-            if target_status in ('confirmed', 'cancelled', 'completed'):
-                if booking.external_booking_id:
-                    ok, result = sync_booking_status_to_tapane(booking, target_status)
-                else:
-                    return False, "Missing external_booking_id"
-            else:
-                return False, None
-
-        tapane_synced = bool(ok)
-        if not ok:
-            tapane_error = str(result)
-            print("❌ Tapane sync failed:", result)
-            return tapane_synced, tapane_error  # ← don't crash, just return
-
-        if hasattr(booking, 'last_synced_at'):
-            booking.last_synced_at = datetime.utcnow()
-        mapped_external = _map_local_status_to_external_event(target_status)
-        if mapped_external and hasattr(booking, 'external_status'):
-            booking.external_status = mapped_external
-        db.session.commit()
-        return tapane_synced, None
-
-    except Exception as e:
-        tapane_error = str(e)
-        print("❌ Tapane sync error:", e)
-        return False, tapane_error  # ← never raise, always return
-
-
 def _notify_customer(booking, status):
     """Push to the customer if they subscribed; always return a WhatsApp fallback link."""
     settings = Settings.query.first()
@@ -597,7 +486,6 @@ def approve_booking(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': f'Database error: {str(e)}'}), 500
 
-    tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'confirmed')
 
     try:
         notify_admins(title="Booking approved ✅", message=f"Booking #{booking.id} confirmed for {booking.customer_name}",
@@ -625,7 +513,7 @@ def approve_booking(booking_id):
                 db.session.commit()
             return jsonify({'success': True, 'message': _tr('تم قبول الحجز ✅ لكن حدث خطأ في Google Sheets: {p0}', p0=err),
                 'booking_id': booking.id, 'new_status': 'confirmed', 'sheet_sent': False,
-                'tapane_synced': tapane_synced, 'tapane_error': tapane_error, **customer,
+                **customer,
                 'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status}), 200
 
     try:
@@ -638,7 +526,7 @@ def approve_booking(booking_id):
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} for {booking.customer_name} confirmed.',
         'booking_id': booking.id, 'new_status': 'confirmed', 'sheet_sent': bool(booking.sheet_sent),
-        'tapane_synced': tapane_synced, 'tapane_error': tapane_error, **customer,
+        **customer,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
 
 
@@ -671,7 +559,6 @@ def reject_booking(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': f'Database error: {str(e)}'}), 500
 
-    tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'cancelled')
     customer = _notify_customer(booking, 'cancelled')
     card_refund = _refund_card(booking)
     waitlist_notified = on_booking_freed(booking)
@@ -693,7 +580,7 @@ def reject_booking(booking_id):
     return jsonify({'success': True, 'message': f'Booking {booking.code} for {booking.customer_name} rejected.',
         'booking_id': booking.id, 'new_status': 'cancelled', 'waitlist_notified': waitlist_notified,
         'card_refund': card_refund,
-        'tapane_synced': tapane_synced, 'tapane_error': tapane_error, **customer,
+        **customer,
         'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
 
 
@@ -786,7 +673,7 @@ def update_booking_status(booking_id):
         if hasattr(booking, 'confirmed_by') and not getattr(booking, 'confirmed_by', None):
             booking.confirmed_by = current_user.id
         existing_notes = booking.notes or ''
-        extra_note = '[Pending cancel request from Tapane]'
+        extra_note = '[Cancel requested]'
         if extra_note not in existing_notes:
             booking.notes = f"{existing_notes}\n{extra_note}".strip()
 
@@ -812,7 +699,6 @@ def update_booking_status(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': f'Database error: {str(e)}'}), 500
 
-    tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, new_status)
 
     # A cancelled slot may be exactly what someone on the waitlist wants; card credit goes back.
     card_refund = _refund_card(booking) if new_status == 'cancelled' and old_status != 'cancelled' else 0
@@ -829,9 +715,7 @@ def update_booking_status(booking_id):
 
     return jsonify({'success': True, 'message': f'Booking {booking.code} is now {new_status.replace("_", " ")}.',
         **customer, 'waitlist_notified': waitlist_notified, 'card_refund': card_refund,
-        'booking_id': booking.id, 'old_status': old_status, 'new_status': new_status,
-        'tapane_synced': tapane_synced, 'tapane_error': tapane_error,
-        'external_booking_id': booking.external_booking_id, 'external_status': booking.external_status})
+        'booking_id': booking.id, 'old_status': old_status, 'new_status': new_status})
 
 
 @admin_bp.route('/api/booking/<int:booking_id>', methods=['GET'])
@@ -2807,7 +2691,7 @@ def delete_expense(expense_id):
 @login_required
 @permission_required('can_manage_bookings')
 def approve_cancel_request(booking_id):
-    """الأدمن يوافق على الإلغاء — يلغي الحجز ويُرسل لـ Tapane"""
+    """الأدمن يوافق على الإلغاء — يلغي الحجز"""
     booking = Booking.query.get(booking_id)
     if not booking:
         return jsonify({'success': False, 'message': 'Booking not found'}), 404
@@ -2830,8 +2714,6 @@ def approve_cancel_request(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': _tr('خطأ: {p0}', p0=str(e))}), 500
 
-    # ✅ أرسل إلى Tapane أن الإلغاء تم
-    tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'cancelled')
 
     try:
         notify_admins(
@@ -2857,9 +2739,7 @@ def approve_cancel_request(booking_id):
         'success': True,
         'message': _tr('تم قبول طلب الإلغاء وإلغاء الحجز ✅'),
         'booking_id': booking.id,
-        'new_status': 'cancelled',
-        'tapane_synced': tapane_synced,
-        'tapane_error': tapane_error
+        'new_status': 'cancelled'
     })
 
 
@@ -2887,8 +2767,6 @@ def reject_cancel_request(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': _tr('خطأ: {p0}', p0=str(e))}), 500
 
-    # ✅ أخبر Tapane أن الحجز لا يزال confirmed
-    tapane_synced, tapane_error = _sync_booking_after_admin_status_change(booking, 'confirmed')
 
     try:
         log_activity(
@@ -2904,9 +2782,7 @@ def reject_cancel_request(booking_id):
         'success': True,
         'message': _tr('تم رفض طلب الإلغاء — الحجز لا يزال مؤكداً ✅'),
         'booking_id': booking.id,
-        'new_status': 'confirmed',
-        'tapane_synced': tapane_synced,
-        'tapane_error': tapane_error
+        'new_status': 'confirmed'
     })
 
 

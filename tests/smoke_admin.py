@@ -113,14 +113,14 @@ with app.app_context():
     wl_token, series_id, tour_id, split_id = wl.token, series.id, tour.id, split.id
     tour_match_id = tour.matches[0].id
 
-    skip_prefix = ('/static', '/tapane', '/booking/', '/store/')
+    skip_prefix = ('/static', '/booking/', '/store/')
     pages = []
     for rule in app.url_map.iter_rules():
         if 'GET' not in rule.methods or rule.arguments:
             continue
         if not rule.rule.startswith(('/admin', '/pos', '/auth')):
             continue
-        if any(x in rule.rule for x in ('/api/', 'tapane', 'logout', 'export', 'vapid', 'push/', 'live-data', 'barcode-image')):
+        if any(x in rule.rule for x in ('/api/', 'logout', 'export', 'vapid', 'push/', 'live-data', 'barcode-image')):
             continue
         pages.append(rule.rule)
     pages += [f'/admin/booking/{booking_id}', f'/pos/receipt/{sess_id}', f'/admin/invoices/{sess_id}',

@@ -164,9 +164,9 @@
                 {% endif %}
             </h2>
             <p>
-                {% if current_lang == 'ar' %}قرر قبول أو رفض كل طلب إلغاء{% if modules.tapane %} — سيتم إرسال القرار لـ Tapane تلقائياً{% endif %}
-                {% elif current_lang == 'ku' %}هەر داخوازیەکێ پەسەند یان ڕەت بکە{% if modules.tapane %} — بۆ Tapane دهێتە فرێکرن{% endif %}
-                {% else %}Approve or reject each cancellation request{% if modules.tapane %}. Decisions sync to Tapane automatically{% endif %}.{% endif %}
+                {% if current_lang == 'ar' %}قرر قبول أو رفض كل طلب إلغاء
+                {% elif current_lang == 'ku' %}هەر داخوازیەکێ پەسەند یان ڕەت بکە
+                {% else %}Approve or reject each cancellation request.{% endif %}
             </p>
         </div>
         <div class="header-right">
@@ -244,14 +244,14 @@
                         {% if current_lang == 'ar' %}اتصال{% elif current_lang == 'ku' %}پەیوەندی{% else %}Call{% endif %}
                     </a>
 
-                    <!-- ✅ قبول الإلغاء → يلغي الحجز ويُرسل لـ Tapane -->
+                    <!-- ✅ قبول الإلغاء → يلغي الحجز -->
                     <button class="btn-xs bx-approve"
                             onclick="approveCancelRequest({{ booking.id }}, '{{ booking.customer_name }}', this)">
                         <i class="fas fa-check"></i>
                         {% if current_lang == 'ar' %}قبول الإلغاء{% elif current_lang == 'ku' %}پەسەند{% else %}Approve{% endif %}
                     </button>
 
-                    <!-- ✅ رفض الإلغاء → يعيد الحجز لـ confirmed ويُرسل لـ Tapane -->
+                    <!-- ✅ رفض الإلغاء → يعيد الحجز لـ confirmed -->
                     <button class="btn-xs bx-reject"
                             onclick="rejectCancelRequest({{ booking.id }}, '{{ booking.customer_name }}', this)">
                         <i class="fas fa-undo"></i>
@@ -310,7 +310,7 @@ function removeCancelCard(bookingId) {
     }
 }
 
-// ✅ قبول الإلغاء — يستخدم route المخصص الذي يُرسل لـ Tapane
+// ✅ قبول الإلغاء
 async function approveCancelRequest(bookingId, customerName, btn) {
     const confirmMsg = `{% if current_lang == 'ar' %}قبول إلغاء حجز{% else %}Approve cancel for{% endif %} "${customerName}"?\n{% if current_lang == 'ar' %}سيتم إلغاء الحجز.{% else %}The booking will be cancelled.{% endif %}`;
     if (!(await Alp.confirm(confirmMsg))) return;
@@ -331,11 +331,7 @@ async function approveCancelRequest(bookingId, customerName, btn) {
             throw new Error(data.message || 'Failed');
         }
 
-        const tapaneMsg = data.tapane_synced
-            ? ' ✅ Tapane synced'
-            : (data.tapane_error ? ` ⚠️ Tapane: ${data.tapane_error}` : '');
-
-        showToast((data.message || '{% if current_lang == "ar" %}تم قبول الإلغاء{% else %}Cancel approved{% endif %}') + tapaneMsg, 'success');
+        showToast((data.message || '{% if current_lang == "ar" %}تم قبول الإلغاء{% else %}Cancel approved{% endif %}'), 'success');
         removeCancelCard(bookingId);
 
     } catch (err) {
@@ -345,7 +341,7 @@ async function approveCancelRequest(bookingId, customerName, btn) {
     }
 }
 
-// ✅ رفض الإلغاء — يعيد الحجز لـ confirmed ويُرسل لـ Tapane
+// ✅ رفض الإلغاء — يعيد الحجز لـ confirmed
 async function rejectCancelRequest(bookingId, customerName, btn) {
     const confirmMsg = `{% if current_lang == 'ar' %}رفض إلغاء حجز{% else %}Reject cancel for{% endif %} "${customerName}"?\n{% if current_lang == 'ar' %}سيبقى الحجز مؤكداً.{% else %}The booking stays confirmed.{% endif %}`;
     if (!(await Alp.confirm(confirmMsg))) return;
@@ -366,11 +362,7 @@ async function rejectCancelRequest(bookingId, customerName, btn) {
             throw new Error(data.message || 'Failed');
         }
 
-        const tapaneMsg = data.tapane_synced
-            ? ' ✅ Tapane synced'
-            : (data.tapane_error ? ` ⚠️ Tapane: ${data.tapane_error}` : '');
-
-        showToast((data.message || '{% if current_lang == "ar" %}تم رفض الإلغاء{% else %}Cancel rejected{% endif %}') + tapaneMsg, 'info');
+        showToast((data.message || '{% if current_lang == "ar" %}تم رفض الإلغاء{% else %}Cancel rejected{% endif %}'), 'info');
         removeCancelCard(bookingId);
 
     } catch (err) {

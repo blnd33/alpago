@@ -5,7 +5,6 @@ from datetime import datetime
 # Toggleable modules: key -> column name
 MODULES = {
     'store': 'module_store',
-    'tapane': 'module_tapane',
     'sheets': 'module_sheets',
     'training': 'module_training',
     'tournaments': 'module_tournaments',

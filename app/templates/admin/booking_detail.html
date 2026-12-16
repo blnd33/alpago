@@ -124,24 +124,6 @@
                 </div>
                 {% endif %}
 
-                <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ژمارا دەرەکی{% elif current_lang == 'ar' %}المعرف الخارجي{% else %}External Booking ID{% endif %}</p>
-                    <h6>{{ booking.external_booking_id or '-' }}</h6>
-                </div>
-
-                <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}ڕەوشا Tapane{% elif current_lang == 'ar' %}حالة Tapane{% else %}Tapane Status{% endif %}</p>
-                    <h6>{{ booking.external_status or '-' }}</h6>
-                </div>
-
-                <div class="col-md-6">
-                    <p class="text-muted mb-1">{% if current_lang == 'ku' %}دوایین هاوکاتکردن{% elif current_lang == 'ar' %}آخر مزامنة{% else %}Last Synced At{% endif %}</p>
-                    <h6>
-                        {% if booking.last_synced_at %}
-                            {{ booking.last_synced_at|clock('%Y-%m-%d') }}
-                        {% else %}-{% endif %}
-                    </h6>
-                </div>
 
                 {% if booking.notes %}
                 <div class="col-12">
