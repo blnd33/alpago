@@ -153,6 +153,7 @@ ADMIN_STRINGS = {
     'module_gaming': ('Gaming lounge', 'صالة الألعاب', 'هۆلا یاریان'),
     'module_sheets': ('Google Sheets sync', 'مزامنة Google Sheets', 'هاوکاتکرنا Google Sheets'),
     'module_training': ('Coaching & academy', 'التدريب والأكاديمية', 'ڕاهێنان و ئەکادیمی'),
+    'module_members': ('Membership cards', 'بطاقات العضوية', 'کارتێن ئەندامیێ'),
 }
 
 # Venue operations (closures, waitlist, recurring, split payment, tournaments, stock)
