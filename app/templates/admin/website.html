@@ -17,6 +17,7 @@
   <a href="{{ url_for('admin.website', tab='texts') }}" {% if tab == 'texts' %}aria-current="page"{% endif %}>Texts</a>
   <a href="{{ url_for('admin.website', tab='look') }}" {% if tab == 'look' %}aria-current="page"{% endif %}>Colours, bar &amp; sections</a>
   <a href="{{ url_for('admin.website', tab='photos') }}" {% if tab == 'photos' %}aria-current="page"{% endif %}>Photos &amp; video</a>
+  <a href="{{ url_for('admin.website', tab='sponsors') }}" {% if tab == 'sponsors' %}aria-current="page"{% endif %}>Sponsors</a>
   <a href="#more">Courts, coaches, products…</a>
 </nav>
 
@@ -115,13 +116,14 @@
   <section class="alp-setting-block">
     <div>
       <h2>Moving bar</h2>
-      <p>The thin strip that slides across the very top of every page. Its messages are edited under Texts → Header, menu, footer &amp; moving bar, one per line, in each language.</p>
+      <p>The thin strip that slides across the very top of every page. Once you add sponsors it slides their logos and names; until then it shows the messages edited under Texts → Header, menu, footer &amp; moving bar, one per line, in each language.</p>
     </div>
     <div>
       <div class="form-check form-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="bar_on" name="bar_on" value="1" {{ 'checked' if bar_on }}>
         <label class="form-check-label" for="bar_on">Show the moving bar</label>
       </div>
+      <a class="small" href="{{ url_for('admin.website', tab='sponsors') }}">Sponsors</a> ·
       <a class="small" href="{{ url_for('admin.website', tab='texts', q='ws_bar_items') }}">Edit the messages</a>
     </div>
   </section>
@@ -234,6 +236,73 @@
 </section>
 {% endif %}
 
+{# ======================= SPONSORS ======================= #}
+{% if tab == 'sponsors' %}
+<section class="alp-setting-block" id="sponsors">
+  <div>
+    <h2>Sponsors</h2>
+    <p>Sponsors slide across the moving bar at the top of every page, each with its logo and name. With no sponsor shown, the bar goes back to its text messages.</p>
+    <p class="small">Logo: PNG with a see-through background works best, or JPG/WebP. A wide logo is fine; it is shown small, inside a light rounded tile.</p>
+    {% if not bar_on %}<p class="small"><span class="badge text-bg-secondary">Bar is off</span> Switch it on in <a href="{{ url_for('admin.website', tab='look') }}">Colours, bar &amp; sections</a>.</p>{% endif %}
+  </div>
+  <div class="d-grid gap-3">
+    {% for sp in sponsor_rows %}
+    <form class="ws-admin-sponsor{{ ' is-hidden' if not sp.is_active }}" method="post" enctype="multipart/form-data" action="{{ url_for('admin.website_sponsor_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="id" value="{{ sp.id }}">
+      <div class="ws-admin-sponsor__logo">
+        {% if sp.logo_url %}<img src="{{ sp.logo_url }}" alt="{{ sp.name }} logo">{% else %}<span>No logo</span>{% endif %}
+      </div>
+      <div class="row g-2">
+        <div class="col-md-5"><label class="form-label small" for="sp_name_{{ sp.id }}">Name</label>
+          <input class="form-control form-control-sm" id="sp_name_{{ sp.id }}" name="name" value="{{ sp.name }}" maxlength="120" required></div>
+        <div class="col-md-5"><label class="form-label small" for="sp_url_{{ sp.id }}">Link (optional)</label>
+          <input class="form-control form-control-sm" id="sp_url_{{ sp.id }}" name="url" value="{{ sp.url or '' }}" maxlength="300" placeholder="instagram.com/…"></div>
+        <div class="col-md-2"><label class="form-label small" for="sp_order_{{ sp.id }}">Order</label>
+          <input class="form-control form-control-sm" id="sp_order_{{ sp.id }}" name="sort_order" type="number" value="{{ sp.sort_order }}"></div>
+        <div class="col-md-6"><label class="form-label small" for="sp_logo_{{ sp.id }}">{{ 'Replace logo' if sp.logo else 'Logo' }}</label>
+          <input class="form-control form-control-sm" id="sp_logo_{{ sp.id }}" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></div>
+        <div class="col-md-6 d-flex flex-wrap gap-3 align-items-end pb-1">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="sp_on_{{ sp.id }}" name="is_active" value="1" {{ 'checked' if sp.is_active }}>
+            <label class="form-check-label small" for="sp_on_{{ sp.id }}">Show in the bar</label>
+          </div>
+          {% if sp.logo %}<div class="form-check">
+            <input class="form-check-input" type="checkbox" id="sp_rm_{{ sp.id }}" name="remove_logo" value="1">
+            <label class="form-check-label small" for="sp_rm_{{ sp.id }}">Remove logo</label>
+          </div>{% endif %}
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <button class="btn btn-sm btn-primary" type="submit"><i class="icon-check"></i> {{ t('save_changes') }}</button>
+          <button class="btn btn-sm btn-outline-danger" type="submit" formaction="{{ url_for('admin.website_sponsor_delete', sponsor_id=sp.id) }}" formnovalidate
+                  onclick='return confirm({{ ("Delete " ~ sp.name ~ " and its logo?")|tojson }})'>Delete</button>
+        </div>
+      </div>
+    </form>
+    {% else %}
+    <p class="alp-muted small mb-0">No sponsors yet. The bar shows its text messages.</p>
+    {% endfor %}
+
+    <form class="ws-admin-sponsor is-new" method="post" enctype="multipart/form-data" action="{{ url_for('admin.website_sponsor_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="ws-admin-sponsor__logo"><i class="icon-plus" aria-hidden="true"></i></div>
+      <div class="row g-2">
+        <div class="col-12"><strong>Add a sponsor</strong></div>
+        <div class="col-md-6"><label class="form-label small" for="sp_name_new">Name</label>
+          <input class="form-control form-control-sm" id="sp_name_new" name="name" maxlength="120" required></div>
+        <div class="col-md-6"><label class="form-label small" for="sp_url_new">Link (optional)</label>
+          <input class="form-control form-control-sm" id="sp_url_new" name="url" maxlength="300" placeholder="instagram.com/…"></div>
+        <div class="col-md-8"><label class="form-label small" for="sp_logo_new">Logo</label>
+          <input class="form-control form-control-sm" id="sp_logo_new" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button class="btn btn-sm btn-primary w-100" type="submit"><i class="icon-plus"></i> Add sponsor</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
 {# ======================= ELSEWHERE ======================= #}
 <section class="alp-setting-block" id="more">
   <div>
@@ -282,6 +351,12 @@
   .ws-admin-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ws-admin-video.is-tinted video { filter: grayscale(1) contrast(1.1) brightness(.92); }
   .ws-admin-video.is-tinted::after { content: ""; position: absolute; inset: 0; background: var(--p); mix-blend-mode: multiply; opacity: .78; }
+  .ws-admin-sponsor { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; background: #fff; border: 1px solid var(--alp-sand); padding: 14px 16px; }
+  .ws-admin-sponsor.is-hidden { opacity: .6; }
+  .ws-admin-sponsor.is-new { background: var(--alp-cream); border-style: dashed; }
+  .ws-admin-sponsor__logo { height: 80px; display: grid; place-items: center; background: var(--alp-ivory); border: 1px solid var(--alp-sand); border-radius: 6px; padding: 8px; color: var(--alp-taupe-text); font-size: .8rem; }
+  .ws-admin-sponsor__logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  @media (max-width: 575px) { .ws-admin-sponsor { grid-template-columns: 1fr; } }
   .alp-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
   .alp-photo { display: flex; flex-direction: column; gap: 8px; }
   .alp-photo__img { aspect-ratio: 3 / 2; background: var(--alp-cream); border: 1px solid var(--alp-sand); display: grid; place-items: center; overflow: hidden; }

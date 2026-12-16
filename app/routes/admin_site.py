@@ -4,12 +4,13 @@ Tabs
   texts   every website text in English, Arabic and Kurdish (site_text table)
   look    brand colours, the moving bar at the top, home sections, delivery fee (site_option table)
   photos  the large photos (static/uploads/site)
+  sponsors  the sponsors that slide in the moving bar (sponsor table, static/uploads/sponsors)
 """
 from flask import current_app, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from app import db
-from app.models.site_content import SiteOption, SiteText
+from app.models.site_content import SiteOption, SiteText, Sponsor
 from app.routes.admin import admin_bp
 from app.services import site_content
 from app.translations_site import SITE_STRINGS
@@ -48,7 +49,7 @@ def _set_opt(key, value):
 @permission_required('can_manage_settings')
 def website():
     tab = request.args.get('tab', 'texts')
-    if tab not in ('texts', 'look', 'photos'):
+    if tab not in ('texts', 'look', 'photos', 'sponsors'):
         tab = 'texts'
     q = (request.args.get('q') or '').strip()
     groups = site_content.GROUPS
@@ -72,6 +73,7 @@ def website():
         bar_on=site_content.bar_on(), delivery_fee=site_content.opt('store_delivery_fee', '5000'),
         photos=PHOTOS, video=site_photos.video_urls(current_app.static_folder),
         video_on=site_content.opt('hero_video', '1') == '1', video_tint=site_content.opt('hero_video_tint', '1') == '1', video_rotate=site_content.opt('hero_video_rotate', '1') == '1',
+        sponsor_rows=Sponsor.query.order_by(Sponsor.sort_order, Sponsor.id).all() if tab == 'sponsors' else [],
         video_max=site_photos.VIDEO_MAX_MB, video_start=site_content.video_segment()[0], video_end=site_content.video_segment()[1],
     )
 
@@ -237,3 +239,74 @@ def site_photo_save(slot):
         return redirect(back)
     flash('Photo saved. It is live on the website.', 'success')
     return redirect(back)
+
+
+def _clean_url(raw):
+    url = (raw or '').strip()[:300]
+    if url and not url.lower().startswith(('http://', 'https://')):
+        url = 'https://' + url
+    return url or None
+
+
+@admin_bp.route('/website/sponsors', methods=['POST'])
+@login_required
+@permission_required('can_manage_settings')
+def website_sponsor_save():
+    """Add a sponsor, or save one (when the form carries its id)."""
+    back = url_for('admin.website', tab='sponsors')
+    sponsor_id = request.form.get('id', type=int)
+    sponsor = Sponsor.query.get(sponsor_id) if sponsor_id else None
+    if sponsor_id and sponsor is None:
+        flash('That sponsor no longer exists.', 'warning')
+        return redirect(back)
+
+    name = (request.form.get('name') or '').strip()[:120]
+    if not name:
+        flash('Write the sponsor name.', 'warning')
+        return redirect(back)
+
+    is_new = sponsor is None
+    if is_new:
+        last = db.session.query(db.func.max(Sponsor.sort_order)).scalar() or 0
+        sponsor = Sponsor(sort_order=last + 1, is_active=True)
+        db.session.add(sponsor)
+    sponsor.name = name
+    sponsor.url = _clean_url(request.form.get('url'))
+    order = request.form.get('sort_order', type=int)
+    if order is not None:
+        sponsor.sort_order = order
+    if not is_new:
+        sponsor.is_active = bool(request.form.get('is_active'))
+    db.session.flush()  # the new sponsor needs its id for the logo file name
+
+    static = current_app.static_folder
+    if request.form.get('remove_logo') and sponsor.logo:
+        site_photos.delete_sponsor_logo(static, sponsor.logo)
+        sponsor.logo = None
+    file = request.files.get('logo')
+    if file and file.filename:
+        try:
+            sponsor.logo = site_photos.save_sponsor_logo(static, sponsor.id, file, sponsor.logo)
+        except ValueError as exc:
+            db.session.commit()
+            flash(f'{name} saved, but the logo was not: {exc}.', 'warning')
+            return redirect(back)
+
+    db.session.commit()
+    site_content.forget()
+    flash(f'{name} {"added" if is_new else "saved"}. It is live in the moving bar.', 'success')
+    return redirect(back)
+
+
+@admin_bp.route('/website/sponsors/<int:sponsor_id>/delete', methods=['POST'])
+@login_required
+@permission_required('can_manage_settings')
+def website_sponsor_delete(sponsor_id):
+    sponsor = Sponsor.query.get_or_404(sponsor_id)
+    if sponsor.logo:
+        site_photos.delete_sponsor_logo(current_app.static_folder, sponsor.logo)
+    name = sponsor.name
+    db.session.delete(sponsor)
+    db.session.commit()
+    flash(f'{name} deleted.', 'success')
+    return redirect(url_for('admin.website', tab='sponsors'))

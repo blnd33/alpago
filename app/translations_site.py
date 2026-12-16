@@ -25,6 +25,7 @@ SITE_STRINGS = {
     'ws_waitlist_link': ('Waitlist', 'قائمة الانتظار', 'لیستا چاڤەڕێیێ'),
     'ws_nav_store': ('Store', 'المتجر', 'فرۆشگەه'),
     'ws_bar_label': ('Club news', 'أخبار النادي', 'نووچەیێن یانێ'),
+    'ws_bar_sponsors': ('Our sponsors', 'رعاتنا', 'پشتەڤانێن مە'),
     # One message per line. They slide across the very top of every page.
     'ws_bar_items': ('Padel club · Duhok\nBook a court online in a minute\nCoaching for every level',
                      'نادي بادل · دهوك\nاحجز ملعبك أونلاين في دقيقة\nتدريب لكل المستويات',

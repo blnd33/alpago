@@ -26,3 +26,20 @@ class SiteOption(db.Model):
     key = db.Column(db.String(80), primary_key=True)
     value = db.Column(db.Text)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class Sponsor(db.Model):
+    """A sponsor shown in the moving bar at the top of the website (Admin > Website > Sponsors)."""
+    __tablename__ = 'sponsor'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    logo = db.Column(db.String(200))            # file name in static/uploads/sponsors, or None
+    url = db.Column(db.String(300))             # optional link to the sponsor's site or Instagram
+    sort_order = db.Column(db.Integer, default=0, nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+    @property
+    def logo_url(self):
+        return f'/static/uploads/sponsors/{self.logo}' if self.logo else None

@@ -26,13 +26,32 @@
   <a href="{{ url_for(endpoint) }}" {% if ep.startswith(match or endpoint) %}aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
 {#- Brand colours come from Admin > Website (validated as #RRGGBB on save). -#}
-{%- set bar_items = (t('ws_bar_items') or '').split('\n') | map('trim') | select | list if bar_on() else [] %}
-<body class="ws{{ ' has-bar' if bar_items }}" style="--ws-primary: {{ brand.color_primary }}; --ws-bg: {{ brand.color_bg }}; --ws-dark: {{ brand.color_dark }};">
+{#- The moving bar slides the sponsors (Admin > Website > Sponsors); with none shown it falls back to the text messages. -#}
+{%- set bar_sponsors = sponsors() if bar_on() else [] %}
+{%- set bar_items = [] if bar_sponsors else ((t('ws_bar_items') or '').split('\n') | map('trim') | select | list if bar_on() else []) %}
+<body class="ws{{ ' has-bar' if bar_items or bar_sponsors }}{{ ' has-sponsors' if bar_sponsors }}" style="--ws-primary: {{ brand.color_primary }}; --ws-bg: {{ brand.color_bg }}; --ws-dark: {{ brand.color_dark }};">
   <a class="ws-skip" href="#main">{{ t('ws_skip') }}</a>
   {% block splash %}{% endblock %}
 
   <header class="ws-head{{ ' is-over' if ws_hero }}" id="wsHead">
-    {% if bar_items %}
+    {% if bar_sponsors %}
+    <div class="ws-bar ws-bar--sponsors" role="marquee" aria-label="{{ t('ws_bar_sponsors') }}">
+      <div class="ws-bar__track">
+        {#- Each half repeats the sponsors until it holds about ten, so it is wider than the screen. -#}
+        {%- set reps = [2, (10 + bar_sponsors|length - 1) // bar_sponsors|length] | max %}
+        {% for half in range(2) %}
+        <ul{% if half %} aria-hidden="true"{% endif %}>
+          {% for rep in range(reps) %}{% for sp in bar_sponsors %}{% set copy = half or rep %}
+          <li>{% if sp.url %}<a class="ws-sponsor" href="{{ sp.url }}" target="_blank" rel="noopener sponsored"{% if copy %} tabindex="-1"{% endif %}>{% else %}<span class="ws-sponsor">{% endif %}
+            {%- if sp.logo_url %}<span class="ws-sponsor__logo"><img src="{{ sp.logo_url }}" alt="" loading="lazy" decoding="async"></span>{% endif %}
+            <span class="ws-sponsor__name"{% if copy and not half %} aria-hidden="true"{% endif %}>{{ sp.name }}</span>
+          {%- if sp.url %}</a>{% else %}</span>{% endif %}</li>
+          {% endfor %}{% endfor %}
+        </ul>
+        {% endfor %}
+      </div>
+    </div>
+    {% elif bar_items %}
     <div class="ws-bar" role="marquee" aria-label="{{ t('ws_bar_label') }}">
       <div class="ws-bar__track">
         {#- Two identical halves slide by half their width for a seamless loop; each half repeats the messages so it is wider than the screen. -#}
