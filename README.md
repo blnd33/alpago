@@ -99,10 +99,8 @@ To run the seed again (it's idempotent): `.venv\Scripts\flask --app run seed`.
 | Module | Default | Notes |
 |---|---|---|
 | Store | Off | Online shop and orders |
-| Gaming | Off | Gaming stations and their bookings |
-| Tapane | Off | Sync with the Tapane booking platform. Also needs `TAPANE_*` in `.env` |
 | Google Sheets | Off | Copies confirmed bookings to a sheet. Also needs `GOOGLE_SHEETS_WEBHOOK_URL` |
-| Training | On | Coaches, online lesson booking, coach schedule links and training requests |
+| Training | On | Coaches, online session booking and coach schedule links |
 | Tournaments | On | Tournaments and Americano nights, with public sign-up and results pages |
 
 When a module is off, its menu items are hidden and its pages return 404.
@@ -232,8 +230,8 @@ app/
   __init__.py            app factory, modules, language, CSRF, errors
   config.py              development / production / testing settings
   models/                SQLAlchemy models (bookings, courts, POS, products, users, settings…)
-  routes/                main, auth, admin, pos, booking, store, tapane blueprints
-  services/              web push, reminders, Google Sheets, Tapane
+  routes/                main, auth, admin, pos, booking, store, public blueprints
+  services/              web push, reminders, Google Sheets
   utils/                 venue hours, formatting, permissions, rate limiting
   translations*.py       en / ar / ku strings
   templates/             admin/, pos/, auth/, main/, partials/, errors/

@@ -33,7 +33,6 @@ def _asset_version(static_dir):
 # Endpoint prefixes that belong to an optional module.
 MODULE_ENDPOINTS = {
     'store': ('store.',),
-    'tapane': ('tapane.', 'admin.sync_tapane_bookings'),
     'training': ('main.training', 'admin.lesson', 'public.coach', 'public.lesson'),
     'tournaments': ('admin.tournament', 'public.tournament'),
     'members': ('admin.member', 'admin.card_type', 'admin.offer', 'public.card', 'pos.member', 'pos.card', 'main.membership'),
@@ -82,7 +81,6 @@ def create_app(config_name=None):
     from app.routes.admin import admin_bp
     from app.routes.auth import auth_bp
     from app.routes.pos import pos_bp
-    from app.routes.tapane import tapane_bp
     from app.routes.public_ops import public_bp
 
     app.register_blueprint(main_bp)
@@ -91,11 +89,7 @@ def create_app(config_name=None):
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pos_bp, url_prefix='/pos')
-    app.register_blueprint(tapane_bp, url_prefix='/tapane')
     app.register_blueprint(public_bp)
-
-    # Server-to-server webhook authenticates with its own API key.
-    csrf.exempt(tapane_bp)
 
     from app.models.user import User
 
@@ -137,7 +131,7 @@ def create_app(config_name=None):
         ep = request.endpoint or ''
         for key, prefixes in MODULE_ENDPOINTS.items():
             if ep.startswith(prefixes) and not module_on(key):
-                if request.path.startswith(('/admin/api', '/tapane')) or request.is_json:
+                if request.path.startswith('/admin/api') or request.is_json:
                     return jsonify({'success': False, 'message': f'The {key} module is turned off.'}), 404
                 abort(404)
 
@@ -178,7 +172,7 @@ def create_app(config_name=None):
             'current_lang': current_lang,
             'is_rtl': current_lang in ('ar', 'ku'),
             'modules': settings.modules if settings else {k: module_on(k) for k in
-                                                          ('store', 'tapane', 'sheets', 'training', 'tournaments', 'members')},
+                                                          ('store', 'sheets', 'training', 'tournaments', 'members')},
             'module_on': module_on,
             'csrf_token': generate_csrf,
             'asset_v': app.config['ASSET_V'] if not app.debug else _asset_version(app.static_folder),

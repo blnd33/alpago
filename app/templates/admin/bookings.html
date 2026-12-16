@@ -8,13 +8,8 @@
     <div>
         <span class="alp-eyebrow">{{ t('nav_bookings') }}</span>
         <h1>{{ t('all_bookings') }}</h1>
-        <p>{% if current_lang == 'ku' %}هەمی حجزێن مالپەڕی و POS{% elif current_lang == 'ar' %}كل حجوزات الموقع{% else %}Every booking from the website{% if modules.tapane %} and Tapane{% endif %}. Filter by day, court or status.{% endif %}</p>
+        <p>{% if current_lang == 'ku' %}هەمی حجزێن مالپەڕی و POS{% elif current_lang == 'ar' %}كل حجوزات الموقع{% else %}Every booking from the website. Filter by day, court or status.{% endif %}</p>
     </div>
-    {% if modules.tapane %}
-    <div class="alp-page-head__actions">
-        <a class="btn btn-outline-primary" href="{{ url_for('admin.sync_tapane_bookings') }}"><i class="icon-refresh-cw"></i> Sync Tapane</a>
-    </div>
-    {% endif %}
 </header>
 <div class="table-card">
     <!-- Filters -->
@@ -56,7 +51,6 @@
                 <option value="website" {% if current_source == 'website' %}selected{% endif %}>
                     {% if current_lang == 'ku' %}مالپەڕ{% elif current_lang == 'ar' %}الموقع{% else %}Website{% endif %}
                 </option>
-                <option value="tapane" {% if current_source == 'tapane' %}selected{% endif %}>Tapane</option>
             </select>
         </div>
 
@@ -215,45 +209,6 @@ function applyFilters() {
     if (q) params.set('q', q);
 
     window.location.href = `/admin/bookings?` + params.toString();
-}
-
-async function syncTapaneBookings(btn) {
-    const oldHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Syncing...';
-
-    try {
-        const date = document.getElementById('filter-date').value || '';
-        const stadium = document.getElementById('filter-stadium').value || 'all';
-        const status = document.getElementById('filter-status').value || 'all';
-        const q = document.getElementById('filter-search').value.trim();
-
-        const params = new URLSearchParams();
-        if (date) params.set('date', date);
-        if (stadium && stadium !== 'all') params.set('field_id', stadium);
-
-        const res = await fetch(`/admin/tapane/sync-bookings?${params.toString()}`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' }
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) throw new Error((data && data.message) || 'Tapane sync failed');
-
-        const reloadParams = new URLSearchParams();
-        reloadParams.set('source', 'tapane');
-        if (status) reloadParams.set('status', status);
-        if (stadium) reloadParams.set('stadium', stadium);
-        if (date) reloadParams.set('date', date);
-        if (q) reloadParams.set('q', q);
-
-        alert(data.message || 'Tapane sync completed');
-        window.location.href = `/admin/bookings?` + reloadParams.toString();
-    } catch (err) {
-        alert(err.message || 'Connection error');
-        btn.disabled = false;
-        btn.innerHTML = oldHtml;
-    }
 }
 
 document.getElementById('filter-status').addEventListener('change', applyFilters);
