@@ -44,8 +44,17 @@
           <small>{{ t('ws_cart_subtotal') }}</small>
           <strong class="ws-num">{{ total|iqd }}</strong>
         </div>
+        {% if wa_number %}
+        <form method="post" action="{{ url_for('store.whatsapp_order') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="ws-btn ws-btn--block" type="submit">{{ t('ws_store_wa_order') }}</button>
+        </form>
+        <p class="bk-fine">{{ t('ws_store_wa_cart_note') }}</p>
+        <a class="ws-link" href="{{ url_for('store.checkout') }}" style="margin-top: 14px">{{ t('ws_store_wa_or_checkout') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+        {% else %}
         <a class="ws-btn ws-btn--block" href="{{ url_for('store.checkout') }}">{{ t('ws_cart_checkout') }}</a>
         <p class="bk-fine">{{ t('ws_store_pickup_note') }}</p>
+        {% endif %}
       </aside>
     </div>
     {% else %}

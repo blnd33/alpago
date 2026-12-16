@@ -70,6 +70,7 @@
 .ws-link { display: inline-flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 12px; font-weight: 500; letter-spacing: .2em;
            text-transform: uppercase; text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 100% 1px;
            transition: background-size var(--alp-dur) var(--alp-ease); }
+button.ws-link { border: 0; border-radius: 0; color: inherit; font-family: inherit; cursor: pointer; }
 [dir="rtl"] .ws-link { letter-spacing: 0; font-size: 14px; text-transform: none; background-position: 100% 100%; }
 .ws-link:hover { background-size: 0 1px; background-position: 100% 100%; }
 [dir="rtl"] .ws-link:hover { background-position: 0 100%; }
@@ -488,6 +489,8 @@ a:hover > .ws-media img, a:hover > .ws-media .ws-art, .ws-tile:hover .ws-media i
 [dir="rtl"] .st-tag { letter-spacing: 0; font-size: 12px; }
 .st-tag--hot { background: var(--ws-primary); color: var(--ws-on-primary); }
 .st-card .st-add { position: relative; z-index: 1; margin-top: 12px; align-self: flex-start; }
+.st-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; }
+.st-card__actions .st-add { margin-top: 0; }
 .st-empty { text-align: center; padding: clamp(40px, 8vw, 96px) 0; border-top: 1px solid var(--alp-sand); border-bottom: 1px solid var(--alp-sand); }
 .st-empty .ws-display { margin: 0 0 12px; }
 .st-empty .ws-lead { margin: 0 auto; }
@@ -502,6 +505,7 @@ a:hover > .ws-media img, a:hover > .ws-media .ws-art, .ws-tile:hover .ws-media i
 .st-product__desc { color: var(--alp-taupe-text); line-height: 1.75; margin: 0 0 26px; white-space: pre-line; }
 .st-buy { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
 .st-buy .ws-btn { flex: 1 1 200px; }
+.st-wa { margin-top: 12px; }
 .st-qty { display: inline-flex; align-items: stretch; border: 1px solid var(--alp-sand); background: var(--alp-white); min-height: 50px; }
 .st-qty button { width: 44px; border: 0; background: none; font-size: 20px; color: var(--ws-dark); cursor: pointer; }
 .st-qty button:hover { background: var(--alp-cream); }

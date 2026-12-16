@@ -36,6 +36,20 @@
     });
   });
 
+  // 'Order on WhatsApp' on the product page sends the quantity picked (steppers above run first)
+  document.querySelectorAll('[data-st-wa-qty]').forEach(function (link) {
+    var input = document.getElementById(link.getAttribute('data-st-wa-qty'));
+    if (!input) return;
+    var base = link.getAttribute('href');
+    function sync() { link.href = base + '?qty=' + Math.max(1, parseInt(input.value, 10) || 1); }
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    document.querySelectorAll('[data-st-step][aria-controls="' + input.id + '"]').forEach(function (b) {
+      b.addEventListener('click', sync);
+    });
+    sync();
+  });
+
   // Add to bag (cards and product page)
   document.querySelectorAll('[data-st-add]').forEach(function (btn) {
     btn.addEventListener('click', function () {

@@ -30,6 +30,7 @@
           </div>
           <button class="ws-btn" type="button" data-st-add="{{ product.id }}" data-st-qty="stQty">{{ t('ws_store_add') }}</button>
         </div>
+        {% if wa_number %}<a class="ws-btn ws-btn--line ws-btn--block st-wa" href="{{ url_for('store.whatsapp_product', product_id=product.id) }}" data-st-wa-qty="stQty" target="_blank" rel="noopener">{{ t('ws_store_wa_order') }}</a>{% endif %}
         {% if product.stock is not none and product.stock <= 3 %}<p class="st-note">{{ t('ws_store_left').replace('{n}', product.stock|string) }}</p>{% endif %}
         <p class="st-status" id="stStatus" role="status" aria-live="polite"></p>
         {% endif %}

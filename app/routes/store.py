@@ -1,10 +1,18 @@
-from flask import Blueprint, render_template, request, jsonify, session, flash, redirect, url_for, abort
+from urllib.parse import quote
+
+from flask import Blueprint, render_template, request, jsonify, session, flash, redirect, url_for, abort, current_app
 from app import db
 from app.models.product import Product
 from app.models.category import Category
 from app.models.order import Order, OrderItem
+from app.utils.formatting import format_iqd
+from app.utils.rate_limit import rate_limit
 
 store_bp = Blueprint('store', __name__)
+
+# Placeholder customer on orders sent from the bag to WhatsApp: the real name and number arrive in the chat.
+WA_CUSTOMER = 'WhatsApp customer'
+WA_PHONE = 'WhatsApp'
 
 
 def _msg(key):
@@ -21,6 +29,37 @@ def _delivery_fee():
         return max(0, int(site_content.opt('store_delivery_fee', '5000')))
     except (TypeError, ValueError):
         return 5000
+
+
+def _wa_venue_number():
+    """The venue's WhatsApp (Admin > Settings) as wa.me digits, or '' when none is set."""
+    from app.services.lesson_service import wa_number
+    s = current_app.current_settings()
+    return wa_number((s.whatsapp or s.phone) if s else '')
+
+
+def _wa_order_url(lines, order_id=None):
+    """wa.me link to the venue with the order written out in the visitor's language.
+
+    lines: [(product, quantity)]. Each product gets a link to its page so staff see exactly what was picked.
+    Returns None when the venue has no WhatsApp number.
+    """
+    number = _wa_venue_number()
+    if not number:
+        return None
+    lang = session.get('lang', 'en')
+    parts = [_msg('ws_store_wa_hello'), '']
+    total = 0
+    for product, qty in lines:
+        subtotal = product.price * qty
+        total += subtotal
+        parts.append(f'• {product.get_name(lang)} × {qty} — {format_iqd(subtotal, lang)}')
+        parts.append(url_for('store.product_detail', product_id=product.id, _external=True))
+    parts.append('')
+    parts.append(f"{_msg('ws_total')}: {format_iqd(total, lang)}")
+    if order_id:
+        parts.append(f"{_msg('ws_order_number')}: #{order_id}")
+    return f'https://wa.me/{number}?text={quote(chr(10).join(parts))}'
 
 
 def _on_website():
@@ -543,10 +582,89 @@ def place_order():
         return redirect(url_for('store.checkout'))
 
 
+# -----------------------------
+# WhatsApp ordering
+# -----------------------------
+@store_bp.route('/whatsapp/product/<int:product_id>')
+def whatsapp_product(product_id):
+    """'Order on WhatsApp' on a product: straight to the venue's chat with this item. Nothing is saved."""
+    product = _on_website().filter(Product.id == product_id).first_or_404()
+    qty = max(1, min(request.args.get('qty', 1, type=int) or 1, 99))
+    if _is_stock_limited(product):
+        qty = min(qty, max(1, _available_stock(product)))
+    url = _wa_order_url([(product, qty)])
+    return redirect(url or url_for('store.product_detail', product_id=product.id))
+
+
+@store_bp.route('/whatsapp/order', methods=['POST'])
+@rate_limit(limit=5, per_seconds=600, scope='store_wa_order')
+def whatsapp_order():
+    """'Order on WhatsApp' in the bag: save the order for Admin > Orders, then hand it to WhatsApp.
+
+    The customer's name, number and pickup or delivery are agreed in the chat; cancelling the order in
+    Admin > Orders puts the stock back if the message is never sent.
+    """
+    cart = _get_cart()
+    if not cart:
+        flash(_msg('ws_cart_empty'), 'error')
+        return redirect(url_for('store.cart'))
+    if not _wa_venue_number():
+        return redirect(url_for('store.checkout'))
+
+    ok, msg = _validate_cart_stock(cart)
+    if not ok:
+        flash(msg, 'error')
+        return redirect(url_for('store.cart'))
+
+    lines = []
+    for item in cart:
+        product = Product.query.get(item.get('product_id'))
+        if product and product.is_active and product.show_in_website:
+            lines.append((product, max(1, int(item.get('quantity') or 1))))
+    if not lines:
+        flash(_msg('ws_store_err_unavailable'), 'error')
+        return redirect(url_for('store.cart'))
+
+    try:
+        order = Order(customer_name=WA_CUSTOMER, customer_phone=WA_PHONE, delivery_method='pickup',
+                      notes='Ordered on WhatsApp from the website. The customer\'s name, number and '
+                            'pickup or delivery are in the WhatsApp chat.',
+                      total_price=sum(p.price * q for p, q in lines), status='pending')
+        db.session.add(order)
+        db.session.flush()
+        for product, qty in lines:
+            db.session.add(OrderItem(order_id=order.id, product_id=product.id, quantity=qty, price=product.price))
+            if _is_stock_limited(product):
+                product.stock = _available_stock(product) - qty
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f'WhatsApp order error: {e}')
+        flash(_msg('ws_store_err_generic'), 'error')
+        return redirect(url_for('store.cart'))
+
+    safe_notify_admins(
+        title="New WhatsApp order 🛒",
+        message=f"Order #{order.id} pending | sent to WhatsApp | Items: "
+                + " | ".join(f"{p.get_name('ku')} x{q}" for p, q in lines),
+        url=f"/admin/orders?highlight={order.id}",
+        ntype="order_created"
+    )
+
+    session['cart'] = []
+    session['last_order'] = order.id
+    session['wa_order'] = order.id
+    session.modified = True
+    return redirect(url_for('store.order_success', order_id=order.id))
+
+
 @store_bp.route('/order-success/<int:order_id>')
 def order_success(order_id):
     # Only the visitor who placed the order may see it (it shows their name and phone).
     if session.get('last_order') != order_id:
         abort(404)
     order = Order.query.get_or_404(order_id)
-    return render_template('store/order_success.html', order=order, delivery_fee=_delivery_fee())
+    wa_url = None
+    if session.get('wa_order') == order_id:
+        wa_url = _wa_order_url([(it.product, int(it.quantity or 1)) for it in order.items if it.product], order.id)
+    return render_template('store/order_success.html', order=order, delivery_fee=_delivery_fee(), wa_url=wa_url)

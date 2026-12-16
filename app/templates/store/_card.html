@@ -20,7 +20,10 @@
     <a class="st-card__name" href="{{ url_for('store.product_detail', product_id=p.id) }}">{{ p.get_name(current_lang) }}</a>
     <span class="st-card__price ws-num">{{ p.price|iqd }}</span>
     {% if not sold_out %}
-    <button class="ws-link st-add" type="button" data-st-add="{{ p.id }}">{{ t('ws_store_add') }} <span class="ws-arr" aria-hidden="true">+</span></button>
+    <div class="st-card__actions">
+      <button class="ws-link st-add" type="button" data-st-add="{{ p.id }}">{{ t('ws_store_add') }} <span class="ws-arr" aria-hidden="true">+</span></button>
+      {% if wa_number %}<a class="ws-link st-add" href="{{ url_for('store.whatsapp_product', product_id=p.id) }}" target="_blank" rel="noopener" aria-label="{{ t('ws_store_wa_order') }}: {{ p.get_name(current_lang) }}">{{ t('ws_store_wa_short') }} <span class="ws-arr" aria-hidden="true">↗</span></a>{% endif %}
+    </div>
     {% endif %}
   </div>
 </article>

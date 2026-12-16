@@ -7,9 +7,15 @@
   <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(32px, 6vw, 80px))">
     <div class="ws-ticket">
       <div class="ws-ticket__top">
+        {% if wa_url %}
+        <span class="ws-label">{{ t('ws_store_wa_ready_label') }}</span>
+        <h1 class="ws-display ws-h2">{{ t('ws_store_wa_ready_title') }}</h1>
+        <p class="ws-lead" style="margin: 0 auto">{{ t('ws_store_wa_ready_body') }}</p>
+        {% else %}
         <span class="ws-label">{{ t('ws_order_label') }}</span>
         <h1 class="ws-display ws-h2">{{ t('ws_order_title') }}</h1>
         <p class="ws-lead" style="margin: 0 auto">{{ t('ws_order_body').replace('{phone}', order.customer_phone) }}</p>
+        {% endif %}
       </div>
       <div class="ws-ticket__body">
         <dl>
@@ -17,11 +23,12 @@
           {% for it in order.items %}
           <dt>{{ it.product.get_name(current_lang) if it.product else '—' }} × <span class="ws-num">{{ it.quantity }}</span></dt><dd class="ws-num">{{ (it.price * it.quantity)|iqd }}</dd>
           {% endfor %}
-          <dt>{{ t('ws_checkout_how') }}</dt><dd>{{ t('ws_checkout_delivery') if order.is_delivery else t('ws_checkout_pickup') }}</dd>
+          {% if not wa_url %}<dt>{{ t('ws_checkout_how') }}</dt><dd>{{ t('ws_checkout_delivery') if order.is_delivery else t('ws_checkout_pickup') }}</dd>{% endif %}
           <dt>{{ t('ws_total') }}</dt><dd class="ws-num"><strong>{{ order.total_price|int|iqd }}</strong></dd>
         </dl>
         <div class="ws-actions" style="justify-content: center">
-          {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_order_wa_text') ~ ' #' ~ order.id)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
+          {% if wa_url %}<a class="ws-btn" id="stWaSend" href="{{ wa_url }}" target="_blank" rel="noopener">{{ t('ws_store_wa_send') }}</a>
+          {% elif wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_order_wa_text') ~ ' #' ~ order.id)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
           <a class="ws-link" href="{{ url_for('store.products') }}">{{ t('ws_store_back') }} <span class="ws-arr" aria-hidden="true">→</span></a>
         </div>
       </div>
@@ -29,3 +36,14 @@
   </section>
 </main>
 {% endblock %}
+
+{% block extra_js %}{% if wa_url %}
+<script>
+  // Open WhatsApp with the order once; coming back to this page later leaves the button to the customer.
+  (function () {
+    var key = 'alpWaOrder{{ order.id }}';
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+    setTimeout(function () { window.location.href = document.getElementById('stWaSend').href; }, 700);
+  })();
+</script>
+{% endif %}{% endblock %}
