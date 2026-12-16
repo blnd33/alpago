@@ -166,6 +166,30 @@
 
 {# ======================= PHOTOS ======================= #}
 {% if tab == 'photos' %}
+<section class="alp-setting-block" id="site-photos">
+  <div>
+    <h2>Website photos</h2>
+    <p>Large photos for the public website. Landscape JPG, PNG or WebP, ideally 2400 px wide. Until a photo is added the website shows a drawing in the brand colours. Court, coach and product photos are added on their own pages.</p>
+  </div>
+  <div class="alp-photo-grid">
+    {% for slot, label, hint in photos %}
+    {% set src = site_photo(slot) %}
+    <form class="alp-photo" method="post" enctype="multipart/form-data" action="{{ url_for('admin.site_photo_save', slot=slot) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="alp-photo__img">
+        {% if src %}<img src="{{ src }}" alt="" loading="lazy">{% else %}<span>No photo yet</span>{% endif %}
+      </div>
+      <strong>{{ label }}</strong>
+      <small class="alp-muted">{{ hint }}</small>
+      <input class="form-control form-control-sm" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="{{ label }} photo" required>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-primary" type="submit"><i class="icon-upload"></i> {{ 'Replace' if src else 'Upload' }}</button>
+        {% if src %}<button class="btn btn-sm btn-outline-secondary" type="submit" name="remove" value="1" formnovalidate>Remove</button>{% endif %}
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</section>
 <section class="alp-setting-block" id="home-video">
   <div>
     <h2>Home video</h2>
@@ -207,30 +231,6 @@
       {% if video and video.custom %}<button class="btn btn-outline-secondary" type="submit" name="restore" value="1">Back to the built-in video</button>{% endif %}
     </div>
   </form>
-</section>
-<section class="alp-setting-block" id="site-photos">
-  <div>
-    <h2>Website photos</h2>
-    <p>Large photos for the public website. Landscape JPG, PNG or WebP, ideally 2400 px wide. Until a photo is added the website shows a drawing in the brand colours. Court, coach and product photos are added on their own pages.</p>
-  </div>
-  <div class="alp-photo-grid">
-    {% for slot, label, hint in photos %}
-    {% set src = site_photo(slot) %}
-    <form class="alp-photo" method="post" enctype="multipart/form-data" action="{{ url_for('admin.site_photo_save', slot=slot) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="alp-photo__img">
-        {% if src %}<img src="{{ src }}" alt="" loading="lazy">{% else %}<span>No photo yet</span>{% endif %}
-      </div>
-      <strong>{{ label }}</strong>
-      <small class="alp-muted">{{ hint }}</small>
-      <input class="form-control form-control-sm" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="{{ label }} photo" required>
-      <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-primary" type="submit"><i class="icon-upload"></i> {{ 'Replace' if src else 'Upload' }}</button>
-        {% if src %}<button class="btn btn-sm btn-outline-secondary" type="submit" name="remove" value="1" formnovalidate>Remove</button>{% endif %}
-      </div>
-    </form>
-    {% endfor %}
-  </div>
 </section>
 {% endif %}
 
