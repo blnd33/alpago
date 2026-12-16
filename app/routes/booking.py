@@ -44,9 +44,10 @@ def safe_notify_admins(
 # Helpers
 # -----------------------------
 def build_hours_list(opening: int, closing: int):
-    opening = int(opening or 12)
-    closing = int(closing or 4)
-    return list(range(opening, 24)) + list(range(0, closing))
+    """Bookable start hours for one venue day (same rule as app.utils.hours.venue_hours)."""
+    from types import SimpleNamespace
+    from app.utils.hours import venue_hours
+    return venue_hours(SimpleNamespace(opening_hour=opening, closing_hour=closing))
 
 
 def safe_duration(duration) -> int:
@@ -172,8 +173,8 @@ def get_availability_slots(stadium_id, booking_date):
     if not stadium:
         return jsonify({'error': 'Stadium not found'}), 404
 
-    opening = int(settings.opening_hour or 12)
-    closing = int(settings.closing_hour or 4)
+    opening = setting_int(settings.opening_hour, 12)
+    closing = setting_int(settings.closing_hour, 4)
     discount_start = setting_int(settings.discount_start_hour, 12)
     discount_end = setting_int(settings.discount_end_hour, 16)
     discount_percentage = setting_int(settings.discount_percentage, 0)
@@ -232,8 +233,8 @@ def get_availability_slots(stadium_id, booking_date):
         # ✅ FIXED: past = strictly less than current hour
         # At 09:30 → hours 0–8 are past, hour 9 onwards is available
         # For after-midnight hours (00:00–closing), they belong to tonight, never past
-        opening = int(settings.opening_hour or 12)
-        closing = int(settings.closing_hour or 4)
+        opening = setting_int(settings.opening_hour, 12)
+        closing = setting_int(settings.closing_hour, 4)
         is_after_midnight_hour = (opening > closing) and (hour < closing)
         is_past = (booking_date_obj == today) and (hour < current_hour) and (not is_after_midnight_hour)
 
@@ -351,8 +352,12 @@ def create_booking():
             return jsonify({'success': False, 'message': 'Cannot book a time that has already passed'}), 400
 
         stadium = Stadium.query.get(stadium_id)
-        if not stadium:
+        if not stadium or not stadium.is_active or not stadium.show_in_booking:
             return jsonify({'success': False, 'message': 'Stadium not found'}), 404
+
+        open_hours = set(build_hours_list(settings.opening_hour, settings.closing_hour))
+        if any(h not in open_hours for h in hours_covered(start_hour, duration)):
+            return jsonify({'success': False, 'message': 'The venue is closed at that time'}), 400
 
         requested_start_dt = datetime.combine(save_date, time(hour=start_hour, minute=0))
         block = find_block(stadium_id, requested_start_dt, duration)
