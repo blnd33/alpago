@@ -1,7 +1,7 @@
 """Admin: coach lessons and each coach's lesson settings.
 
 Registers on the admin blueprint (endpoints admin.lesson*), gated by the Training
-module and the "Manage bookings" permission like coaches and training requests.
+module and the "Manage bookings" permission like coaches.
 """
 from datetime import date, datetime, timedelta
 
