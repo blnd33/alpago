@@ -94,26 +94,17 @@ def compute_play_time_and_price(session: POSSession, settings: Settings):
 def index():
     stadiums = Stadium.query.filter_by(is_active=True, show_in_pos=True).order_by(Stadium.id.asc()).all()
     tables = Table.query.filter_by(is_active=True).order_by(Table.id.asc()).all()
-    gaming_stations = GamingStation.query.filter_by(is_active=True).order_by(
-        GamingStation.station_type.asc(), GamingStation.id.asc()
-    ).all()
 
     settings = Settings.query.first()
     active_sessions = POSSession.query.filter_by(status='active').all()
 
     stadium_sessions = {s.stadium_id: s for s in active_sessions if s.session_type == 'stadium' and s.stadium_id}
     table_sessions = {s.table_id: s for s in active_sessions if s.session_type == 'table' and s.table_id}
-    gaming_sessions = {s.gaming_station_id: s for s in active_sessions if s.session_type == 'gaming' and s.gaming_station_id}
 
     stadium_live = {}
     for st_id, sess in stadium_sessions.items():
         minutes, price = compute_play_time_and_price(sess, settings)
         stadium_live[st_id] = {"minutes": minutes, "price": price}
-
-    gaming_live = {}
-    for gs_id, sess in gaming_sessions.items():
-        minutes, price = compute_play_time_and_price(sess, settings)
-        gaming_live[gs_id] = {"minutes": minutes, "price": price}
 
     # Courts closed right now (maintenance, events, tournaments)
     from app.models.court_block import blocks_between
@@ -134,12 +125,9 @@ def index():
         now=now,
         stadiums=stadiums,
         tables=tables,
-        gaming_stations=gaming_stations,
         stadium_sessions=stadium_sessions,
         table_sessions=table_sessions,
-        gaming_sessions=gaming_sessions,
         stadium_live=stadium_live,
-        gaming_live=gaming_live,
         settings=settings
     )
 
@@ -202,34 +190,6 @@ def start_session():
         session_obj = POSSession(
             session_type='table',
             table_id=location_id_int,
-            customer_name=customer_name,
-            customer_phone=customer_phone,
-            start_time=datetime.now(),
-            end_time=None,
-            status='active'
-        )
-
-    elif session_type == 'gaming':
-        existing = (POSSession.query
-            .filter_by(session_type='gaming', gaming_station_id=location_id_int, status='active')
-            .order_by(POSSession.id.desc())
-            .first())
-
-        if existing:
-            if existing.end_time:
-                flash(_tr('يوجد جلسة منتهية ولم يتم الدفع بعد. الرجاء إنهاء الدفع أو إلغاء الجلسة.'), 'warning')
-            else:
-                flash(_tr('يوجد جلسة نشطة بالفعل لهذه المحطة.'), 'info')
-            return redirect(url_for('pos.session_detail', session_id=existing.id))
-
-        station = GamingStation.query.get(location_id_int)
-        if not station or not station.is_active:
-            flash(_tr('المحطة غير موجودة أو غير فعّالة.'), 'error')
-            return redirect(url_for('pos.index'))
-
-        session_obj = POSSession(
-            session_type='gaming',
-            gaming_station_id=location_id_int,
             customer_name=customer_name,
             customer_phone=customer_phone,
             start_time=datetime.now(),

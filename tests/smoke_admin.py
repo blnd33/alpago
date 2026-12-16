@@ -590,7 +590,7 @@ with app.app_context():
 for lang in ('en', 'ar', 'ku'):
     with app.test_client() as c:
         c.get(f'/set-language/{lang}')
-        for url in ('/', '/about', '/contact', '/membership', '/booking/', '/store/', '/booking/gaming'):
+        for url in ('/', '/about', '/contact', '/membership', '/booking/', '/store/'):
             r = check(c, url, label=f'[site {lang}] ')
             expect(b'ws_' not in r.data.replace(b'ws_hero', b''), f'[site {lang}] {url} has no untranslated keys')
 with app.test_client() as c:
@@ -639,6 +639,16 @@ with app.test_client() as c:
         s = Settings.query.first()
         s.opening_hour, s.closing_hour = old_hours
         db.session.commit()
+with app.test_client() as c:  # the venue has no gaming: its pages are gone from the website, admin and till
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    for url in ('/booking/gaming', '/admin/gaming-stations', '/admin/gaming-bookings'):
+        check(c, url, expect=(404,), label='[no gaming] ')
+    expect(c.post('/booking/gaming/api/create', json={}).status_code == 404, '[no gaming] booking API is gone')
+    pos = c.get('/pos/').get_data(as_text=True)
+    expect('data-start-gaming' not in pos, '[no gaming] the till has no gaming stations')
+    expect('gaming' not in c.get('/admin/settings').get_data(as_text=True).lower(), '[no gaming] no gaming switch in Settings')
 with app.test_client() as c:  # website photos are saved, shown and removed (in a temp static folder)
     import io
     from PIL import Image
