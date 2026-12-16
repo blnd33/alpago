@@ -5,6 +5,7 @@
 import os
 import shutil
 import sys
+import re
 import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -581,6 +582,29 @@ with app.test_client() as c:
     check(c, '/tournaments', label='[anon] ')
     check(c, '/waitlist', label='[anon] ')
     check(c, '/admin/waitlist', expect=(302,), label='[anon] ')
+
+# Members pages, card types, offers, loyalty settings and the member's own card page: no key names left
+with app.app_context():
+    from app.models.membership import MemberOffer
+    db.session.add(MemberOffer(title='Smoke bonus', kind='topup_bonus', value=10))
+    db.session.commit()
+for lang in ('en', 'ar', 'ku'):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        with c.session_transaction() as sess_tx:
+            sess_tx['_user_id'] = str(admin_id)
+            sess_tx['_fresh'] = True
+        detail = c.get(f'/admin/members/{mem_id}?new=1').get_data(as_text=True)
+        link = re.search(r'id="cardLink"[^>]*>\s*([^<\s]+)', detail)
+        pages = {'member': detail}
+        for url in ('/admin/members', '/admin/card-types', '/admin/member-offers', '/admin/settings'):
+            pages[url] = c.get(url).get_data(as_text=True)
+        if link:
+            pages['card'] = c.get(link.group(1).split('://', 1)[-1].split('/', 1)[-1].join(['/', ''])).get_data(as_text=True)
+        expect(link and 'card' in pages and len(pages['card']) > 1000, f'[members {lang}] the member card page opens')
+        texts = [re.sub(r'<[^>]+>', ' ', re.sub(r'(?s)<(script|style)\b.*?</\1>', ' ', page)) for page in pages.values()]
+        raw = sorted({k for text in texts for k in re.findall(r'(?<![\w@./-])[a-z]+(?:_[a-z0-9]+)+(?![\w@./-])', text)})
+        expect(not raw, f'[members {lang}] no untranslated keys' + (f': {raw}' if raw else ''))
 
 # Public website
 with app.app_context():

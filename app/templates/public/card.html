@@ -92,7 +92,7 @@
     {% for o in offers %}
     <div class="mc-offer">
       <strong>{{ o.title }}</strong>
-      {% if o.kind != 'announcement' %}<span class="alp-pill alp-pill--success ms-1">{{ o.headline }}</span>{% endif %}
+      {% if o.kind != 'announcement' %}<span class="alp-pill alp-pill--success ms-1">{{ t('offer_head_' ~ o.kind).replace('{v}', o.value|string) }}</span>{% endif %}
       {% if o.description %}<div class="small alp-muted mt-1">{{ o.description }}</div>{% endif %}
       {% if o.ends_on %}<div class="small alp-muted">{{ t('until') }} {{ o.ends_on.strftime('%d %b') }}</div>{% endif %}
     </div>
