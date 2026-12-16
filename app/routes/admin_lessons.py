@@ -135,8 +135,8 @@ def lesson_create():
     if price is not None and price >= 0 and price != lesson.price:
         lesson.price = price
         db.session.commit()
-    _log('add_lesson', lesson, 'Booked a lesson', lesson.price)
-    flash(f'Lesson {lesson.code} booked: {lesson.player_name} with {lesson.coach.name}, '
+    _log('add_lesson', lesson, 'Booked a session', lesson.price)
+    flash(f'Session {lesson.code} booked: {lesson.player_name} with {lesson.coach.name}, '
           f'{lesson.day:%a %d %b} {lesson.time_label} on {lesson.court_name}.', 'success')
     return redirect(url_for('admin.lessons', view='upcoming'))
 
@@ -150,20 +150,20 @@ def lesson_status(lesson_id):
     try:
         if action == 'confirm':
             ls.confirm(lesson)
-            msg = f'Lesson {lesson.code} confirmed. Send the player a WhatsApp confirmation.'
+            msg = f'Session {lesson.code} confirmed. Send the player a WhatsApp confirmation.'
         elif action == 'cancel':
             ls.cancel(lesson, request.form.get('reason'))
-            msg = f'Lesson {lesson.code} cancelled and its court freed.'
+            msg = f'Session {lesson.code} cancelled and its court freed.'
         elif action in ('completed', 'no_show'):
             ls.set_outcome(lesson, action)
-            msg = f'Lesson {lesson.code} marked {"done" if action == "completed" else "no-show"}.'
+            msg = f'Session {lesson.code} marked {"done" if action == "completed" else "no-show"}.'
         else:
             raise ls.LessonError('Unknown action.')
     except ls.LessonError as exc:
         db.session.rollback()
         flash(str(exc), 'warning')
         return _back()
-    _log(f'lesson_{action}', lesson, f'Lesson {action.replace("_", "-")}')
+    _log(f'lesson_{action}', lesson, f'Session {action.replace("_", "-")}')
     flash(msg, 'success')
     return _back()
 
@@ -181,8 +181,8 @@ def lesson_paid(lesson_id):
         db.session.rollback()
         flash(str(exc), 'warning')
         return _back()
-    _log('lesson_paid', lesson, 'Lesson paid', amount, method)
-    flash(f'Lesson {lesson.code}: {amount:,} IQD received ({method}).' if amount else f'Lesson {lesson.code} marked unpaid.',
+    _log('lesson_paid', lesson, 'Session paid', amount, method)
+    flash(f'Session {lesson.code}: {amount:,} IQD received ({method}).' if amount else f'Session {lesson.code} marked unpaid.',
           'success')
     return _back()
 
@@ -207,13 +207,13 @@ def lesson_coach_settings(coach_id):
         db.session.commit()
         try:
             log_activity(action='update_coach_lessons', entity_type='coach', entity_id=coach.id,
-                         title='Updated lesson settings', note=coach.name, payment_method='system')
+                         title='Updated session settings', note=coach.name, payment_method='system')
         except Exception as exc:
             print('Activity log error:', exc)
         if coach.takes_lessons and not coach.has_hours:
             flash('Saved. Tick the hours the coach teaches so guests can book.', 'warning')
         else:
-            flash(f'Lesson settings for {coach.name} saved.', 'success')
+            flash(f'Session settings for {coach.name} saved.', 'success')
         return redirect(url_for('admin.lesson_coach_settings', coach_id=coach.id))
     if not coach.schedule_token:
         coach.ensure_token()

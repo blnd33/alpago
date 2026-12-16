@@ -160,7 +160,7 @@ def delete_court_closure(block_id):
         flash('This closure belongs to a tournament. Change it from the tournament page.', 'warning')
         return redirect(url_for('admin.court_closures'))
     if block.lesson_id:
-        flash('This court is held for a coach lesson. Cancel the lesson on the Lessons page.', 'warning')
+        flash('This court is held for a coach session. Cancel the session on the Coach sessions page.', 'warning')
         return redirect(url_for('admin.court_closures'))
     info = (block.stadium_id, block.start_at, block.end_at)
     where = block.court_name or 'All courts'

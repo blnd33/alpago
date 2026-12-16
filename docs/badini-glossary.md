@@ -22,7 +22,7 @@ Duhok usage may prefer another word (alternative given). **A native Duhok speake
 | 2 | Book (a court) | احجز | حجز بکە | hecz bike | | medium | Arabic loan everyone in Duhok uses; dictionary Kurmanji: *cih bigire* (جهـ بگرە) |
 | 3 | Booking | حجز | حجز | hecz | | medium | same as above |
 | 4 | Coach | مدرب | ڕاهێنەر | rahêner | | high | W: ar مدرب |
-| 5 | Lesson | درس | وانە | wane | | high | W: ar درس |
+| 5 | Session (with a coach) | جلسة | سێشن | sêşin | | medium | Alpago says "session", not "lesson" (درس / وانە). سێشن is the loanword used in Duhok clubs and gyms; forms: سێشنێ, سێشنێن, سێشنان, سێشنەکێ |
 | 6 | Tournament | بطولة | پالەوانێتی | palewanetî | پاڵەوانێتی | medium | W: şampiyonî = pelewanî; also *pêşbirk* (competition) |
 | 7 | Membership | عضوية | ئەندامەتی | endametî | | high | W |
 | 8 | Member | عضو | ئەندام | endam | | high | W |
