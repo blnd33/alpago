@@ -1,0 +1,60 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_week_title') }}{% endblock %}
+{% block description %}{{ t('ws_week_lead') }}{% endblock %}
+
+{#- Week calendar: rows are open hours, columns are days; each cell shows how many courts are free
+    and links to the booking page with that court, day and hour already chosen. -#}
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_week_label') }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_week_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_week_lead') }}</p>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap">
+      <div class="wk-bar">
+        <nav class="wk-tabs" aria-label="{{ t('ws_week_title') }}">
+          <a href="{{ url_for('booking.week') }}" {% if not offset %}aria-current="page"{% endif %}>{{ t('ws_week_this') }}</a>
+          <a href="{{ url_for('booking.week', next=1) }}" {% if offset %}aria-current="page"{% endif %}>{{ t('ws_week_next') }}</a>
+        </nav>
+        <ul class="wk-key">
+          <li><i class="wk-sw wk-sw--many"></i>{{ t('ws_week_key_many') }}</li>
+          <li><i class="wk-sw wk-sw--one"></i>{{ t('ws_week_key_one') }}</li>
+          <li><i class="wk-sw wk-sw--full"></i>{{ t('ws_week_full') }}</li>
+        </ul>
+      </div>
+
+      {% if grid.days %}
+      <div class="wk-scroll">
+        <table class="wk">
+          <thead>
+            <tr><th scope="col"></th>
+              {% for d in grid.days %}<th scope="col"><span>{{ t('weekday_' ~ d.weekday()) }}</span><b class="ws-num">{{ d.day }}/{{ d.month }}</b></th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in grid.hours %}
+            <tr>
+              <th scope="row" class="ws-num" dir="ltr">{{ h|hour }}</th>
+              {% for d in grid.days %}{% set c = grid.cells[(d, h)] %}
+              <td>
+                {%- if c.past %}<span class="wk-c wk-c--past" aria-hidden="true">·</span>
+                {%- elif c.free %}<a class="wk-c {{ 'wk-c--one' if c.free == 1 else 'wk-c--many' }}"
+                     href="{{ url_for('booking.booking_page', court=c.court, date=d.isoformat(), hour=h) }}#s3"
+                     aria-label="{{ t('weekday_' ~ d.weekday()) }} {{ d.day }}/{{ d.month }} {{ h|hour }} · {{ t('ws_week_free').replace('{n}', c.free|string) }}">{{ t('ws_week_free').replace('{n}', c.free|string) }}</a>
+                {%- else %}<span class="wk-c wk-c--full">{{ t('ws_week_full') }}</span>{% endif -%}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <p style="margin-top: 28px"><a class="ws-link" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+</main>
+{% endblock %}

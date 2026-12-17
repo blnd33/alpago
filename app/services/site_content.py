@@ -49,6 +49,7 @@ GROUP_NAMES = {
     'confirmation': 'Booking confirmation',
     'store': 'Store',
     'placeholder pages': 'Coming soon page',
+    'extras': 'Extras',
 }
 
 

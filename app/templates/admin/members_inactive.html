@@ -1,0 +1,71 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('inactive_members') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_members') }}</span>
+    <h1>{{ t('inactive_members') }}</h1>
+    <p>{{ t('inactive_intro') }}</p>
+  </div>
+</header>
+
+<form class="d-flex flex-wrap gap-2 align-items-center my-4" method="get" aria-label="{{ t('inactive_for') }}">
+  <span class="alp-label me-1">{{ t('inactive_for') }}</span>
+  {% for d in (30, 60, 90) %}
+  <a class="btn btn-sm {{ 'btn-primary' if days == d else 'btn-outline-secondary' }}" href="{{ url_for('admin.members_inactive', days=d, all='1' if show_all else None) }}">{{ t('n_days').replace('{n}', d|string) }}</a>
+  {% endfor %}
+  <a class="btn btn-sm btn-link" href="{{ url_for('admin.members_inactive', days=days, all=None if show_all else '1') }}">
+    {{ t('inactive_hide_messaged') if show_all else t('inactive_show_all').replace('{n}', hidden|string) }}</a>
+</form>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>{{ t('member') }}</th><th>{{ t('inactive_last_seen') }}</th><th class="text-end">{{ t('credit_balance') }}</th><th></th></tr></thead>
+          <tbody>
+          {% for r in rows %}{% set m = r.member %}
+            <tr>
+              <td><a href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ m.name }}</a>
+                <div class="small alp-muted"><span class="alp-num">{{ m.card_number }}</span> · {{ m.plan.name if m.plan else '' }} · <bdi>{{ m.phone }}</bdi></div></td>
+              <td><strong>{{ t('n_days_ago').replace('{n}', r.days|string) }}</strong>
+                <div class="small alp-muted">{{ r.last.strftime('%d %b %Y') if r.last }}</div>
+                {% if m.last_contacted_at %}<div class="small"><span class="alp-pill alp-pill--success">{{ t('inactive_messaged') }} {{ m.last_contacted_at.strftime('%d %b') }}</span></div>{% endif %}</td>
+              <td class="text-end alp-num">{{ m.balance|iqd }}</td>
+              <td class="text-end">{% if r.wa %}<a class="btn btn-sm btn-success text-nowrap js-winback" href="{{ r.wa }}" target="_blank" rel="noopener"
+                   data-url="{{ url_for('admin.member_contacted', member_id=m.id) }}"><i class="icon-message-circle"></i> {{ t('inactive_send') }}</a>{% endif %}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4"><div class="alp-empty"><i class="icon-circle-check"></i>{{ t('inactive_empty') }}</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <form class="card card-body" method="post" action="{{ url_for('admin.members_inactive_message') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="days" value="{{ days }}">
+      <label class="form-label w-100"><span class="alp-label">{{ t('inactive_message') }}</span>
+        <textarea name="winback_message" rows="6" class="form-control mt-2" maxlength="1000">{{ template }}</textarea></label>
+      <p class="small alp-muted">{{ t('inactive_message_hint') }}</p>
+      <div class="text-end"><button class="btn btn-primary btn-sm" type="submit">{{ t('save') }}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.js-winback').forEach(function (a) {
+  a.addEventListener('click', function () {
+    fetch(a.dataset.url, {method: 'POST', keepalive: true}).catch(function () {});
+    var row = a.closest('tr');
+    if (row) row.style.opacity = '.45';
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('card_requests') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_members') }}</span>
+    <h1>{{ t('card_requests') }}</h1>
+    <p>{{ t('card_requests_intro') }}</p>
+  </div>
+</header>
+
+<nav class="d-flex flex-wrap gap-2 my-4" aria-label="{{ t('status') }}">
+  {% for key in ('pending', 'accepted', 'declined') %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == key else 'btn-outline-secondary' }}" href="{{ url_for('admin.card_requests', status=key) }}">
+    {{ t('req_status_' ~ key) }} <span class="alp-num">({{ counts.get(key, 0) }})</span></a>
+  {% endfor %}
+</nav>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>{{ t('member') }}</th><th>{{ t('req_note') }}</th><th>{{ t('req_sent') }}</th>
+        <th>{% if status == 'pending' %}{{ t('req_activate_as') }}{% else %}{{ t('card_id') }}{% endif %}</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.name }}</strong><div class="small alp-muted"><bdi>{{ r.phone }}</bdi>{% if r.email %} · <bdi>{{ r.email }}</bdi>{% endif %}</div>
+            {% set dup = existing.get(r.id) %}
+            {% if dup %}<div class="small mt-1"><span class="alp-pill alp-pill--warning">{{ t('req_has_card') }}</span>
+              <a href="{{ url_for('admin.member_detail', member_id=dup.id) }}">{{ dup.card_number }}</a></div>{% endif %}
+          </td>
+          <td class="small" style="max-width: 280px">{{ r.note or '-' }}</td>
+          <td class="small alp-num text-nowrap">{{ r.created_at|clock('%d %b %Y') }}</td>
+          <td>
+            {% if status == 'pending' %}
+            <form method="post" action="{{ url_for('admin.card_request_accept', req_id=r.id) }}" class="d-flex flex-wrap gap-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if dup %}<input type="hidden" name="confirm_duplicate" value="1">{% endif %}
+              <label class="visually-hidden" for="rp{{ r.id }}">{{ t('card_type') }}</label>
+              <select id="rp{{ r.id }}" name="plan_id" class="form-select form-select-sm" style="width: auto">
+                {% for p in plans %}<option value="{{ p.id }}" {{ 'selected' if start_plan and p.id == start_plan.id }}>{{ p.name }}{% if p.price %} · {{ p.price|iqd }}{% endif %}</option>{% endfor %}
+              </select>
+              <label class="visually-hidden" for="rpin{{ r.id }}">PIN</label>
+              <input id="rpin{{ r.id }}" name="pin" class="form-control form-control-sm" style="width: 110px" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="{{ t('req_pin_ph') }}" autocomplete="off">
+              <button class="btn btn-sm btn-primary" type="submit"><i class="icon-circle-check"></i> {{ t('req_accept') }}</button>
+            </form>
+            <div class="d-flex gap-2 mt-2">
+              {% if dup %}
+              <form method="post" action="{{ url_for('admin.card_request_link', req_id=r.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">{{ t('req_link') }}</button>
+              </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('admin.card_request_decline', req_id=r.id) }}"
+                    data-alp-confirm="{{ t('req_decline_confirm') }}" data-alp-danger data-alp-ok="{{ t('req_decline') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">{{ t('req_decline') }}</button>
+              </form>
+              {% if wa.get(r.id) %}<a class="btn btn-sm btn-outline-success" href="https://wa.me/{{ wa[r.id] }}" target="_blank" rel="noopener"><i class="icon-message-circle"></i> WhatsApp</a>{% endif %}
+            </div>
+            {% elif r.member %}
+            <a href="{{ url_for('admin.member_detail', member_id=r.member.id) }}" class="alp-num">{{ r.member.card_number }}</a>
+            <div class="small alp-muted">{{ r.handled_at|clock('%d %b %Y') if r.handled_at }}</div>
+            {% else %}
+            <span class="small alp-muted">{{ r.handled_at|clock('%d %b %Y') if r.handled_at }}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4"><div class="alp-empty"><i class="icon-id-card"></i>{{ t('req_empty') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

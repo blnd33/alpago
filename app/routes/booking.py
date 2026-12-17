@@ -125,10 +125,62 @@ def booking_page():
     settings = Settings.query.first()
     today = datetime.now(timezone(timedelta(hours=3))).date()   # venue time (Iraq)
     days = [today + timedelta(days=i) for i in range(BOOKING_DAYS_AHEAD)]
-    prefill = {'court': request.args.get('court', type=int), 'date': request.args.get('date') or ''}
+    prefill = {'court': request.args.get('court', type=int), 'date': request.args.get('date') or '',
+               'hour': request.args.get('hour', type=int)}
+    from app.services import preorder_service, site_extras
     return render_template('booking/booking.html', stadiums=stadiums, settings=settings, days=days,
                            max_hours=MAX_BOOKING_HOURS, prefill=prefill,
-                           prices={s.id: court_price(s, settings) for s in stadiums})
+                           lounge=preorder_service.menu(), happy=site_extras.happy_hour(settings),
+                           prices={s.id: court_price(s, settings) for s in stadiums},
+                           card_pay=bool(settings and settings.module_on('members') and settings.member_online_booking),
+                           week_on=site_extras.flag('x_week_on'))
+
+
+@booking_bp.route('/week')
+def week():
+    """The week at a glance: free courts for every open hour of the next 7 (or the 7 after) days."""
+    from app.services import site_extras
+    if not site_extras.flag('x_week_on'):
+        abort(404)
+    settings = Settings.query.first()
+    offset = 7 if request.args.get('next') == '1' else 0
+    grid = week_grid(settings, site_extras.now().replace(tzinfo=None), offset)
+    return render_template('booking/week.html', grid=grid, offset=offset)
+
+
+def week_grid(settings, now, offset=0):
+    """{'days': [...], 'hours': [...], 'cells': {(day, hour): {'free': n, 'court': id or None, 'past': bool}}, 'total': n}.
+    One query for bookings and one for closures, then everything is worked out in memory."""
+    from app.models.court_block import blocks_between
+    from app.services.slots import ACTIVE_BOOKING_STATUSES, booking_span, slot_start
+    from app.utils.hours import venue_hours
+    courts = Stadium.query.filter_by(is_active=True, show_in_booking=True).order_by(Stadium.sort_order, Stadium.id).all()
+    today = now.date()
+    days = [today + timedelta(days=offset + i) for i in range(7)]
+    days = [d for d in days if d <= today + timedelta(days=BOOKING_DAYS_AHEAD - 1)]
+    hours = venue_hours(settings)
+    cells = {}
+    if not courts or not days:
+        return {'days': days, 'hours': hours, 'cells': cells, 'total': len(courts)}
+    first = slot_start(days[0], hours[0], settings)
+    last = slot_start(days[-1], hours[-1], settings) + timedelta(hours=1)
+    taken = set()
+    for b in Booking.query.filter(Booking.date.between(first.date() - timedelta(days=1), last.date()),
+                                  Booking.status.in_(ACTIVE_BOOKING_STATUSES)).all():
+        if not b.start_time:
+            continue
+        start, end = booking_span(b)
+        while start < end:
+            taken.add((b.stadium_id, start))
+            start += timedelta(hours=1)
+    blocks = blocks_between(first, last)
+    now_hour = now.replace(minute=0, second=0, microsecond=0)
+    for d in days:
+        for h in hours:
+            at = slot_start(d, h, settings)
+            free = [c for c in courts if (c.id, at) not in taken and not any(bl.covers(c.id, at, 1) for bl in blocks)]
+            cells[(d, h)] = {'free': len(free), 'court': free[0].id if free else None, 'past': at < now_hour}
+    return {'days': days, 'hours': hours, 'cells': cells, 'total': len(courts)}
 
 
 # -----------------------------
@@ -317,6 +369,84 @@ def check_availability():
 # -----------------------------
 # API: Create booking
 # -----------------------------
+def _lang():
+    from flask import session
+    return session.get('lang', 'en')
+
+
+def _site_msg(key):
+    from flask import session
+    from app.services import site_content
+    from app.translations import get_translation
+    lang = session.get('lang', 'en')
+    return site_content.text(key, lang) or get_translation(key, lang)
+
+
+def _preorder_error(exc):
+    parts = str(exc).split('|')
+    msg = _site_msg(parts[0])
+    if len(parts) == 3:
+        msg = msg.replace('{name}', parts[1]).replace('{n}', parts[2])
+    return jsonify({'success': False, 'message': msg}), 400
+
+
+def _attach_preorder(booking, pre, member=None):
+    """Save the lounge pre-order for a booking that is already saved; never undoes the booking."""
+    if not pre or not pre[0]:
+        return None
+    from app.services import preorder_service
+    try:
+        order = preorder_service.create(booking, *pre, member=member)
+    except Exception as exc:
+        db.session.rollback()
+        print('Lounge pre-order error:', exc)
+        return None
+    safe_notify_admins(title='Lounge pre-order with a booking',
+                       message=f'{booking.customer_name} · {booking.code} · {int(order.total_price or 0):,} IQD',
+                       url=f'/admin/order/{order.id}', ntype='order_created')
+    return order
+
+
+def _book_with_card_credit(data, stadium, day, start_hour, duration):
+    """Website booking paid now from the membership card (Card ID + PIN): confirmed at once, credit taken."""
+    from app.services import membership_service as ms
+    from app.services.card_auth import check_card
+    member, err = check_card(data.get('card_number'), data.get('card_pin'), request.remote_addr)
+    if err:
+        return jsonify({'success': False, 'message': _site_msg(err)}), 400
+    from app.services import preorder_service
+    try:
+        pre = preorder_service.quote(data.get('items') or [], member, lang=_lang())
+    except preorder_service.PreorderError as exc:
+        return _preorder_error(exc)
+    q = ms.booking_quote(member, stadium, start_hour, duration)
+    need = q['total'] + pre[3]            # the court and the lounge pre-order, both from the card
+    if need > float(member.balance or 0) + 0.005:
+        return jsonify({'success': False, 'message': _site_msg('ws_card_err_credit')
+                        .replace('{balance}', f"{int(member.balance or 0):,} IQD").replace('{total}', f"{int(need):,} IQD")}), 400
+    try:
+        booking = ms.book_with_card(member, stadium, day, start_hour, duration, pin=data.get('card_pin'),
+                                    notes=(data.get('notes') or '')[:300])
+    except ms.CardError as exc:
+        db.session.rollback()
+        msg = str(exc)
+        return jsonify({'success': False, 'message': msg}), 409 if 'already booked' in msg else 400
+    try:
+        from app.services.waitlist_service import mark_booked
+        mark_booked(booking)
+    except Exception as exc:
+        print('Waitlist update error:', exc)
+    _attach_preorder(booking, pre, member=member)
+    safe_notify_admins(title='Court booked with card credit',
+                       message=f'{member.name} · {booking.code} · {int(booking.final_price or 0):,} IQD',
+                       url=f'/admin/booking/{booking.id}', ntype='booking_created')
+    return jsonify({
+        'success': True, 'status': 'confirmed', 'paid': int(booking.final_price or 0),
+        'booking_id': booking.id, 'booking_code': booking.booking_code,
+        'confirmation_url': url_for('booking.confirmation', booking_id=booking.id, code=booking.booking_code),
+    }), 201
+
+
 @booking_bp.route('/api/create-booking', methods=['POST'])
 @rate_limit(limit=10, per_seconds=600, scope='court_booking')
 def create_booking():
@@ -356,6 +486,15 @@ def create_booking():
         open_hours = set(build_hours_list(settings.opening_hour, settings.closing_hour))
         if any(h not in open_hours for h in hours_covered(start_hour, duration)):
             return jsonify({'success': False, 'message': 'The venue is closed at that time'}), 400
+
+        if data.get('payment') == 'card':
+            return _book_with_card_credit(data, stadium, booking_date, start_hour, duration)
+
+        from app.services import preorder_service
+        try:
+            pre = preorder_service.quote(data.get('items') or [], None, lang=_lang())
+        except preorder_service.PreorderError as exc:
+            return _preorder_error(exc)
 
         requested_start_dt = datetime.combine(save_date, time(hour=start_hour, minute=0))
         block = find_block(stadium_id, requested_start_dt, duration)
@@ -422,6 +561,7 @@ def create_booking():
             mark_booked(new_booking)
         except Exception as exc:
             print('Waitlist update error:', exc)
+        _attach_preorder(new_booking, pre)
 
         safe_notify_admins(
             title="New booking request",
@@ -463,7 +603,36 @@ def confirmation(booking_id):
     if not booking or not code or not booking.booking_code or not secrets.compare_digest(code, booking.booking_code):
         abort(404)
     settings = Settings.query.first()
-    return render_template('booking/confirmation.html', booking=booking, settings=settings)
+    from app.models.order import Order
+    preorder = Order.query.filter(Order.booking_id == booking.id, Order.status != 'cancelled').first()
+    return render_template('booking/confirmation.html', booking=booking, settings=settings, preorder=preorder,
+                           again=next_week_slot(booking, settings))
+
+
+def next_week_slot(booking, settings):
+    """Rebook in one tap: the same venue day next week, same start and length, on the same court
+    if it is free, else the first free court. None when it is not free, too far ahead, or switched off."""
+    from app.services import site_extras
+    from app.services.slots import slot_problem, slot_start
+    if not site_extras.flag('x_rebook_on') or booking.status not in ('pending', 'confirmed', 'completed'):
+        return None
+    if not booking.start_time or not booking.stadium_id:
+        return None
+    day = (booking.display_date or booking.date) + timedelta(days=7)
+    hour, hours = booking.start_time.hour, max(1, int(booking.duration_hours or 1))
+    today = site_extras.now().date()
+    if day < today or day > today + timedelta(days=BOOKING_DAYS_AHEAD - 1):
+        return None
+    open_hours = set(build_hours_list(settings.opening_hour, settings.closing_hour)) if settings else set()
+    if any(h not in open_hours for h in hours_covered(hour, hours)):
+        return None
+    begin = slot_start(day, hour, settings)
+    courts = [booking.stadium] + [c for c in Stadium.query.filter_by(is_active=True, show_in_booking=True)
+                                  .order_by(Stadium.sort_order, Stadium.id).all() if c.id != booking.stadium_id]
+    for court in courts:
+        if court and court.is_active and court.show_in_booking and not slot_problem(court.id, begin, hours):
+            return {'day': day, 'hour': hour, 'hours': hours, 'court': court, 'same_court': court.id == booking.stadium_id}
+    return None
 
 
 # ─── Customer Push Notification Routes ────────────────────────────────────────

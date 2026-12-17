@@ -1,9 +1,9 @@
 """Photos for the public website (hero, courts, academy, lounge, club, visit).
 
 They are uploaded in Admin > Settings > Website photos and saved as
-static/uploads/site/<slot>.webp. Until a photo is uploaded the website draws
-an illustration in the brand colours instead, so the site never shows an
-empty box.
+static/uploads/site/<slot>.webp. Until one is uploaded the built-in photo in
+static/media/site is used, and without that an illustration in the brand
+colours, so the site never shows an empty box.
 """
 import os
 
@@ -15,13 +15,18 @@ def folder(static_folder):
     return os.path.join(static_folder, *_REL)
 
 
+_BUILT_IN = ('media', 'site')   # photos that ship with the code (tracked in git)
+
+
 def photo_url(static_folder, slot):
+    """An uploaded photo (Admin > Website) first, then the built-in one, else None."""
     if slot not in SLOTS:
         return None
-    path = os.path.join(folder(static_folder), f'{slot}.webp')
-    if not os.path.exists(path):
-        return None
-    return f"/static/{'/'.join(_REL)}/{slot}.webp?v={int(os.path.getmtime(path))}"
+    for rel in (_REL, _BUILT_IN):
+        path = os.path.join(static_folder, *rel, f'{slot}.webp')
+        if os.path.exists(path):
+            return f"/static/{'/'.join(rel)}/{slot}.webp?v={int(os.path.getmtime(path))}"
+    return None
 
 
 def save_photo(static_folder, slot, file_storage, max_side=2400):

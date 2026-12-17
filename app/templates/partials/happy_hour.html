@@ -1,0 +1,9 @@
+{#- Quiet-hours countdown. `happy` comes from site_extras.happy_hour(): the server works out the
+    seconds left in venue time, the browser only counts them down (site.js, data-ws-countdown). -#}
+{% from 'partials/xicons.html' import xicon %}
+<a class="ws-pill ws-pill--happy" href="{{ url_for('booking.booking_page') }}">
+  {{ xicon('timer') }}
+  <span>{{ t('ws_happy_now').replace('{pct}', happy.pct ~ '%') }}</span>
+  <span class="ws-pill__time"><span class="ws-pill__ends">{{ t('ws_happy_ends') }}</span>
+    <b dir="ltr" data-ws-countdown="{{ happy.seconds_left }}">{{ '%d:%02d:%02d'|format(happy.seconds_left // 3600, (happy.seconds_left % 3600) // 60, happy.seconds_left % 60) }}</b></span>
+</a>

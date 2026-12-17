@@ -13,6 +13,10 @@ from xml.sax.saxutils import escape
 from app.utils.brand import logo_group
 
 PALETTES = {
+    # Rank cards (metal look: a sheen and a double edge are added for these three)
+    'silver':   ('#EEF0F2', '#A4ABB4', '#1E2328', '#5D6672', '#1E2328'),
+    'gold':     ('#F3DFA2', '#B5862B', '#2B1F08', '#6E5011', '#2B1F08'),
+    'platinum': ('#646C77', '#1B1F24', '#F3F4F6', '#D3D8DF', '#F3F4F6'),
     #          background from, to,  ink,       accent,    soft line
     'ivory':    ('#F7F3EC', '#E6DACA', '#3A2E25', '#B59D7A', '#3A2E25'),
     'espresso': ('#3A2E25', '#1E1712', '#F7F3EC', '#C9AE85', '#F7F3EC'),
@@ -21,9 +25,10 @@ PALETTES = {
     'clay':     ('#AE7459', '#774634', '#FBF4EE', '#F2D2B8', '#FBF4EE'),
     'night':    ('#242A38', '#0D1016', '#ECE6DA', '#9DB0CB', '#ECE6DA'),
 }
-STYLE_NAMES = {'ivory': 'Ivory', 'espresso': 'Espresso', 'kummel': 'Kummel', 'olive': 'Olive', 'clay': 'Clay', 'night': 'Night'}
+STYLE_NAMES = {'silver': 'Silver', 'gold': 'Gold', 'platinum': 'Platinum', 'ivory': 'Ivory', 'espresso': 'Espresso', 'kummel': 'Kummel', 'olive': 'Olive', 'clay': 'Clay', 'night': 'Night'}
 
 W, H = 856, 540  # ISO card ratio
+METALLIC = ('silver', 'gold', 'platinum')
 
 
 def _court(r, soft, accent):
@@ -110,6 +115,12 @@ def card_svg(member, plan_name=None, site_name='Alpago', show_balance=False, uid
     uid = uid or f'c{member.id or 0}'
     art = motif(r, soft, accent) + (second(r, soft, accent) if second and second is not motif else '')
     art = art.replace('url(#fade)', f'url(#{uid}m)')
+    sheen = ''
+    if style in METALLIC:
+        # brushed-metal light: two soft diagonal highlights and a fine inner double edge
+        sheen = (f'<rect width="{W}" height="{H}" fill="url(#{uid}h)"/>'
+                 f'<rect x="14" y="14" width="{W - 28}" height="{H - 28}" rx="24" fill="none" stroke="{accent}" stroke-opacity=".55" stroke-width="1.5"/>'
+                 f'<rect x="22" y="22" width="{W - 44}" height="{H - 44}" rx="18" fill="none" stroke="{accent}" stroke-opacity=".3" stroke-width="1"/>')
     since = member.joined_at.strftime('%Y') if getattr(member, 'joined_at', None) else ''
     name = escape(member.name or '')
     plan = escape((plan_name or (member.plan.name if getattr(member, 'plan', None) else 'Member')).upper())
@@ -129,16 +140,22 @@ def card_svg(member, plan_name=None, site_name='Alpago', show_balance=False, uid
       <stop offset="0" stop-color="{bg2}" stop-opacity=".92"/><stop offset=".55" stop-color="{bg2}" stop-opacity=".6"/>
       <stop offset="1" stop-color="{bg2}" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="{uid}h" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".28" stop-color="#fff" stop-opacity=".38"/>
+      <stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity=".22"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
     <clipPath id="{uid}c"><rect width="{W}" height="{H}" rx="34"/></clipPath>
   </defs>
   <g clip-path="url(#{uid}c)">
     <rect width="{W}" height="{H}" fill="url(#{uid}g)"/>
     {art}
     <rect width="{W}" height="{H}" fill="url(#{uid}s)"/>
+    {sheen}
     <rect width="{W}" height="{H}" rx="34" fill="none" stroke="{ink}" stroke-opacity=".12" stroke-width="2"/>
   </g>
   {logo_group(68, 70, 42, ink)}
-  <text x="788" y="100" text-anchor="end" font-size="15" letter-spacing="5" font-family="Jost, Helvetica, sans-serif" fill="{accent}">{plan}</text>
+  <text x="788" y="100" text-anchor="end" font-size="{24 if style in METALLIC else 15}" letter-spacing="{8 if style in METALLIC else 5}" font-family="Jost, Helvetica, sans-serif" fill="{accent}">{plan}</text>
   {balance}
   <text x="68" y="404" font-size="40" font-family="Cormorant Garamond, Georgia, serif" fill="{ink}">{name}</text>
   <text x="68" y="458" font-size="20" letter-spacing="5" font-family="Jost, Helvetica, sans-serif" fill="{ink}" fill-opacity=".8">{number}</text>

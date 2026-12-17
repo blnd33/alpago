@@ -3,6 +3,7 @@ import os
 from flask import (Blueprint, render_template, session, redirect, request, url_for,
                    send_from_directory, current_app, make_response)
 from app.models.stadium import Stadium
+from app.utils.rate_limit import rate_limit
 
 main_bp = Blueprint('main', __name__)
 
@@ -52,8 +53,22 @@ def index():
     if current_settings_module('members'):
         from app.models.membership import MembershipPlan
         has_plans = MembershipPlan.query.filter_by(is_active=True).first() is not None
+    from app.models.settings import Settings
+    from app.services import site_extras
     return render_template('main/index.html', courts=_courts(), coaches=coaches, facts=_venue_facts(),
-                           next_tournament=next_tournament, has_plans=has_plans)
+                           next_tournament=next_tournament, has_plans=has_plans,
+                           happy=site_extras.happy_hour(Settings.query.first()), wx=site_extras.weather(),
+                           live=site_extras.courts_now(Settings.query.first()))
+
+
+@main_bp.route('/api/live-courts')
+def live_courts():
+    """The live court line, re-rendered (the home page refreshes it every minute)."""
+    from app.models.settings import Settings
+    from app.services import site_extras
+    resp = make_response(render_template('partials/live_courts.html', live=site_extras.courts_now(Settings.query.first())))
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @main_bp.route('/about')
@@ -70,8 +85,49 @@ def contact():
 @main_bp.route('/membership')
 def membership():
     from app.models.membership import MembershipPlan
-    plans = MembershipPlan.query.filter_by(is_active=True).order_by(MembershipPlan.sort_order, MembershipPlan.price).all()
+    plans = MembershipPlan.query.filter_by(is_active=True).order_by(MembershipPlan.min_deposit, MembershipPlan.sort_order, MembershipPlan.price).all()
     return render_template('main/membership.html', plans=plans, facts=_venue_facts())
+
+
+@main_bp.route('/membership/request', methods=['POST'])
+@rate_limit(limit=5, per_seconds=600, scope='card_request')
+def membership_request():
+    """A visitor asks for a membership card; it waits in Admin > Members > Card requests."""
+    from flask import flash
+    from app import db
+    from app.models.membership import CardRequest
+    from app.services import membership_service as ms
+    from app.services import site_content
+    from app.translations import get_translation
+    lang = session.get('lang', 'en')
+
+    def msg(key):
+        return site_content.text(key, lang) or get_translation(key, lang)
+
+    if not current_app.module_on('members'):
+        return redirect(url_for('main.membership'))
+    f = request.form
+    if f.get('website'):   # honeypot: real visitors never fill this hidden field
+        return redirect(url_for('main.membership'))
+    name, phone = (f.get('name') or '').strip()[:100], (f.get('phone') or '').strip()[:20]
+    if not name or len(ms.phone_key(phone)) < 7:
+        flash(msg('ws_req_err'), 'error')
+        return redirect(url_for('main.membership') + '#request')
+    key = ms.phone_key(phone)
+    already = [r for r in CardRequest.query.filter_by(status='pending').all() if ms.phone_key(r.phone) == key]
+    if not already:
+        req = CardRequest(name=name, phone=phone, email=(f.get('email') or '').strip()[:120] or None,
+                          note=(f.get('note') or '').strip()[:500] or None, lang=lang)
+        db.session.add(req)
+        db.session.commit()
+        try:
+            from app.services.notify import notify_admins
+            notify_admins(title='New card request', message=f'{name} · {phone}', url='/admin/members/requests',
+                          ntype='member')
+        except Exception as exc:
+            current_app.logger.warning('Card request notify failed: %s', exc)
+    flash(msg('ws_req_thanks'), 'success')
+    return redirect(url_for('main.membership') + '#request')
 
 
 def current_settings_module(key):

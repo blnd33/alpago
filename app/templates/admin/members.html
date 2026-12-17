@@ -35,13 +35,13 @@
 <div class="card">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>{{ t('member') }}</th><th>{{ t('card') }}</th><th class="text-end">{{ t('credit_balance') }}</th><th>{{ t('loyalty_stamps') }}</th><th>{{ t('status') }}</th></tr></thead>
+      <thead><tr><th>{{ t('member') }}</th><th>{{ t('card_id') }}</th><th class="text-end">{{ t('credit_balance') }}</th><th>{{ t('loyalty_stamps') }}</th><th>{{ t('status') }}</th></tr></thead>
       <tbody>
       {% for m in members %}
         {% set st = m.display_status %}
         <tr>
           <td><a href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ m.name }}</a><div class="small alp-muted"><bdi>{{ m.phone }}</bdi></div></td>
-          <td class="alp-num">{{ m.card_number }}<div class="small alp-muted">{{ m.plan.name if m.plan else '' }}</div></td>
+          <td class="alp-num"><strong>{{ m.card_number }}</strong><div class="small alp-muted">{{ m.plan.name if m.plan else '' }}</div></td>
           <td class="text-end alp-num">{{ m.balance|iqd }}</td>
           <td class="small">{{ t('court_short') }} {{ m.court_stamps }} · {{ t('lounge_short') }} {{ m.lounge_stamps }}
             {% set fr = m.available_rewards('court_hour')|length %}{% if fr %}<span class="alp-pill alp-pill--success ms-1">{{ fr }} {{ t('free_hour') }}</span>{% endif %}</td>

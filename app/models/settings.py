@@ -63,6 +63,7 @@ class Settings(db.Model):
     loyalty_lounge_target = db.Column(db.Integer, default=5, nullable=False, server_default='5')     # stamps -> reward
     loyalty_lounge_reward = db.Column(db.Integer, default=10000, nullable=False, server_default='10000')  # credit added
     member_online_booking = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    winback_message = db.Column(db.Text)   # "we miss you" WhatsApp text for inactive members ({name}, {link})
 
     # Monthly PDF report emailed to the owner on the 1st of each month
     monthly_report_on = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())

@@ -57,19 +57,24 @@ def _plans(active_only=False):
     q = MembershipPlan.query
     if active_only:
         q = q.filter_by(is_active=True)
-    return q.order_by(MembershipPlan.sort_order, MembershipPlan.id).all()
+    return q.order_by(MembershipPlan.min_deposit, MembershipPlan.sort_order, MembershipPlan.id).all()
 
 
 def card_link(m):
     return url_for('public.card', token=m.token, _external=True)
 
 
-def whatsapp_link(m):
-    phone = ''.join(ch for ch in (m.phone or '') if ch.isdigit())
+def _wa_number(raw):
+    phone = ''.join(ch for ch in (raw or '') if ch.isdigit())
     if phone.startswith('00'):
         phone = phone[2:]
     elif phone.startswith('0'):
         phone = '964' + phone[1:]
+    return phone
+
+
+def whatsapp_link(m):
+    phone = _wa_number(m.phone)
     s = Settings.query.first()
     site = (s.site_name if s else None) or 'Alpago'
     msg = (f'{site}: welcome, {m.first_name}! This is your membership card {m.card_number}. '
@@ -147,6 +152,7 @@ def member_detail(member_id):
     from app.models.booking import Booking
     from app.models.pos_session import POSSession
     m = _member_or_404(member_id)
+    ms.grant_monthly_perks(m)
     s = Settings.query.first() or Settings()
     bonus_pct, bonus_offer = ms.topup_bonus(m)
     return render_template(
@@ -157,7 +163,8 @@ def member_detail(member_id):
         sessions=POSSession.query.filter_by(member_id=m.id).order_by(POSSession.id.desc()).limit(20).all(),
         court=ms.court_progress(m), lounge=ms.lounge_progress(m), plans=_plans(), offers=ms.running_offers(m),
         court_pct=ms.court_discount(m)[0], lounge_pct=ms.lounge_discount(m)[0], bonus_pct=bonus_pct,
-        bonus_offer=bonus_offer, is_new=request.args.get('new') == '1')
+        bonus_offer=bonus_offer, is_new=request.args.get('new') == '1', rank=ms.rank_info(m),
+        refundable={tx.id: ms.refundable(tx) for tx in m.transactions.filter_by(kind='spend').limit(100)})
 
 
 @admin_bp.route('/members/<int:member_id>/topup', methods=['POST'])
@@ -214,9 +221,11 @@ def member_renew(member_id):
 def member_status(member_id):
     m = _member_or_404(member_id)
     m.status = 'frozen' if request.form.get('status') == 'frozen' else 'active'
+    if m.status == 'active':
+        ms.apply_rank(m, user_id=current_user.id)   # top-ups made it earn a higher card while it was off
     db.session.commit()
     _log('card_status', m.id, f'Card {m.status}', f'{m.name} | {m.card_number}')
-    flash('Card frozen: it cannot be used until you unfreeze it.' if m.status == 'frozen' else 'Card is active again.',
+    flash('Card deactivated: it cannot be used until you activate it again.' if m.status == 'frozen' else 'Card is active again.',
           'success')
     return redirect(url_for('admin.member_detail', member_id=m.id))
 
@@ -374,11 +383,17 @@ def card_type_save():
     plan.lounge_discount = _int(f.get('lounge_discount'), 0, 0, 100)
     plan.style = f.get('style') if f.get('style') in CARD_STYLES else 'espresso'
     plan.sort_order = _int(f.get('sort_order'), 0, 0)
+    plan.min_deposit = _int(f.get('min_deposit'), 0, 0)
+    plan.book_ahead_days = _int(f.get('book_ahead_days'), 0, 0, 90)
+    plan.monthly_free_hours = _int(f.get('monthly_free_hours'), 0, 0, 10)
+    plan.monthly_credit = _int(f.get('monthly_credit'), 0, 0)
+    plan.perks = '\n'.join(ln.strip() for ln in (f.get('perks') or '').splitlines() if ln.strip())[:1000] or None
     plan.is_active = f.get('is_active') in ('on', '1', 'true')
     if not plan.id:
         db.session.add(plan)
     db.session.commit()
-    flash(f'Card type "{plan.name}" saved.', 'success')
+    moved = ms.apply_rank_all(user_id=current_user.id)
+    flash(f'Card type "{plan.name}" saved.' + (f' {moved} member(s) moved up to a higher card.' if moved else ''), 'success')
     return redirect(url_for('admin.card_types'))
 
 
@@ -430,3 +445,204 @@ def offer_delete(offer_id):
     db.session.commit()
     flash('Offer deleted.', 'success')
     return redirect(url_for('admin.offers'))
+
+
+# ---------------------------------------------------------------------------
+# Card requests from the website: accept (creates and activates the card) or decline
+# ---------------------------------------------------------------------------
+def _request_or_404(req_id):
+    from app.models.membership import CardRequest
+    return db.session.get(CardRequest, req_id) or abort(404)
+
+
+@admin_bp.route('/members/requests')
+@login_required
+@permission_required(PERM)
+def card_requests():
+    from app.models.membership import CardRequest
+    status = request.args.get('status', 'pending')
+    if status not in CardRequest.STATUSES:
+        status = 'pending'
+    rows = CardRequest.query.filter_by(status=status).order_by(CardRequest.created_at.desc()).limit(300).all()
+    counts = dict(db.session.query(CardRequest.status, func.count(CardRequest.id)).group_by(CardRequest.status).all())
+    # who already has a card with the same phone number, so staff don't make a second one
+    existing = {}
+    if status == 'pending':
+        for r in rows:
+            m = ms.find_member(r.phone)
+            if m:
+                existing[r.id] = m
+    wa = {r.id: _wa_number(r.phone) for r in rows}
+    return render_template('admin/card_requests.html', rows=rows, status=status, counts=counts, existing=existing, wa=wa,
+                           plans=_plans(active_only=True), start_plan=ms.default_plan())
+
+
+@admin_bp.route('/members/requests/<int:req_id>/accept', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def card_request_accept(req_id):
+    r = _request_or_404(req_id)
+    if r.status != 'pending':
+        flash('This request was already handled.', 'warning')
+        return redirect(url_for('admin.card_requests'))
+    f = request.form
+    existing = ms.find_member(r.phone)
+    if existing and f.get('confirm_duplicate') != '1':
+        flash(f'{existing.name} already has a card with this phone number ({existing.card_number}). '
+              f'Use "Link to this card" or accept again to make a second card.', 'warning')
+        return redirect(url_for('admin.card_requests'))
+    plan = db.session.get(MembershipPlan, _int(f.get('plan_id'), 0)) or ms.default_plan()
+    pin = (f.get('pin') or '').strip()
+    if pin and (not pin.isdigit() or not 4 <= len(pin) <= 6):
+        flash('The PIN must be 4 to 6 digits.', 'warning')
+        return redirect(url_for('admin.card_requests'))
+    try:
+        m = ms.sell_card(r.name, r.phone, plan=plan, paid_method=f.get('paid_method') or 'cash', pin=pin or None,
+                         email=r.email, notes=r.note, user_id=current_user.id)
+    except ms.CardError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('admin.card_requests'))
+    r.status, r.member_id, r.handled_by, r.handled_at = 'accepted', m.id, current_user.id, datetime.now()
+    db.session.commit()
+    _log('sell_card', m.id, 'Card request accepted', f'{m.name} | {m.card_number} | {plan.name}', plan.price,
+         f.get('paid_method') or 'cash')
+    flash(f'Card {m.card_number} is active for {m.name}. Send them their card link.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id, new=1))
+
+
+@admin_bp.route('/members/requests/<int:req_id>/link', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def card_request_link(req_id):
+    """The person already has a card: close the request against it instead of making a second card."""
+    r = _request_or_404(req_id)
+    m = ms.find_member(r.phone)
+    if r.status != 'pending' or not m:
+        return redirect(url_for('admin.card_requests'))
+    r.status, r.member_id, r.handled_by, r.handled_at = 'accepted', m.id, current_user.id, datetime.now()
+    db.session.commit()
+    flash(f'Request closed: {m.name} already has card {m.card_number}.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id))
+
+
+@admin_bp.route('/members/requests/<int:req_id>/decline', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def card_request_decline(req_id):
+    r = _request_or_404(req_id)
+    if r.status == 'pending':
+        r.status, r.handled_by, r.handled_at = 'declined', current_user.id, datetime.now()
+        db.session.commit()
+        flash(f'Request from {r.name} declined.', 'success')
+    return redirect(url_for('admin.card_requests'))
+
+
+# ---------------------------------------------------------------------------
+# Inactive members: a "we miss you" WhatsApp message, one tap each
+# ---------------------------------------------------------------------------
+@admin_bp.route('/members/inactive')
+@login_required
+@permission_required(PERM)
+def members_inactive():
+    s = Settings.query.first() or Settings()
+    days = _int(request.args.get('days'), 30, 7, 365)
+    show_all = request.args.get('all') == '1'
+    rows = ms.inactive_members(days)
+    recent = datetime.now() - timedelta(days=14)
+    hidden = 0
+    if not show_all:
+        before = len(rows)
+        rows = [r for r in rows if not (r['member'].last_contacted_at and r['member'].last_contacted_at > recent)]
+        hidden = before - len(rows)
+    site = s.site_name or 'Alpago'
+    template = s.winback_message or ms.WINBACK_DEFAULT
+    for r in rows:
+        m = r['member']
+        phone = _wa_number(m.phone)
+        r['wa'] = f"https://wa.me/{phone}?text={quote(ms.winback_text(m, template, card_link(m), site))}" if phone else None
+    return render_template('admin/members_inactive.html', rows=rows, days=days, show_all=show_all, hidden=hidden,
+                           template=template, now=datetime.now())
+
+
+@admin_bp.route('/members/inactive/message', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def members_inactive_message():
+    s = Settings.query.first()
+    text = (request.form.get('winback_message') or '').strip()[:1000]
+    if s:
+        s.winback_message = text if text and text != ms.WINBACK_DEFAULT else None
+        db.session.commit()
+    flash('Message saved.', 'success')
+    return redirect(url_for('admin.members_inactive', days=request.form.get('days') or None))
+
+
+@admin_bp.route('/members/<int:member_id>/contacted', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_contacted(member_id):
+    m = _member_or_404(member_id)
+    m.last_contacted_at = datetime.now()
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+# ---------------------------------------------------------------------------
+# Refunds and NFC tag on the member page
+# ---------------------------------------------------------------------------
+@admin_bp.route('/members/<int:member_id>/refund/<int:tx_id>', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_refund(member_id, tx_id):
+    m = _member_or_404(member_id)
+    tx = db.session.get(CardTransaction, tx_id)
+    if not tx or tx.member_id != m.id:
+        abort(404)
+    try:
+        row = ms.refund_charge(tx, _int(request.form.get('amount'), 0, 0), request.form.get('reason'), user_id=current_user.id)
+    except ms.CardError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    else:
+        _log('card_refund', m.id, 'Card charge refunded', f'{m.name} | {row.credit_change:,.0f} | {row.note}', row.credit_change)
+        flash(f'{row.credit_change:,.0f} IQD refunded to the card. New balance: {m.balance:,.0f} IQD.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id))
+
+
+@admin_bp.route('/members/<int:member_id>/payout', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_payout(member_id):
+    m = _member_or_404(member_id)
+    method = request.form.get('method') if request.form.get('method') in ('cash', 'card') else 'cash'
+    try:
+        row = ms.pay_out(m, _int(request.form.get('amount'), 0, 0), method, request.form.get('note'), user_id=current_user.id)
+    except ms.CardError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    else:
+        _log('card_payout', m.id, 'Card credit paid back', f'{m.name} | {-row.credit_change:,.0f} | {row.note}',
+             -row.credit_change, method)
+        flash(f'{-row.credit_change:,.0f} IQD paid back. New balance: {m.balance:,.0f} IQD.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id))
+
+
+@admin_bp.route('/members/<int:member_id>/nfc', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_nfc(member_id):
+    m = _member_or_404(member_id)
+    if request.form.get('remove'):
+        m.nfc_uid = None
+        db.session.commit()
+        flash('NFC tag removed from this card.', 'success')
+    else:
+        try:
+            ms.link_nfc(m, request.form.get('nfc_uid'))
+        except ms.CardError as exc:
+            db.session.rollback()
+            flash(str(exc), 'warning')
+        else:
+            flash('NFC tag linked. Tapping it now finds this card at the counter.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id))

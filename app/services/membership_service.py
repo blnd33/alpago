@@ -40,6 +40,11 @@ def find_member(query):
     m = Member.query.filter_by(card_number=code).first() or Member.query.filter_by(token=q).first()
     if m:
         return m
+    key = nfc_key(q)
+    if len(key) >= 4:   # an NFC tag, before the phone search (a tag number can look like a phone number)
+        m = Member.query.filter_by(nfc_uid=key).first()
+        if m:
+            return m
     key = phone_key(q)
     if len(key) >= 7:
         for cand in Member.query.filter(Member.phone.like(f'%{key[-7:]}%')).all():
@@ -49,7 +54,9 @@ def find_member(query):
 
 
 def default_plan():
-    plan = MembershipPlan.query.filter_by(is_active=True).order_by(MembershipPlan.sort_order, MembershipPlan.id).first()
+    """The card a new member starts on: the lowest rung of the rank ladder (Silver)."""
+    plan = (MembershipPlan.query.filter_by(is_active=True)
+            .order_by(MembershipPlan.min_deposit, MembershipPlan.sort_order, MembershipPlan.id).first())
     if plan:
         return plan
     plan = MembershipPlan(name='Alpago Member', price=0, validity_days=365, style='espresso',
@@ -63,7 +70,7 @@ def default_plan():
 # Ledger
 # ---------------------------------------------------------------------------
 def post(member, kind, credit_change=0, money_in=0, method=None, note=None, user_id=None,
-         pos_session_id=None, booking_id=None, commit=True):
+         pos_session_id=None, booking_id=None, commit=True, order_id=None, refund_of_id=None):
     """Write one ledger row and move the balance with it."""
     credit_change = float(credit_change or 0)
     new_balance = round(float(member.balance or 0) + credit_change, 2)
@@ -72,7 +79,8 @@ def post(member, kind, credit_change=0, money_in=0, method=None, note=None, user
     member.balance = new_balance
     tx = CardTransaction(member_id=member.id, kind=kind, credit_change=credit_change, balance_after=new_balance,
                          money_in=float(money_in or 0), method=method if money_in else None, note=(note or '')[:300] or None,
-                         user_id=user_id, pos_session_id=pos_session_id, booking_id=booking_id)
+                         user_id=user_id, pos_session_id=pos_session_id, booking_id=booking_id,
+                         order_id=order_id, refund_of_id=refund_of_id)
     db.session.add(tx)
     if commit:
         db.session.commit()
@@ -123,8 +131,200 @@ def top_up(member, amount, method='cash', user_id=None, note=None):
     bonus = int(round(amount * bonus_pct / 100)) if bonus_pct else 0
     if bonus:
         post(member, 'bonus', credit_change=bonus, note=f'{offer.title}: +{bonus_pct}% bonus', user_id=user_id, commit=False)
+    db.session.flush()
+    apply_rank(member, user_id=user_id)
     db.session.commit()
     return amount + bonus, bonus
+
+
+# ---------------------------------------------------------------------------
+# Rank ladder (Silver -> Gold -> Platinum): earned by money deposited
+# ---------------------------------------------------------------------------
+def deposited(member):
+    """Money the member has put on the card with top-ups, all time. Bonus credit, the card price and
+    corrections do not count, and spending does not lower it."""
+    if not member or not member.id:
+        return 0
+    total = (db.session.query(db.func.coalesce(db.func.sum(CardTransaction.money_in), 0))
+             .filter(CardTransaction.member_id == member.id, CardTransaction.kind == 'topup').scalar())
+    return int(total or 0)
+
+
+def ladder():
+    """Card types on the ladder, lowest first (card types that are switched off are skipped)."""
+    return (MembershipPlan.query.filter_by(is_active=True)
+            .order_by(MembershipPlan.min_deposit, MembershipPlan.sort_order, MembershipPlan.id).all())
+
+
+def earned_plan(member, total=None):
+    total = deposited(member) if total is None else total
+    best = None
+    for plan in ladder():
+        if (plan.min_deposit or 0) <= total:
+            best = plan
+    return best
+
+
+def apply_rank(member, user_id=None, commit=False):
+    """Move the member up to the highest tier their deposits have earned. Never moves anyone down.
+    The card number, link, barcode and expiry stay the same. Returns the new plan, or None."""
+    if not member or member.status == 'frozen':
+        return None
+    target = earned_plan(member)
+    current = member.plan
+    if not target or target.id == (current.id if current else None):
+        return None
+    if current and (target.min_deposit or 0) <= (current.min_deposit or 0):
+        return None
+    old = current.name if current else '-'
+    member.plan_id = target.id
+    member.plan = target
+    post(member, 'rank', note=f'Moved up: {old} → {target.name}', user_id=user_id, commit=False)
+    if commit:
+        db.session.commit()
+    return target
+
+
+def apply_rank_all(user_id=None):
+    """After the admin changes the ladder: promote everyone who now qualifies. Returns how many moved."""
+    moved = sum(1 for m in Member.query.filter(Member.status != 'frozen').all() if apply_rank(m, user_id=user_id))
+    db.session.commit()
+    return moved
+
+
+def next_rank(member):
+    """(next_plan, still_to_deposit, percent_of_the_way) or (None, 0, 100) at the top."""
+    total = deposited(member)
+    cur = member.plan.min_deposit if member and member.plan else 0
+    for plan in ladder():
+        if (plan.min_deposit or 0) > max(total, cur or 0):
+            start = cur or 0
+            span = max(1, plan.min_deposit - start)
+            pct = max(0, min(100, round((total - start) * 100 / span)))
+            return plan, plan.min_deposit - total, pct
+    return None, 0, 100
+
+
+# ---------------------------------------------------------------------------
+# Rank perks: how far ahead the card books online, and the monthly free hours / credit
+# ---------------------------------------------------------------------------
+def book_ahead_days(member):
+    """Days ahead this card can book online. 0 on the card type = same as the website."""
+    from app.routes.booking import BOOKING_DAYS_AHEAD
+    days = int(member.plan.book_ahead_days or 0) if member and member.plan else 0
+    return max(days, BOOKING_DAYS_AHEAD) if days else BOOKING_DAYS_AHEAD
+
+
+def last_book_day(member, today=None):
+    return (today or date.today()) + timedelta(days=book_ahead_days(member) - 1)
+
+
+def grant_monthly_perks(member, today=None):
+    """Give this month's free court hours and credit for the member's card type, once per calendar month.
+
+    Safe to call often (card page, POS lookup, online booking, hourly job): the month is claimed with one
+    conditional UPDATE, so two workers or two clicks cannot give it twice. Returns (hours, credit) given.
+    """
+    from sqlalchemy import update, or_
+    plan = member.plan if member else None
+    if not plan or not (plan.monthly_free_hours or plan.monthly_credit) or not member.can_use:
+        return 0, 0
+    month = (today or date.today()).strftime('%Y-%m')
+    if member.perk_month == month:
+        return 0, 0
+    claimed = db.session.execute(
+        update(Member).where(Member.id == member.id, or_(Member.perk_month.is_(None), Member.perk_month != month))
+        .values(perk_month=month).execution_options(synchronize_session=False)).rowcount
+    if claimed != 1:
+        db.session.rollback()
+        return 0, 0
+    member.perk_month = month
+    hours = int(plan.monthly_free_hours or 0)
+    for _ in range(hours):
+        db.session.add(LoyaltyReward(member_id=member.id, kind='court_hour', note=f'{plan.name} monthly perk · {month}'))
+    credit = int(plan.monthly_credit or 0)
+    if credit:
+        # free credit: money_in stays 0 (not revenue) and it never counts towards a rank
+        post(member, 'perk', credit_change=credit, note=f'{plan.name} monthly credit · {month}', commit=False)
+    db.session.commit()
+    return hours, credit
+
+
+def grant_monthly_perks_all(today=None):
+    plan_ids = [p.id for p in MembershipPlan.query.filter(
+        (MembershipPlan.monthly_free_hours > 0) | (MembershipPlan.monthly_credit > 0)).all()]
+    given = 0
+    if plan_ids:
+        for m in Member.query.filter(Member.plan_id.in_(plan_ids), Member.status == 'active').all():
+            given += 1 if any(grant_monthly_perks(m, today)) else 0
+    return given
+
+
+# ---------------------------------------------------------------------------
+# Inactive members: who hasn't been seen for a while
+# ---------------------------------------------------------------------------
+WINBACK_DEFAULT = ('Hi {name}, we miss you at {site}! Your card {card} has {balance} credit waiting. '
+                   'Come and play this week: {link}')
+
+
+def last_seen_map():
+    """member_id -> last time they did something: paid or topped up, had a bill, or booked a court."""
+    from sqlalchemy import func
+    from app.models.pos_session import POSSession
+    from app.models.booking import Booking
+    seen = {}
+
+    def keep(mid, when):
+        if mid and when and (mid not in seen or when > seen[mid]):
+            seen[mid] = when
+    for mid, when in db.session.query(CardTransaction.member_id, func.max(CardTransaction.created_at)) \
+            .filter(CardTransaction.kind.in_(('spend', 'topup', 'purchase', 'renewal'))) \
+            .group_by(CardTransaction.member_id):
+        keep(mid, when)
+    for mid, when in db.session.query(POSSession.member_id, func.max(POSSession.start_time)) \
+            .filter(POSSession.member_id.isnot(None)).group_by(POSSession.member_id):
+        keep(mid, when)
+    for mid, day in db.session.query(Booking.member_id, func.max(Booking.date)) \
+            .filter(Booking.member_id.isnot(None), Booking.status.notin_(('cancelled', 'rejected'))) \
+            .group_by(Booking.member_id):
+        if day:
+            keep(mid, datetime.combine(day, datetime.min.time()))
+    return seen
+
+
+def inactive_members(days=30, now=None):
+    """Active or expired cards (not deactivated) with no activity for `days` or more, longest gone first."""
+    now = now or datetime.now()
+    seen = last_seen_map()
+    rows = []
+    for m in Member.query.filter(Member.status == 'active').all():
+        last = seen.get(m.id) or m.created_at
+        if last and last > now:     # a booking in the future counts as active
+            continue
+        gone = (now - last).days if last else 9999
+        if gone >= days:
+            rows.append({'member': m, 'last': last, 'days': gone})
+    rows.sort(key=lambda r: -r['days'])
+    return rows
+
+
+def winback_text(member, template, link, site='Alpago'):
+    from app.utils.formatting import format_iqd
+    return ((template or WINBACK_DEFAULT).replace('{name}', member.first_name).replace('{site}', site)
+            .replace('{card}', member.card_number).replace('{balance}', format_iqd(int(member.balance or 0)))
+            .replace('{link}', link))
+
+
+def plan_perks(plan):
+    """The perks lines staff typed on the card type (one per line)."""
+    return [ln.strip(' -•\t') for ln in (plan.perks or '').splitlines() if ln.strip(' -•\t')] if plan else []
+
+
+def rank_info(member):
+    """Everything the pages show about the member's rank: card, deposits so far, next card and how far."""
+    nxt, remaining, pct = next_rank(member)
+    return {'plan': member.plan.name if member.plan else None, 'deposited': deposited(member),
+            'next': nxt.name if nxt else None, 'remaining': int(remaining), 'pct': pct}
 
 
 def adjust(member, amount, note, user_id=None):
@@ -148,7 +348,7 @@ def renew(member, method='cash', user_id=None):
 
 
 def spend(member, amount, note, pin=None, check_pin_now=True, pos_session_id=None, booking_id=None, user_id=None,
-          commit=True):
+          commit=True, order_id=None):
     amount = float(amount or 0)
     if amount <= 0:
         return None
@@ -158,7 +358,94 @@ def spend(member, amount, note, pin=None, check_pin_now=True, pos_session_id=Non
     if amount > float(member.balance or 0) + 0.005:
         raise CardError(f'Not enough credit: {int(member.balance or 0):,} IQD on the card, {int(amount):,} IQD needed.')
     return post(member, 'spend', credit_change=-amount, note=note, pos_session_id=pos_session_id,
-                booking_id=booking_id, user_id=user_id, commit=commit)
+                booking_id=booking_id, user_id=user_id, commit=commit, order_id=order_id)
+
+
+# ---------------------------------------------------------------------------
+# Refunds: give back a charge (all or part), or pay credit back in cash
+# ---------------------------------------------------------------------------
+def order_credit_paid(order_id):
+    """Credit still held for a store order: what was taken minus what was already given back."""
+    rows = CardTransaction.query.filter_by(order_id=order_id).filter(CardTransaction.kind.in_(('spend', 'refund'))).all()
+    return max(0.0, -sum(float(t.credit_change or 0) for t in rows))
+
+
+def refundable(tx):
+    """How much of this card charge can still go back to the card.
+
+    Capped by what is still held for the same bill, booking or store order, so a manual refund and a
+    POS return / booking cancellation / order cancellation can never give the same money back twice.
+    """
+    if not tx or tx.kind != 'spend':
+        return 0.0
+    from sqlalchemy import func
+    given = db.session.query(func.coalesce(func.sum(CardTransaction.credit_change), 0)) \
+        .filter(CardTransaction.refund_of_id == tx.id).scalar() or 0
+    left = -float(tx.credit_change or 0) - float(given)
+    if tx.booking_id:
+        from app.models.booking import Booking
+        b = db.session.get(Booking, tx.booking_id)
+        left = min(left, float(b.paid_from_credit or 0) if b else 0)
+    if tx.pos_session_id:
+        from app.models.pos_session import POSSession
+        s = db.session.get(POSSession, tx.pos_session_id)
+        left = min(left, pos_credit_paid(s) if s else 0)
+    if tx.order_id:
+        left = min(left, order_credit_paid(tx.order_id))
+    return max(0.0, round(left, 2))
+
+
+def refund_charge(tx, amount=None, reason=None, user_id=None):
+    """Put all or part of a card charge back on the card."""
+    left = refundable(tx)
+    amount = left if amount in (None, '', 0) else float(amount)
+    if amount <= 0:
+        raise CardError('Enter the amount to refund.')
+    if amount > left + 0.005:
+        raise CardError(f'Only {int(left):,} IQD of this charge can still be refunded.')
+    member = db.session.get(Member, tx.member_id)
+    note = f'Refund: {(reason or "").strip() or (tx.note or "charge")}'[:300]
+    row = post(member, 'refund', credit_change=amount, note=note, user_id=user_id, refund_of_id=tx.id,
+               booking_id=tx.booking_id, pos_session_id=tx.pos_session_id, order_id=tx.order_id, commit=False)
+    if tx.booking_id:
+        from app.models.booking import Booking
+        b = db.session.get(Booking, tx.booking_id)
+        if b:
+            b.paid_from_credit = max(0, float(b.paid_from_credit or 0) - amount)
+    db.session.commit()
+    return row
+
+
+def pay_out(member, amount, method='cash', reason=None, user_id=None):
+    """The guest takes credit back as money: the card goes down and so does the money taken."""
+    amount = float(amount or 0)
+    if amount <= 0:
+        raise CardError('Enter the amount to pay back.')
+    if amount > float(member.balance or 0) + 0.005:
+        raise CardError(f'The card only has {int(member.balance or 0):,} IQD.')
+    if not (reason or '').strip():
+        raise CardError('Write a reason for paying back.')
+    return post(member, 'payout', credit_change=-amount, money_in=-amount, method=method or 'cash',
+                note=f'Paid back: {reason.strip()}'[:300], user_id=user_id)
+
+
+# ---------------------------------------------------------------------------
+# NFC: a tag or plastic card tapped on a reader that types its number (like a barcode scanner)
+# ---------------------------------------------------------------------------
+def nfc_key(raw):
+    return ''.join(ch for ch in (raw or '').upper() if ch.isalnum())[:64]
+
+
+def link_nfc(member, raw):
+    key = nfc_key(raw)
+    if len(key) < 4:
+        raise CardError('Tap the NFC tag on the reader so its number is filled in.')
+    other = Member.query.filter(Member.nfc_uid == key, Member.id != member.id).first()
+    if other:
+        raise CardError(f'This tag is already linked to {other.name} ({other.card_number}). Remove it there first.')
+    member.nfc_uid = key
+    db.session.commit()
+    return key
 
 
 # ---------------------------------------------------------------------------
@@ -333,7 +620,8 @@ def pos_summary(member):
             'has_pin': member.has_pin, 'plan': member.plan.name if member.plan else None,
             'free_hours': len(member.available_rewards('court_hour')),
             'court_pct': court_discount(member)[0], 'lounge_pct': lounge_discount(member)[0],
-            'expires_on': member.expires_on.strftime('%d %b %Y') if member.expires_on else None}
+            'expires_on': member.expires_on.strftime('%d %b %Y') if member.expires_on else None,
+            'rank': rank_info(member)}
 
 
 # ---------------------------------------------------------------------------
@@ -475,6 +763,9 @@ def book_with_card(member, stadium, day, start_hour, hours, pin=None, use_free_h
         raise CardError('Online booking with the card is switched off. Please call the venue.')
     _require_usable(member)
     check_pin(member, pin)
+    grant_monthly_perks(member)
+    if day and day > last_book_day(member):
+        raise CardError(f'Your card can book up to {book_ahead_days(member)} days ahead.')
     hours = max(1, min(4, int(hours or 1)))
     start_hour = int(start_hour) % 24
     if start_hour not in venue_hours(s):

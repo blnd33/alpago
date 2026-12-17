@@ -85,7 +85,14 @@ from app.services.waitlist_service import on_booking_freed  # noqa: E402
 
 
 def _refund_card(booking):
-    """Booking paid with card credit: give the credit (and free hour / stamp) back."""
+    """Booking cancelled: cancel its lounge pre-order, and if it was paid with card credit give the
+    credit (and free hour / stamp) back."""
+    try:
+        from app.services.preorder_service import cancel_for_booking
+        cancel_for_booking(booking, user_id=getattr(current_user, 'id', None))
+    except Exception as exc:
+        db.session.rollback()
+        print('Pre-order cancel error:', exc)
     if not getattr(booking, 'member_id', None):
         return 0
     try:
@@ -269,6 +276,8 @@ def inject_admin_counts():
             'pending_bookings_count': 0,
             'pending_orders_count': 0,
             'pending_lessons_count': 0,
+            'card_requests_count': 0,
+            'unpaid_gifts_count': 0,
         }
 
     # ✅ pending فقط — لا يشمل pending_cancel
@@ -278,8 +287,14 @@ def inject_admin_counts():
 
     pending_orders_count = Order.query.filter_by(status='pending').count()
 
-    low_stock_count = waitlist_count = pending_lessons_count = 0
+    low_stock_count = waitlist_count = pending_lessons_count = card_requests_count = unpaid_gifts_count = 0
     try:
+        if current_user.has_perm('can_use_pos'):
+            from app.models.gift_card import GiftCard
+            unpaid_gifts_count = GiftCard.query.filter_by(status='unpaid').count()
+        if current_user.has_perm('can_manage_members'):
+            from app.models.membership import CardRequest
+            card_requests_count = CardRequest.query.filter_by(status='pending').count()
         if current_user.has_perm('can_manage_products'):
             from app.services.stock_alerts import low_stock_products
             low_stock_count = len(low_stock_products())
@@ -293,6 +308,8 @@ def inject_admin_counts():
 
     return {
         'pending_lessons_count': pending_lessons_count,
+        'card_requests_count': card_requests_count,
+        'unpaid_gifts_count': unpaid_gifts_count,
         'low_stock_count': low_stock_count,
         'waitlist_count': waitlist_count,
         'pending_bookings_count': pending_bookings_count,
@@ -416,6 +433,72 @@ def timeline_api():
     tl = _build_day_timeline(day)
     return jsonify({'success': True, 'date': str(day), 'hours': tl['hours'], 'now_index': tl['now_index'],
                     'courts': [{'id': c.id, 'name': c.name, 'blocks': tl['blocks'][c.id]} for c in tl['courts']]})
+
+
+def _board_week_start(day):
+    """Weeks on the board start on Saturday, like the venue's week."""
+    return day - timedelta(days=(day.weekday() + 2) % 7)
+
+
+def _day_stats(tl):
+    """Per court for one day: booked hours, closed hours, confirmed and pending bookings."""
+    out = {}
+    for c in tl['courts']:
+        st = {'booked': 0, 'closed': 0, 'confirmed': 0, 'pending': 0}
+        for b in tl['blocks'][c.id]:
+            if b['status'] == 'closed':
+                st['closed'] += b['span']
+                continue
+            st['booked'] += b['span']
+            st['pending' if b['status'] in ('pending', 'pending_cancel') else 'confirmed'] += 1
+        out[c.id] = st
+    return out
+
+
+@admin_bp.route('/api/board')
+@login_required
+@permission_required('can_access_dashboard')
+def board_api():
+    """The dashboard court board: one day, a Saturday-to-Friday week, or a month."""
+    from flask import session as _session
+    from app.translations import get_translation
+    lang = _session.get('lang', 'en')
+    try:
+        day = datetime.strptime(request.args.get('date', ''), '%Y-%m-%d').date()
+    except ValueError:
+        day = date.today()
+    view = request.args.get('view') if request.args.get('view') in ('day', 'week', 'month') else 'day'
+
+    def label(d):
+        return {'date': d.isoformat(), 'weekday': get_translation(f'weekday_{d.weekday()}', lang),
+                'day': d.day, 'month': d.month, 'today': d == date.today()}
+
+    first_tl = _build_day_timeline(day)
+    courts = [{'id': c.id, 'name': c.name, 'type': c.court_type or ''} for c in first_tl['courts']]
+    data = {'success': True, 'view': view, 'date': day.isoformat(), 'hours': first_tl['hours'], 'courts': courts,
+            'month_name': get_translation(f'month_{day.month}', lang), 'year': day.year}
+    if view == 'day':
+        data['days'] = [dict(label(day), now_index=first_tl['now_index'],
+                             blocks={c.id: first_tl['blocks'][c.id] for c in first_tl['courts']})]
+    elif view == 'week':
+        start = _board_week_start(day)
+        data['days'] = []
+        for i in range(7):
+            d = start + timedelta(days=i)
+            tl = first_tl if d == day else _build_day_timeline(d)
+            data['days'].append(dict(label(d), now_index=tl['now_index'], blocks={c.id: tl['blocks'][c.id] for c in tl['courts']}))
+    else:
+        first = day.replace(day=1)
+        nxt = (first + timedelta(days=32)).replace(day=1)
+        data['lead'] = (first.weekday() + 2) % 7          # empty cells before the 1st (weeks start Saturday)
+        data['weekdays'] = [get_translation(f'weekday_{(5 + i) % 7}', lang) for i in range(7)]
+        data['days'] = []
+        d = first
+        while d < nxt:
+            tl = first_tl if d == day else _build_day_timeline(d)
+            data['days'].append(dict(label(d), stats=_day_stats(tl), open_hours=len(tl['hours'])))
+            d += timedelta(days=1)
+    return jsonify(data)
 
 
 # ========================================
@@ -1241,7 +1324,8 @@ def add_category():
         category = Category(name_ku=data.get('name_ku'), name_ar=data.get('name_ar') or None,
             name_en=data.get('name_en') or None, description_ku=data.get('description_ku') or None,
             description_ar=data.get('description_ar') or None, description_en=data.get('description_en') or None,
-            is_active=True, show_on_website=bool(data.get('show_on_website', True)), show_on_pos=bool(data.get('show_on_pos', True)))
+            is_active=True, show_on_website=bool(data.get('show_on_website', True)), show_on_pos=bool(data.get('show_on_pos', True)),
+            preorder=bool(data.get('preorder', False)))
         db.session.add(category)
         db.session.commit()
         try:
@@ -1274,6 +1358,7 @@ def update_category(category_id):
         if 'is_active' in data: category.is_active = bool(data['is_active'])
         if 'show_on_website' in data: category.show_on_website = bool(data['show_on_website'])
         if 'show_on_pos' in data: category.show_on_pos = bool(data['show_on_pos'])
+        if 'preorder' in data: category.preorder = bool(data['preorder'])
         db.session.commit()
         try:
             log_activity(action="update_category", entity_type="category", entity_id=category.id,
@@ -1364,6 +1449,19 @@ def update_order_status(order_id):
     if new_status not in ['pending', 'confirmed', 'processing', 'delivered', 'cancelled']:
         return jsonify({'success': False, 'message': _tr('حالة غير صالحة')}), 400
     old_status = order.status
+    paid_by_card = order.payment_method == 'card_credit' and order.member_id
+    if paid_by_card and old_status == 'cancelled' and new_status != 'cancelled':
+        return jsonify({'success': False, 'message': 'This order was paid with card credit and refunded when it was '
+                        'cancelled. Ask the customer to order again instead.'}), 400
+    if paid_by_card and new_status == 'cancelled' and old_status != 'cancelled':
+        from app.models.membership import Member, CardTransaction
+        from app.services import membership_service as ms
+        member = db.session.get(Member, order.member_id)
+        linked = CardTransaction.query.filter_by(order_id=order.id).first()
+        held = ms.order_credit_paid(order.id) if linked else float(order.total_price or 0)   # minus refunds by hand
+        if member and held > 0:   # the card credit goes back in the same commit as the cancellation
+            ms.post(member, 'refund', credit_change=held, note=f'Store order #{order.id} cancelled',
+                    user_id=current_user.id, commit=False, order_id=order.id)
     if new_status == 'cancelled' and old_status != 'cancelled':
         for item in order.items:
             if item.product and hasattr(item.product, "stock") and item.product.stock is not None:
@@ -2651,6 +2749,7 @@ def delete_expense(expense_id):
 # Venue operations pages (closures, waitlist, recurring bookings, tournaments, stock).
 from app.routes import admin_ops  # noqa: E402,F401
 from app.routes import admin_members  # noqa: E402,F401
+from app.routes import admin_gifts  # noqa: E402,F401
 from app.routes import admin_lessons  # noqa: E402,F401
 from app.routes import admin_report  # noqa: E402,F401
 from app.routes import admin_owner  # noqa: E402,F401

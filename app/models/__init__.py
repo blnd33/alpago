@@ -26,5 +26,7 @@ from app.models.waitlist import WaitlistEntry
 from app.models.booking_series import BookingSeries
 from app.models.pos_payment import POSPayment
 from app.models.tournament import Tournament, TournamentEntry, TournamentMatch
-from app.models.membership import MembershipPlan, Member, CardTransaction, LoyaltyReward, MemberOffer
+from app.models.membership import MembershipPlan, Member, CardTransaction, LoyaltyReward, MemberOffer, CardRequest
 from app.models.site_content import SiteText, SiteOption, Sponsor
+from app.models.open_game import OpenGame, OpenGamePlayer
+from app.models.gift_card import GiftCard, GiftUse

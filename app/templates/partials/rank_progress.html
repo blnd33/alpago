@@ -1,0 +1,16 @@
+{#- Rank on the Silver -> Gold -> Platinum ladder. Needs `rank` (membership_service.rank_info). -#}
+{%- if rank and rank.plan %}
+<div class="alp-rank">
+  <div class="alp-rank__row">
+    <span><span class="alp-label">{{ t('rank_deposited') }}</span> <strong class="alp-num">{{ rank.deposited|iqd }}</strong></span>
+    <span class="alp-rank__tier">{{ rank.plan }}</span>
+  </div>
+  {%- if rank.next %}
+  <div class="alp-rank__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ rank.pct }}"
+       aria-label="{{ rank.next }}"><span style="width: {{ rank.pct }}%"></span></div>
+  <p class="alp-rank__note">{{ t('rank_next')|replace('{amount}', rank.remaining|iqd)|replace('{tier}', rank.next) }}</p>
+  {%- else %}
+  <p class="alp-rank__note">{{ t('rank_top') }}</p>
+  {%- endif %}
+</div>
+{%- endif %}

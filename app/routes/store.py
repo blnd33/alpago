@@ -527,7 +527,25 @@ def place_order():
                 items_for_create.append((product, qty))
 
         delivery_fee = _delivery_fee() if delivery_method == 'delivery' else 0
-        total_price = subtotal + delivery_fee
+
+        # Paying with the membership card: card number + PIN, member discount on the items (not on delivery)
+        member, member_discount, pct = None, 0, 0
+        if request.form.get('payment') == 'card':
+            from app.services import membership_service as ms
+            from app.services.card_auth import check_card
+            member, err = check_card(request.form.get('card_number'), request.form.get('card_pin'), request.remote_addr)
+            if err:
+                flash(_msg(err), 'error')
+                return redirect(url_for('store.checkout'))
+            pct = ms.lounge_discount(member)[0]
+            member_discount = int(round(subtotal * pct / 100))
+            need = subtotal - member_discount + delivery_fee
+            if need > float(member.balance or 0) + 0.005:
+                flash(_msg('ws_card_err_credit').replace('{balance}', f"{int(member.balance or 0):,} IQD")
+                      .replace('{total}', f"{int(need):,} IQD"), 'error')
+                return redirect(url_for('store.checkout'))
+
+        total_price = subtotal - member_discount + delivery_fee
 
         order = Order(
             customer_name=customer_name,
@@ -538,7 +556,10 @@ def place_order():
             address=address if delivery_method == 'delivery' else None,
             notes=notes,
             total_price=total_price,
-            status='pending'
+            status='pending',
+            payment_method='card_credit' if member else None,
+            member_id=member.id if member else None,
+            member_discount=member_discount,
         )
 
         db.session.add(order)
@@ -560,6 +581,10 @@ def place_order():
                     return redirect(url_for('store.cart'))
                 product.stock = _available_stock(product) - qty
 
+        if member:
+            # taken in the same commit as the order: both happen or neither does
+            ms.spend(member, total_price, f'Store order #{order.id}' + (f' (-{pct}% member discount)' if pct else ''),
+                     check_pin_now=False, commit=False, order_id=order.id)
         db.session.commit()
 
         safe_notify_admins(

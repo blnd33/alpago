@@ -6,7 +6,7 @@
 {% block page %}
 <main id="main">
   <header class="ws-pagehead">
-    {% include 'partials/flashes.html' %}
+    {% if not plans %}{% include 'partials/flashes.html' %}{% endif %}
     <span class="ws-label">{{ t('ws_nav_membership') }}</span>
     <h1 class="ws-display ws-h1">{{ t('ws_member_title') }}</h1>
     <p class="ws-lead">{{ t('ws_member_lead') }}</p>
@@ -24,19 +24,23 @@
             <strong>{{ p.name }}</strong>
           </div>
           <h3>{{ p.name }}</h3>
-          <div class="ws-price">{{ p.price|iqd if p.price else t('ws_free') }}{% if p.validity_days %} · {{ t('ws_valid_days').replace('{n}', p.validity_days|string) }}{% endif %}</div>
+          {% if not p.min_deposit %}
+          <div class="ws-price">{{ p.price|iqd if p.price else t('ws_free') }}{% if p.validity_days %} · {{ t('ws_valid_days').replace('{n}', p.validity_days|string) }}{% endif %}{% if plans|length > 1 %} · {{ t('ws_rank_start') }}{% endif %}</div>
+          {% endif %}
           {% if p.description %}<p style="color: var(--alp-taupe-text); margin: 0 0 18px">{{ p.description }}</p>{% endif %}
           <ul>
             {% if p.included_credit %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_credit').replace('{x}', p.included_credit|iqd) }}</span></li>{% endif %}
             {% if p.court_discount %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_court').replace('{p}', p.court_discount|string) }}</span></li>{% endif %}
             {% if p.lounge_discount %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_lounge').replace('{p}', p.lounge_discount|string) }}</span></li>{% endif %}
+            {% if p.book_ahead_days %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_ahead').replace('{n}', p.book_ahead_days|string) }}</span></li>{% endif %}
+            {% if p.monthly_free_hours %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_month_hours').replace('{n}', p.monthly_free_hours|string) }}</span></li>{% endif %}
+            {% if p.monthly_credit %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_month_credit').replace('{x}', p.monthly_credit|iqd) }}</span></li>{% endif %}
+            {% for ln in (p.perks or '').splitlines() if ln.strip() %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ ln.strip() }}</span></li>{% endfor %}
             {% if settings and settings.loyalty_court_on %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_stamps').replace('{n}', settings.loyalty_court_target|string) }}</span></li>{% endif %}
             {% if settings and settings.member_online_booking %}<li><i class="icon-check" aria-hidden="true"></i><span>{{ t('ws_perk_online') }}</span></li>{% endif %}
           </ul>
-          {% if wa_number %}
-          <a class="ws-btn ws-btn--line" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_member_wa_text') ~ ' ' ~ p.name)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_member_join') }}</a>
-          {% else %}
-          <a class="ws-btn ws-btn--line" href="{{ url_for('main.contact') }}">{{ t('ws_member_join') }}</a>
+          {% if not p.min_deposit %}
+          <a class="ws-btn ws-btn--line" href="#request">{{ t('ws_req_btn') }}</a>
           {% endif %}
         </article>
         {% endfor %}
@@ -53,6 +57,27 @@
     </div>
   </section>
 
+  {% if plans %}
+  <section class="ws-section" id="request" aria-labelledby="reqTitle" style="scroll-margin-top: 90px">
+    <div class="ws-wrap" style="max-width: 760px">
+      <span class="ws-label">{{ t('ws_req_label') }}</span>
+      <h2 class="ws-display ws-h2" id="reqTitle">{{ t('ws_req_title') }}</h2>
+      <p class="ws-lead" style="margin-bottom: 28px">{{ t('ws_req_lead') }}</p>
+      {% include 'partials/flashes.html' %}
+      <form method="post" action="{{ url_for('main.membership_request') }}" id="cardRequest">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="position: absolute; left: -9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="bk-fields">
+          <div class="bk-field"><label for="rqName">{{ t('ws_req_name') }}</label><input id="rqName" name="name" autocomplete="name" required maxlength="100"></div>
+          <div class="bk-field"><label for="rqPhone">{{ t('ws_req_phone') }}</label><input id="rqPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required maxlength="20"></div>
+          <div class="bk-field is-wide"><label for="rqEmail">{{ t('ws_req_email') }}</label><input id="rqEmail" name="email" type="email" autocomplete="email" dir="ltr" maxlength="120"></div>
+          <div class="bk-field is-wide"><label for="rqNote">{{ t('ws_req_note') }}</label><textarea id="rqNote" name="note" rows="3" maxlength="500"></textarea></div>
+        </div>
+        <button class="ws-btn" type="submit" style="margin-top: 24px">{{ t('ws_req_send') }}</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
   <section class="ws-section ws-section--cream" aria-labelledby="howTitle">
     <div class="ws-wrap">
       <div class="ws-head-row ws-reveal">

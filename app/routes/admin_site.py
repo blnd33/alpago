@@ -11,6 +11,7 @@ from flask_login import login_required
 
 from app import db
 from app.models.site_content import SiteOption, SiteText, Sponsor
+from app.services import gift_service, site_extras
 from app.routes.admin import admin_bp
 from app.services import site_content
 from app.translations_site import SITE_STRINGS
@@ -49,7 +50,7 @@ def _set_opt(key, value):
 @permission_required('can_manage_settings')
 def website():
     tab = request.args.get('tab', 'texts')
-    if tab not in ('texts', 'look', 'photos', 'sponsors'):
+    if tab not in ('texts', 'look', 'photos', 'sponsors', 'extras'):
         tab = 'texts'
     q = (request.args.get('q') or '').strip()
     groups = site_content.GROUPS
@@ -75,7 +76,51 @@ def website():
         video_on=site_content.opt('hero_video', '1') == '1', video_tint=site_content.opt('hero_video_tint', '1') == '1', video_rotate=site_content.opt('hero_video_rotate', '1') == '1',
         sponsor_rows=Sponsor.query.order_by(Sponsor.sort_order, Sponsor.id).all() if tab == 'sponsors' else [],
         video_max=site_photos.VIDEO_MAX_MB, video_start=site_content.video_segment()[0], video_end=site_content.video_segment()[1],
+        x_flags=site_extras.FLAGS, x_numbers=site_extras.NUMBERS, x_flag=site_extras.flag, x_number=site_extras.number,
+        x_gift_amounts=', '.join(str(v) for v in gift_service.amounts()) if tab == 'extras' else '',
     )
+
+
+@admin_bp.route('/website/extras', methods=['POST'])
+@login_required
+@permission_required('can_manage_settings')
+def website_extras_save():
+    for key, (_label, default) in site_extras.FLAGS.items():
+        value = '1' if request.form.get(key) else '0'
+        _set_opt(key, None if value == default else value)
+    bad = []
+    for key, (label, default, lo, hi) in site_extras.NUMBERS.items():
+        raw = (request.form.get(key) or '').strip()
+        try:
+            value = int(raw)
+            if not lo <= value <= hi:
+                raise ValueError
+        except ValueError:
+            bad.append(label)
+            continue
+        _set_opt(key, None if value == default else str(value))
+    if 'x_gift_amounts' in request.form:
+        raw = request.form.get('x_gift_amounts') or ''
+        keep = []
+        for part in raw.replace('،', ',').split(','):
+            try:
+                v = int(float(part.strip().replace(' ', '')))
+            except ValueError:
+                continue
+            if gift_service.MIN_AMOUNT <= v <= gift_service.MAX_AMOUNT and v % 1000 == 0 and v not in keep:
+                keep.append(v)
+        if keep:
+            text = ', '.join(str(v) for v in keep[:6])
+            _set_opt('x_gift_amounts', None if text == gift_service.DEFAULT_AMOUNTS else text)
+        else:
+            bad.append('Gift card amounts')
+    db.session.commit()
+    site_content.forget()
+    if bad:
+        flash('Not saved: ' + ', '.join(bad) + '.', 'warning')
+    flash('Extras saved. They are live on the website.', 'success')
+    return redirect(url_for('admin.website', tab='extras'))
+
 
 
 @admin_bp.route('/website/texts', methods=['POST'])

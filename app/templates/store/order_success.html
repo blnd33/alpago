@@ -25,6 +25,7 @@
           {% endfor %}
           {% if not wa_url %}<dt>{{ t('ws_checkout_how') }}</dt><dd>{{ t('ws_checkout_delivery') if order.is_delivery else t('ws_checkout_pickup') }}</dd>{% endif %}
           <dt>{{ t('ws_total') }}</dt><dd class="ws-num"><strong>{{ order.total_price|int|iqd }}</strong></dd>
+          {% if order.payment_method == 'card_credit' %}<dt></dt><dd>{{ t('ws_order_paid_card')|replace('{total}', order.total_price|int|iqd)|replace('{discount}', (order.member_discount or 0)|int|iqd) }}</dd>{% endif %}
         </dl>
         <div class="ws-actions" style="justify-content: center">
           {% if wa_url %}<a class="ws-btn" id="stWaSend" href="{{ wa_url }}" target="_blank" rel="noopener">{{ t('ws_store_wa_send') }}</a>

@@ -1,0 +1,153 @@
+"""Admin: gift cards (endpoints admin.gift*), for staff who use the POS.
+
+Mark a gift paid when the money is taken (the only moment it counts as money in), take value
+from it at the counter, put what is left on a member card, give back a mistaken use, cancel.
+"""
+from datetime import datetime
+
+from flask import render_template, request, redirect, url_for, flash, abort
+from flask_login import login_required, current_user
+from sqlalchemy import or_
+
+from app import db
+from app.models.gift_card import GiftCard, GiftUse, clean_code
+from app.routes.admin import admin_bp
+from app.services import gift_service as gs
+from app.services import site_extras
+from app.services.activity_service import log_activity
+from app.utils.permissions import permission_required
+
+PERM = 'can_use_pos'
+STATUSES = ('unpaid', 'active', 'used', 'cancelled')
+
+
+def _gift_or_404(gift_id):
+    return db.session.get(GiftCard, gift_id) or abort(404)
+
+
+def _log(action, gift, title, amount=None, method='system'):
+    try:
+        log_activity(action=action, entity_type='gift_card', entity_id=gift.id, title=title,
+                     note=f'{gift.number} | {gift.code if gift.status != "unpaid" else ""} | {gift.from_name} -> {gift.to_name}',
+                     amount=int(amount) if amount else None, payment_method=method)
+    except Exception as exc:
+        print('Activity log error:', exc)
+
+
+def _back(gift=None):
+    status = request.form.get('back_status') or None
+    return redirect(url_for('admin.gifts', status=status, q=request.form.get('back_q') or None)
+                    + (f'#gift-{gift.id}' if gift else ''))
+
+
+@admin_bp.route('/gifts')
+@login_required
+@permission_required(PERM)
+def gifts():
+    status = request.args.get('status') if request.args.get('status') in STATUSES else None
+    q = (request.args.get('q') or '').strip()
+    query = GiftCard.query
+    if status:
+        query = query.filter_by(status=status)
+    if q:
+        code = clean_code(q)
+        digits = ''.join(ch for ch in q if ch.isdigit())
+        conds = [GiftCard.to_name.ilike(f'%{q}%'), GiftCard.from_name.ilike(f'%{q}%')]
+        if code:
+            conds.append(GiftCard.code == code)
+        if q.upper().startswith('G') and digits:
+            conds.append(GiftCard.id == int(digits))
+        if len(digits) >= 4:
+            conds.append(GiftCard.buyer_phone.like(f'%{digits[-7:]}%'))
+        query = query.filter(or_(*conds))
+    rows = query.order_by(GiftCard.created_at.desc()).limit(200).all()
+    month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    sold = (db.session.query(db.func.coalesce(db.func.sum(GiftCard.amount), 0))
+            .filter(GiftCard.paid_at >= month_start, GiftCard.status != 'cancelled').scalar())
+    open_value = (db.session.query(db.func.coalesce(db.func.sum(GiftCard.balance), 0))
+                  .filter(GiftCard.status == 'active').scalar())
+    counts = dict(db.session.query(GiftCard.status, db.func.count(GiftCard.id)).group_by(GiftCard.status).all())
+    return render_template('admin/gifts.html', rows=rows, status=status, q=q, statuses=STATUSES, counts=counts,
+                           sold=sold, open_value=open_value, today=site_extras.now().date())
+
+
+@admin_bp.route('/gifts/<int:gift_id>/paid', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_paid(gift_id):
+    gift = _gift_or_404(gift_id)
+    try:
+        gs.mark_paid(gift, request.form.get('method'), user_id=current_user.id)
+    except gs.GiftError as exc:
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_paid', gift, 'Gift card sold', gift.amount, gift.paid_method)
+        flash(f'{gift.number} is paid. Its code is {gift.code}; the buyer can now send the gift page.', 'success')
+    return _back(gift)
+
+
+@admin_bp.route('/gifts/<int:gift_id>/use', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_use(gift_id):
+    gift = _gift_or_404(gift_id)
+    try:
+        row = gs.use(gift, request.form.get('amount'), request.form.get('note'), user_id=current_user.id)
+    except gs.GiftError as exc:
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_used', gift, 'Gift card used at the counter', row.amount, 'gift')
+        flash(f'{int(row.amount):,} IQD taken from {gift.code}. Left: {int(gift.balance):,} IQD.', 'success')
+    return _back(gift)
+
+
+@admin_bp.route('/gifts/<int:gift_id>/to-card', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_to_card(gift_id):
+    gift = _gift_or_404(gift_id)
+    from app.services import membership_service as ms
+    member = ms.find_member(request.form.get('card') or '')
+    if not member:
+        flash('No member card found with that number.', 'warning')
+        return _back(gift)
+    try:
+        left = gs.to_card(gift, member, user_id=current_user.id)
+    except (gs.GiftError, ms.CardError) as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_to_card', gift, f'Gift card put on card {member.card_number}', left, 'gift')
+        flash(f'{left:,} IQD from {gift.code} is now credit on {member.name}\'s card ({member.card_number}).', 'success')
+    return _back(gift)
+
+
+@admin_bp.route('/gifts/uses/<int:use_id>/undo', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_use_undo(use_id):
+    row = db.session.get(GiftUse, use_id) or abort(404)
+    try:
+        gs.undo(row, user_id=current_user.id)
+    except gs.GiftError as exc:
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_undo', row.gift, 'Gift card use given back', row.amount, 'gift')
+        flash(f'{int(row.amount):,} IQD is back on {row.gift.code}.', 'success')
+    return _back(row.gift)
+
+
+@admin_bp.route('/gifts/<int:gift_id>/cancel', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_cancel(gift_id):
+    gift = _gift_or_404(gift_id)
+    try:
+        refund = gs.cancel(gift)
+    except gs.GiftError as exc:
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_cancelled', gift, 'Gift card cancelled' + (' (money given back)' if refund else ''),
+             -gift.amount if refund else None, gift.paid_method or 'system')
+        flash(f'{gift.number} cancelled.' + (f' Give the buyer {int(gift.amount):,} IQD back.' if refund else ''), 'success')
+    return _back(gift)

@@ -14,7 +14,7 @@
 {% set st = m.display_status %}
 <header class="alp-page-head">
   <div>
-    <span class="alp-eyebrow"><a href="{{ url_for('admin.members') }}">{{ t('members') }}</a> · <span class="alp-num">{{ m.card_number }}</span></span>
+    <span class="alp-eyebrow"><a href="{{ url_for('admin.members') }}">{{ t('members') }}</a> · {{ t('card_id') }} <span class="alp-num">{{ m.card_number }}</span></span>
     <h1>{{ m.name }}</h1>
     <p><bdi>{{ m.phone }}</bdi> · {{ m.plan.name if m.plan else '' }} ·
       <span class="alp-pill alp-pill--{{ {'active': 'active', 'frozen': 'inactive', 'expired': 'warning'}[st] }}">{{ t('card_status_' ~ st) }}</span>
@@ -38,6 +38,13 @@
   <!-- Card + link -->
   <div class="col-xl-5">
     <div class="md-art mb-3">{{ art|safe }}</div>
+    <div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+      <div>
+        <span class="alp-label">{{ t('card_id') }}</span>
+        <div class="alp-num fs-4" style="letter-spacing: .12em" id="cardId">{{ m.card_number }}</div>
+      </div>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="copyId"><i class="icon-copy"></i> {{ t('copy_id') }}</button>
+    </div></div>
     <div class="card"><div class="card-body d-flex gap-3 align-items-center">
       <div class="md-qr" aria-label="QR">{{ qr|safe }}</div>
       <div class="min-w-0">
@@ -66,7 +73,7 @@
     <section class="alp-stats" aria-label="{{ t('summary') }}">
       <div class="alp-stat"><div class="alp-stat__label">{{ t('credit_balance') }}</div>
         <div class="alp-stat__value"><span>{{ m.balance|iqd(unit=False) }}</span><small>IQD</small></div>
-        <div class="alp-stat__meta">{{ t('card') }} {{ m.card_number }}</div></div>
+        <div class="alp-stat__meta">{{ t('card_id') }} {{ m.card_number }}</div></div>
       <div class="alp-stat"><div class="alp-stat__label">{{ t('court_stamps') }}</div>
         <div class="alp-stat__value">{{ court.have }}<small>/ {{ court.target }}</small></div>
         <div class="alp-stat__meta">{{ m.available_rewards('court_hour')|length }} {{ t('free_hour') }} {{ t('ready_to_use') }}</div></div>
@@ -74,6 +81,7 @@
         <div class="alp-stat__value">{{ lounge.have }}<small>/ {{ lounge.target }}</small></div>
         <div class="alp-stat__meta">{{ t('reward_credit') }}: {{ lounge.reward|iqd }}</div></div>
     </section>
+    <div class="card card-body mt-3">{% include 'partials/rank_progress.html' %}</div>
 
     <div class="row g-3 mt-1">
       <div class="col-md-6">
@@ -107,6 +115,45 @@
           </div>
           <div class="card-footer bg-transparent text-end"><button class="btn btn-outline-primary" type="submit">{{ t('save') }}</button></div>
         </form>
+      </div>
+      <div class="col-md-6">
+        <form class="card h-100" method="post" action="{{ url_for('admin.member_payout', member_id=m.id) }}"
+              data-alp-confirm="{{ t('payout_confirm') }}" data-alp-danger data-alp-ok="{{ t('payout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="card-body">
+            <h2 class="h5">{{ t('payout') }}</h2>
+            <p class="small alp-muted mb-2">{{ t('payout_hint') }}</p>
+            <div class="d-flex gap-2">
+              <label class="visually-hidden" for="po-amount">IQD</label>
+              <input id="po-amount" name="amount" type="number" min="250" step="250" max="{{ m.balance|int }}" class="form-control" placeholder="{{ m.balance|int }}" required>
+              <label class="visually-hidden" for="po-method">{{ t('payment') }}</label>
+              <select id="po-method" name="method" class="form-select" style="max-width: 120px"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select>
+            </div>
+            <label class="visually-hidden" for="po-note">{{ t('reason') }}</label>
+            <input id="po-note" name="note" class="form-control mt-2" maxlength="200" placeholder="{{ t('reason') }}" required>
+          </div>
+          <div class="card-footer bg-transparent text-end"><button class="btn btn-outline-danger" type="submit" {{ 'disabled' if not m.balance }}>{{ t('payout') }}</button></div>
+        </form>
+      </div>
+      <div class="col-md-6">
+        <div class="card h-100"><div class="card-body">
+          <h2 class="h5"><i class="icon-wallet" aria-hidden="true"></i> {{ t('nfc_tag') }}</h2>
+          {% if m.nfc_uid %}
+          <p class="mb-2"><span class="alp-pill alp-pill--success">{{ t('nfc_linked') }}</span> <span class="alp-num small alp-muted">{{ m.nfc_uid }}</span></p>
+          <form method="post" action="{{ url_for('admin.member_nfc', member_id=m.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="remove" value="1">
+            <button class="btn btn-sm btn-outline-danger" type="submit">{{ t('nfc_remove') }}</button>
+          </form>
+          {% else %}
+          <p class="small alp-muted mb-2">{{ t('nfc_hint') }}</p>
+          <form method="post" action="{{ url_for('admin.member_nfc', member_id=m.id) }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="visually-hidden" for="nfc-uid">{{ t('nfc_tag') }}</label>
+            <input id="nfc-uid" name="nfc_uid" class="form-control" autocomplete="off" placeholder="{{ t('nfc_tap_ph') }}" required>
+            <button class="btn btn-primary" type="submit">{{ t('nfc_link') }}</button>
+          </form>
+          {% endif %}
+        </div></div>
       </div>
     </div>
 
@@ -174,7 +221,18 @@
             {% if tx.pos_session_id %}<a href="{{ url_for('admin.invoice_detail', session_id=tx.pos_session_id) }}">#{{ '%05d' % tx.pos_session_id }}</a>{% endif %}</td>
           <td class="text-end alp-num">{% if tx.money_in %}{{ tx.money_in|iqd }}<div class="small alp-muted">{{ t(tx.method) if tx.method else '' }}</div>{% else %}—{% endif %}</td>
           <td class="text-end alp-num {{ 'text-success' if tx.credit_change > 0 }}">{{ ('+' if tx.credit_change > 0 else '') ~ (tx.credit_change|iqd(unit=False)) if tx.credit_change else '—' }}</td>
-          <td class="text-end alp-num">{{ tx.balance_after|iqd(unit=False) }}</td>
+          <td class="text-end alp-num">{{ tx.balance_after|iqd(unit=False) }}
+            {% set left = refundable.get(tx.id, 0) %}
+            {% if left > 0 %}
+            <details class="mt-1 text-start"><summary class="small text-primary" style="cursor: pointer">{{ t('refund') }}</summary>
+              <form method="post" action="{{ url_for('admin.member_refund', member_id=m.id, tx_id=tx.id) }}" class="mt-2" style="min-width: 200px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input name="amount" type="number" min="1" max="{{ left|int }}" value="{{ left|int }}" class="form-control form-control-sm" aria-label="IQD">
+                <input name="reason" class="form-control form-control-sm mt-1" maxlength="200" placeholder="{{ t('reason') }}" aria-label="{{ t('reason') }}">
+                <button class="btn btn-sm btn-primary mt-1 w-100" type="submit">{{ t('refund_to_card') }}</button>
+              </form>
+            </details>
+            {% endif %}</td>
         </tr>
       {% else %}
         <tr><td colspan="6"><div class="alp-empty">{{ t('no_activity_yet') }}</div></td></tr>
@@ -235,6 +293,12 @@ document.getElementById('copyLink').addEventListener('click', function () {
   var text = document.getElementById('cardLink').textContent.trim();
   (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
     Alp.toast({{ t('link_copied')|tojson }}, 'success');
+  }).catch(function () { window.prompt('Copy', text); });
+});
+document.getElementById('copyId').addEventListener('click', function () {
+  var text = document.getElementById('cardId').textContent.trim();
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+    Alp.toast(text, 'success');
   }).catch(function () { window.prompt('Copy', text); });
 });
 </script>

@@ -71,6 +71,7 @@ def attach_card(session_obj, query):
         return False, f'Card {member.card_number} ({member.name}) is frozen. Unfreeze it in the admin panel to use it.'
     if member.display_status == 'expired':
         return False, f'Card {member.card_number} ({member.name}) expired on {member.expires_on:%d %b %Y}. Renew it first.'
+    ms.grant_monthly_perks(member)
     session_obj.member_id = member.id
     if not session_obj.customer_name:
         session_obj.customer_name = member.name
@@ -141,6 +142,7 @@ def member_lookup():
     if not member.can_use:
         state = 'frozen' if member.display_status == 'frozen' else 'expired'
         return jsonify({'success': False, 'message': f'Card {member.card_number} ({member.name}) is {state}.'}), 409
+    ms.grant_monthly_perks(member)
     return jsonify({'success': True, 'member': ms.pos_summary(member)})
 
 
@@ -170,6 +172,7 @@ def cards():
                'topups': sum(1 for t in today if t.kind == 'topup')}
     art = None
     if member:
+        ms.grant_monthly_perks(member)
         from app.services.card_design import card_svg
         s = Settings.query.first()
         art = card_svg(member, site_name=(s.site_name if s else None) or 'Alpago', show_balance=True, uid='pc')
@@ -209,6 +212,23 @@ def card_sell():
     _log('sell_card', m, 'Sold membership card', plan.price, paid)
     flash(f'Card {m.card_number} created for {m.name}. Balance: {m.balance:,.0f} IQD.', 'success')
     return redirect(url_for('pos.cards', id=m.id, new=1))
+
+
+@pos_bp.route('/cards/<int:member_id>/nfc', methods=['POST'])
+def card_nfc(member_id):
+    """Link an NFC card / sticker / key ring: the reader types its number into the box."""
+    m = db.session.get(Member, member_id)
+    if not m:
+        flash('Card not found.', 'warning')
+        return redirect(url_for('pos.cards'))
+    try:
+        ms.link_nfc(m, request.form.get('nfc_uid'))
+    except ms.CardError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    else:
+        flash(f'NFC tag linked to {m.name}. Tap it on the reader to find the card.', 'success')
+    return redirect(url_for('pos.cards', id=m.id))
 
 
 @pos_bp.route('/cards/<int:member_id>/topup', methods=['POST'])

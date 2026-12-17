@@ -23,6 +23,8 @@ class Category(db.Model):
     # ✅ NEW: where to show this category
     show_on_website = db.Column(db.Boolean, default=True, nullable=False)
     show_on_pos = db.Column(db.Boolean, default=True, nullable=False)
+    # Lounge items in this category can be pre-ordered with a court booking on the website
+    preorder = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -55,6 +57,7 @@ class Category(db.Model):
             # ✅ NEW
             'show_on_website': self.show_on_website,
             'show_on_pos': self.show_on_pos,
+            'preorder': bool(self.preorder),
 
             'created_at': self.created_at.isoformat() if self.created_at else None
         }

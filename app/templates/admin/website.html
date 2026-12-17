@@ -18,6 +18,7 @@
   <a href="{{ url_for('admin.website', tab='look') }}" {% if tab == 'look' %}aria-current="page"{% endif %}>Colours, bar &amp; sections</a>
   <a href="{{ url_for('admin.website', tab='photos') }}" {% if tab == 'photos' %}aria-current="page"{% endif %}>Photos &amp; video</a>
   <a href="{{ url_for('admin.website', tab='sponsors') }}" {% if tab == 'sponsors' %}aria-current="page"{% endif %}>Sponsors</a>
+  <a href="{{ url_for('admin.website', tab='extras') }}" {% if tab == 'extras' %}aria-current="page"{% endif %}>Extras</a>
   <a href="#more">Courts, coaches, products…</a>
 </nav>
 
@@ -105,7 +106,7 @@
       <div class="col-12">
         <div class="ws-admin-swatch" id="swatch" style="--p: {{ current_colors.color_primary }}; --b: {{ current_colors.color_bg }}; --d: {{ current_colors.color_dark }}">
           <span class="ws-admin-swatch__bar">Moving bar · club news</span>
-          <strong>Padel, privately.</strong>
+          <strong>Alpago Padel</strong>
           <span class="ws-admin-swatch__btn">Book a court</span>
         </div>
         <button class="btn btn-link btn-sm px-0" type="submit" name="reset_colors" value="1" formnovalidate>Back to terracotta, off-white and black</button>
@@ -234,6 +235,43 @@
     </div>
   </form>
 </section>
+{% endif %}
+
+{# ======================= EXTRAS ======================= #}
+{% if tab == 'extras' %}
+<form method="post" action="{{ url_for('admin.website_extras_save') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="alp-setting-block">
+    <div>
+      <h2>Website extras</h2>
+      <p>Live touches on the public website. Each one can be switched off. Their words are in <a href="{{ url_for('admin.website', tab='texts', group='Extras') }}">Texts &gt; Extras</a>.</p>
+      <p class="small">The countdown uses the quiet-hours discount from Settings. The weather comes from Open-Meteo (free, no account): only the venue's position is sent, at most every 45 minutes, and nothing shows if it does not answer.</p>
+      <p class="small">Pre-order lists the products of categories marked “Pre-order with a booking” in <a href="{{ url_for('admin.manage_categories') }}">Categories</a>.</p>
+    </div>
+    <div class="d-grid gap-2">
+      {% for key, (label, default) in x_flags.items() %}
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="{{ key }}" name="{{ key }}" {{ 'checked' if x_flag(key) }}>
+        <label class="form-check-label" for="{{ key }}">{{ label }}</label>
+      </div>
+      {% endfor %}
+      <div class="row g-3 mt-1">
+        {% for key, (label, default, lo, hi) in x_numbers.items() %}
+        <div class="col-sm-6">
+          <label class="form-label small" for="{{ key }}">{{ label }}</label>
+          <input class="form-control" type="number" id="{{ key }}" name="{{ key }}" min="{{ lo }}" max="{{ hi }}" value="{{ x_number(key) }}" required>
+        </div>
+        {% endfor %}
+        <div class="col-12">
+          <label class="form-label small" for="x_gift_amounts">Gift card amounts offered (IQD, separated by commas, up to 6; buyers can also type their own)</label>
+          <input class="form-control" id="x_gift_amounts" name="x_gift_amounts" value="{{ x_gift_amounts }}" inputmode="numeric">
+        </div>
+      </div>
+      <div><button class="btn btn-primary mt-2" type="submit">Save extras</button></div>
+    </div>
+  </section>
+</form>
+
 {% endif %}
 
 {# ======================= SPONSORS ======================= #}

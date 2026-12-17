@@ -1,0 +1,13 @@
+{#- Live court status (site_extras.courts_now). Rendered on the home page and by /api/live-courts,
+    which site.js asks every minute so the line stays true while the page is open. -#}
+{%- if live %}
+<a class="ws-pill ws-pill--live ws-pill--{{ live.state }}" href="{{ url_for('booking.booking_page') }}" data-ws-live="{{ url_for('main.live_courts') }}">
+  <span class="ws-pill__dot" aria-hidden="true"></span>
+  <span>
+  {%- if live.state == 'free' %}{{ t('ws_live_free').replace('{n}', live.free|string).replace('{total}', live.total|string) }}
+  {%- elif live.state == 'closed' %}{{ t('ws_live_closed').replace('{time}', live.opens|hour) }}
+  {%- elif live.next is not none %}{{ t('ws_live_full').replace('{time}', live.next|hour) }}
+  {%- else %}{{ t('ws_live_full_day') }}{% endif -%}
+  </span>
+</a>
+{%- endif %}

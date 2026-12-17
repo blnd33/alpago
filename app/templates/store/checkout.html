@@ -40,6 +40,21 @@
             <div class="bk-field is-wide"><label for="cNotes">{{ t('ws_checkout_notes') }}</label><textarea id="cNotes" name="notes" rows="3"></textarea></div>
           </div>
         </div>
+        {%- if module_on('members') %}
+        <div class="bk-step">
+          <h2 class="bk-step__h"><span>03</span>{{ t('ws_checkout_pay') }}</h2>
+          <div class="st-choice">
+            <label><input type="radio" name="payment" value="later" checked>
+              <span><strong>{{ t('ws_pay_later') }}</strong><small>{{ t('ws_pay_later_sub') }}</small></span></label>
+            <label><input type="radio" name="payment" value="card">
+              <span><strong>{{ t('ws_pay_card') }}</strong><small>{{ t('ws_pay_card_sub') }}</small></span></label>
+          </div>
+          <div class="bk-fields" id="stCard" hidden style="margin-top: 16px">
+            <div class="bk-field"><label for="cCard">{{ t('ws_card_number') }}</label><input id="cCard" name="card_number" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="ALP-M-XXXXXX"></div>
+            <div class="bk-field"><label for="cPin">{{ t('ws_card_pin') }}</label><input id="cPin" name="card_pin" type="password" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8"></div>
+          </div>
+        </div>
+        {%- endif %}
       </div>
       <aside class="bk-summary">
         <h2>{{ t('ws_cart_title') }}</h2>
@@ -77,6 +92,8 @@
     var delivery = form.delivery_method.value === 'delivery';
     box.hidden = !delivery; fee.hidden = !delivery;
     form.area.required = delivery; form.address.required = delivery;
+    var card = document.getElementById('stCard');
+    if (card) { var byCard = form.payment.value === 'card'; card.hidden = !byCard; form.card_number.required = byCard; form.card_pin.required = byCard; }
     total.textContent = delivery ? total.dataset.delivery : total.dataset.pickup;
   }
   form.addEventListener('change', sync); sync();

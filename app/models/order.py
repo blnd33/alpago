@@ -25,6 +25,13 @@ class Order(db.Model):
     status = db.Column(db.String(20), default='pending')  # pending, confirmed, processing, delivered, cancelled
     notes = db.Column(db.Text)
 
+    # Paid online with membership card credit (payment_method 'card_credit'); NULL = pay on delivery / pickup
+    payment_method = db.Column(db.String(20))
+    member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True)
+    member_discount = db.Column(db.Float, nullable=False, default=0, server_default='0')
+    # Lounge pre-order made with a court booking: ready at the court, cancelled with the booking
+    booking_id = db.Column(db.Integer, db.ForeignKey('booking.id', ondelete='SET NULL'), nullable=True, index=True)
+
     # ✅ Google Sheets sync tracking (send only after admin confirmation)
     sheet_sent = db.Column(db.Boolean, default=False)
     sheet_sent_at = db.Column(db.DateTime, nullable=True)

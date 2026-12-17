@@ -2,7 +2,7 @@
 online booking paid with credit, and the card's own home-screen manifest."""
 from datetime import date, datetime, timedelta
 
-from flask import render_template, request, jsonify, abort, url_for, current_app
+from flask import render_template, request, jsonify, abort, url_for, current_app, redirect, Response
 
 from app import db
 from app.models.booking import Booking
@@ -11,6 +11,7 @@ from app.models.settings import Settings
 from app.models.stadium import Stadium
 from app.routes.public_ops import public_bp
 from app.services import membership_service as ms
+from app.services import wallet
 from app.services.card_design import card_svg, qr_svg, barcode_svg
 from app.utils.hours import venue_hours
 from app.utils.rate_limit import rate_limit
@@ -37,6 +38,7 @@ def _venue_whatsapp():
 @public_bp.route('/card/<token>')
 def card(token):
     m = _member(token)
+    ms.grant_monthly_perks(m)
     s = Settings.query.first() or Settings()
     today = date.today()
     upcoming = [b for b in Booking.query.filter(Booking.member_id == m.id, Booking.status.in_(('confirmed', 'pending')),
@@ -48,7 +50,10 @@ def card(token):
         qr=qr_svg(m.card_number), barcode=barcode_svg(m.card_number), court=ms.court_progress(m),
         lounge=ms.lounge_progress(m), rewards=m.available_rewards('court_hour'), offers=ms.running_offers(m),
         upcoming=upcoming, activity=m.transactions.limit(15).all(), courts=courts, hours=venue_hours(s),
-        today=today, online=bool(s.member_online_booking), venue_wa=_venue_whatsapp()))
+        today=today, online=bool(s.member_online_booking), venue_wa=_venue_whatsapp(), rank=ms.rank_info(m),
+        last_day=ms.last_book_day(m, today), perks=ms.plan_perks(m.plan),
+        apple_wallet=wallet.apple_configured(), google_wallet=wallet.google_configured(),
+        phone_tap=wallet.apple_tap_on() or wallet.google_tap_on()))
     resp.headers['Cache-Control'] = 'no-store'
     resp.headers['X-Robots-Tag'] = 'noindex'
     return resp
@@ -111,3 +116,40 @@ def card_book(token):
                     'balance': int(m.balance or 0),
                     'message': f'Booked: {booking.stadium.name}, {booking.display_date:%a %d %b} '
                                f'{format_clock(booking.start_time)}. Code {booking.code}.'}), 201
+
+
+# ---------------------------------------------------------------------------
+# Add the card to Apple Wallet / Google Wallet (only when set up in .env; see docs/wallet-setup.md)
+# ---------------------------------------------------------------------------
+def _site_name():
+    s = Settings.query.first()
+    return (s.site_name if s else None) or 'Alpago'
+
+
+@public_bp.route('/card/<token>/wallet/apple')
+@rate_limit(limit=20, per_seconds=600, scope='wallet_pass')
+def card_wallet_apple(token):
+    if not wallet.apple_configured():
+        abort(404)
+    m = _member(token)
+    data = wallet.apple_pass(m, _site_name(), url_for('public.card', token=m.token, _external=True))
+    return Response(data, mimetype='application/vnd.apple.pkpass', headers={
+        'Content-Disposition': f'attachment; filename="{m.card_number}.pkpass"', 'Cache-Control': 'no-store'})
+
+
+@public_bp.route('/card/<token>/wallet/google')
+@rate_limit(limit=20, per_seconds=600, scope='wallet_pass')
+def card_wallet_google(token):
+    if not wallet.google_configured():
+        abort(404)
+    m = _member(token)
+    return redirect(wallet.google_save_url(
+        m, _site_name(), url_for('public.card', token=m.token, _external=True), request.host_url.rstrip('/'),
+        logo_url=url_for('public.wallet_logo', _external=True)))
+
+
+@public_bp.route('/wallet-logo.png')
+def wallet_logo():
+    resp = Response(wallet.logo_png(330, letter=_site_name()[:1].upper()), mimetype='image/png')
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    return resp
