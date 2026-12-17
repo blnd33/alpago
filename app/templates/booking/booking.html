@@ -10,6 +10,8 @@
     <span class="ws-label">{{ t('ws_nav_courts') }}</span>
     <h1 class="ws-display ws-h1">{{ t('ws_booking_title') }}</h1>
     <p class="ws-lead">{{ t('ws_booking_lead') }}</p>
+    {% if week_on and stadiums %}<p style="margin-top: 14px"><a class="ws-link" href="{{ url_for('booking.week') }}">{{ t('ws_week_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
+    {% if happy %}<div class="ws-live ws-live--page">{% include 'partials/happy_hour.html' %}</div>{% endif %}
   </header>
 
   <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
@@ -89,7 +91,40 @@
               <textarea id="bkNotes" name="notes" rows="2" maxlength="300" placeholder="{{ t('ws_notes_hint') }}"></textarea>
             </div>
           </div>
+          {%- if card_pay %}
+          <div class="st-choice" style="margin-top: 20px" role="radiogroup" aria-label="{{ t('ws_checkout_pay') }}">
+            <label><input type="radio" name="payment" value="later" checked>
+              <span><strong>{{ t('ws_pay_venue') }}</strong><small>{{ t('ws_pay_venue_sub') }}</small></span></label>
+            <label><input type="radio" name="payment" value="card">
+              <span><strong>{{ t('ws_pay_card') }}</strong><small>{{ t('ws_pay_card_book_sub') }}</small></span></label>
+          </div>
+          <div class="bk-fields" id="bkCard" hidden style="margin-top: 16px">
+            <div class="bk-field"><label for="bkCardNo">{{ t('ws_card_number') }}</label><input id="bkCardNo" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="ALP-M-XXXXXX"></div>
+            <div class="bk-field"><label for="bkPin">{{ t('ws_card_pin') }}</label><input id="bkPin" type="password" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8"></div>
+          </div>
+          {%- endif %}
         </section>
+
+        {% if lounge %}
+        {#- Lounge pre-order (Admin > Categories: "Can be pre-ordered"). Ready at the court; paid at the
+            lounge, or from the card when the court is paid by card. Cancelled with the booking. -#}
+        <section class="bk-step" aria-labelledby="s6">
+          <h2 class="bk-step__h" id="s6"><span>06</span>{{ t('ws_pre_title') }}</h2>
+          <p class="bk-note" style="margin: -6px 0 16px">{{ t('ws_pre_sub') }}</p>
+          <ul class="bk-lounge" id="bkLounge">
+            {% for p in lounge %}
+            <li data-item="{{ p.id }}" data-price="{{ p.price|int }}" data-max="{{ [p.stock if p.stock is not none else 10, 10]|min }}">
+              <span class="bk-lounge__name">{{ p.get_name(current_lang) }}<small class="ws-num">{{ p.price|int|iqd }}</small></span>
+              <span class="bk-qty">
+                <button type="button" data-step="-1" aria-label="{{ t('ws_pre_less') }} {{ p.get_name(current_lang) }}">−</button>
+                <output class="ws-num" aria-live="polite">0</output>
+                <button type="button" data-step="1" aria-label="{{ t('ws_pre_more') }} {{ p.get_name(current_lang) }}">+</button>
+              </span>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
       </div>
 
       <aside class="bk-summary" aria-labelledby="sumH" id="bkSummary">
@@ -98,6 +133,7 @@
           <dt>{{ t('ws_sum_court') }}</dt><dd id="sCourt">—</dd>
           <dt>{{ t('ws_sum_day') }}</dt><dd id="sDay">—</dd>
           <dt>{{ t('ws_sum_time') }}</dt><dd id="sTime" class="ws-num">—</dd>
+          {% if lounge %}<dt id="sLoungeT" hidden>{{ t('ws_pre_sum') }}</dt><dd id="sLounge" class="ws-num" hidden></dd>{% endif %}
         </dl>
         <div class="bk-total"><small>{{ t('ws_total') }}</small><span><span class="bk-was ws-num" id="sWas" hidden></span><strong class="ws-num" id="sTotal">—</strong></span></div>
         <button type="submit" class="ws-btn ws-btn--block" id="bkSubmit" disabled>{{ t('ws_send_request') }}</button>
@@ -134,7 +170,24 @@
   var PREFILL = {{ prefill|tojson }};
   var form = document.getElementById('bkForm');
   var $ = function (id) { return document.getElementById(id); };
-  var st = { court: null, courtName: '', day: null, dayLabel: '', slots: [], start: null, hours: 1 };
+  var wantHour = PREFILL.hour;
+  var st = { court: null, courtName: '', day: null, dayLabel: '', slots: [], start: null, hours: 1, items: {} };
+
+  // ---- lounge pre-order ----
+  function loungeTotal() {
+    var sum = 0;
+    document.querySelectorAll('#bkLounge [data-item]').forEach(function (li) { sum += (st.items[li.dataset.item] || 0) * +li.dataset.price; });
+    return sum;
+  }
+  document.querySelectorAll('#bkLounge [data-item]').forEach(function (li) {
+    li.querySelectorAll('[data-step]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = Math.max(0, Math.min(+li.dataset.max, (st.items[li.dataset.item] || 0) + (+b.dataset.step)));
+        st.items[li.dataset.item] = n; li.querySelector('output').textContent = n;
+        li.classList.toggle('is-on', n > 0); summary();
+      });
+    });
+  });
 
   function fmt(n) { return Math.round(n).toLocaleString('en-US') + T.iqd; }
   function hh(h) { return Alp.hour(h); }
@@ -184,7 +237,14 @@
     box.classList.add('bk-loading');
     fetch(API.replace('/0/', '/' + st.court + '/').replace(/D$/, st.day), { headers: { 'Accept': 'application/json' }, alpSilent: true })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (slots) { if (mine !== req) return; st.slots = Array.isArray(slots) ? slots : []; renderHours(); summary(); })
+      .then(function (slots) {
+        if (mine !== req) return; st.slots = Array.isArray(slots) ? slots : [];
+        if (wantHour !== null && wantHour !== undefined) {   // came from the week calendar: pick that hour if still free
+          for (var i = 0; i < st.slots.length; i++) if (st.slots[i].hour === wantHour && free(st.slots[i])) { st.start = i; break; }
+          wantHour = null;
+        }
+        renderHours(); summary();
+      })
       .catch(function () { if (mine !== req) return; st.slots = []; box.textContent = T.failed; summary(); })
       .then(function () { if (mine === req) box.classList.remove('bk-loading'); });
   }
@@ -244,10 +304,11 @@
     if (ok) {
       var end = st.slots[st.start + st.hours - 1];
       $('sTime').textContent = st.slots[st.start].time + ' – ' + hh((end.hour + 1) % 24) + ' · ' + st.hours + ' ' + (st.hours === 1 ? T.hour : T.hours);
-      var p = price();
-      $('sTotal').textContent = fmt(p.total);
+      var p = price(), lt = loungeTotal();
+      if ($('sLounge')) { $('sLounge').hidden = $('sLoungeT').hidden = !lt; $('sLounge').textContent = fmt(lt); }
+      $('sTotal').textContent = fmt(p.total + lt);
       $('sWas').hidden = !(p.full > p.total); $('sWas').textContent = fmt(p.full);
-      $('bBarTotal').textContent = fmt(p.total);
+      $('bBarTotal').textContent = fmt(p.total + lt);
       $('bBarLabel').textContent = st.courtName + ' · ' + st.dayLabel + ' · ' + st.slots[st.start].time;
     } else {
       $('sTime').textContent = '—'; $('sTotal').textContent = '—'; $('sWas').hidden = true;
@@ -267,13 +328,17 @@
     name.setAttribute('aria-invalid', String(nameBad)); $('bkNameErr').hidden = !nameBad;
     phone.setAttribute('aria-invalid', String(phoneBad)); $('bkPhoneErr').hidden = !phoneBad;
     if (nameBad || phoneBad) { (nameBad ? name : phone).focus(); return; }
+    var byCard = !!form.querySelector('input[name=payment][value=card]:checked');
+    if (byCard && (!$('bkCardNo').value.trim() || !$('bkPin').value.trim())) { (!$('bkCardNo').value.trim() ? $('bkCardNo') : $('bkPin')).focus(); return; }
     if (st.start === null) return;
     var btn = $('bkSubmit'), err = $('bkFormErr');
     btn.disabled = true; btn.textContent = T.sending; err.hidden = true;
     fetch(CREATE, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, alpSilent: true,
       body: JSON.stringify({ stadium_id: st.court, date: st.day, start_hour: st.slots[st.start].hour, duration_hours: st.hours,
-                             customer_name: name.value.trim(), customer_phone: phone.value.trim(), notes: $('bkNotes').value.trim() })
+                             customer_name: name.value.trim(), customer_phone: phone.value.trim(), notes: $('bkNotes').value.trim(),
+                             payment: byCard ? 'card' : 'later', card_number: byCard ? $('bkCardNo').value.trim() : '', card_pin: byCard ? $('bkPin').value.trim() : '',
+                             items: Object.keys(st.items).filter(function (k) { return st.items[k] > 0; }).map(function (k) { return { id: +k, qty: st.items[k] }; }) })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (res) {
         if (res.ok && res.d.success && res.d.confirmation_url) { window.location.href = res.d.confirmation_url; return; }
@@ -283,6 +348,7 @@
       })
       .catch(function () { err.textContent = T.error; err.hidden = false; btn.disabled = false; btn.textContent = T.send; });
   });
+  form.querySelectorAll('input[name=payment]').forEach(function (r) { r.addEventListener('change', function () { $('bkCard').hidden = r.value !== 'card' || !r.checked; }); });
   $('bBarGo').addEventListener('click', function (e) { e.preventDefault(); $('s5').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { $('bkName').focus({ preventScroll: true }); }, 450); });
 
   // ---- start: chosen or first court, chosen day or today ----

@@ -1,0 +1,65 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_gift_card') }}{% endblock %}
+
+{#- The gift's own page: the buyer keeps it until it is paid, then sends it to the person it is for. -#}
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    {% include 'partials/flashes.html' %}
+    <span class="ws-label">{{ t('ws_gift_label') }}</span>
+    <h1 class="ws-display ws-h2">
+      {%- if gift.status == 'unpaid' %}{{ t('ws_gift_unpaid_title') }}
+      {%- else %}{{ t('ws_gift_for').replace('{name}', gift.to_name) }}{% endif -%}
+    </h1>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap gc-layout gc-layout--page">
+      <div class="gc-preview">
+        {% set show_code = gift.status in ('active', 'used') %}
+        {% include 'partials/gift_card.html' %}
+      </div>
+      <div class="pub-card gm-note">
+        {% if gift.status == 'unpaid' %}
+          {% if is_new %}<p><strong>{{ t('ws_gift_keep_link') }}</strong></p>{% endif %}
+          <p>{{ t('ws_gift_unpaid_body').replace('{amount}', (gift.amount|int)|iqd).replace('{number}', gift.number) }}</p>
+          {% if wa_number %}
+          <div class="ws-actions" style="margin-top: 16px">
+            <a class="ws-btn" target="_blank" rel="noopener"
+               href="https://wa.me/{{ wa_number }}?text={{ t('ws_gift_wa_text').replace('{number}', gift.number).replace('{amount}', (gift.amount|int)|iqd)|urlencode }}">{{ t('ws_gift_unpaid_wa') }}</a>
+          </div>
+          {% endif %}
+        {% elif gift.status == 'cancelled' %}
+          <p>{{ t('ws_gift_st_cancelled') }}</p>
+        {% elif gift.status == 'used' %}
+          <p>{{ t('ws_gift_st_used') }}</p>
+        {% elif gift.is_expired(today) %}
+          <p>{{ t('ws_gift_st_expired') }}</p>
+        {% else %}
+          <p class="gc-left"><span>{{ t('ws_gift_left') }}</span> <strong class="ws-num" dir="ltr">{{ (gift.balance|int)|iqd }}</strong></p>
+          {% if gift.expires_on %}<p class="bk-note">{{ t('ws_gift_valid').replace('{date}', gift.expires_on.strftime('%d/%m/%Y')) }}</p>{% endif %}
+          <p>{{ t('ws_gift_how') }}</p>
+          <div class="ws-actions" style="margin-top: 16px">
+            <a class="ws-btn" target="_blank" rel="noopener"
+               href="https://wa.me/?text={{ (t('ws_gift_share_text').replace('{from}', gift.from_name).replace('{amount}', (gift.amount|int)|iqd) ~ ' ' ~ share)|urlencode }}">{{ t('ws_gift_share_wa') }}</a>
+            <button type="button" class="ws-link" data-copy="{{ share }}">{{ t('ws_gift_copy') }}</button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="ws-wrap" style="margin-top: 32px">
+      <a class="ws-link" href="{{ url_for('gift.gift_new') }}">{{ t('ws_gift_another') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var done = function () { var t = b.textContent; b.textContent = {{ t('ws_game_copied')|tojson }}; setTimeout(function () { b.textContent = t; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done); else done();
+  });
+});
+</script>
+{% endblock %}

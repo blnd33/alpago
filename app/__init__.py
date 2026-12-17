@@ -90,6 +90,10 @@ def create_app(config_name=None):
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pos_bp, url_prefix='/pos')
     app.register_blueprint(public_bp)
+    from app.routes.play import play_bp
+    app.register_blueprint(play_bp)
+    from app.routes.gifts import gift_bp
+    app.register_blueprint(gift_bp)
 
     from app.models.user import User
 
@@ -152,7 +156,7 @@ def create_app(config_name=None):
         settings = current_settings()
         current_lang = session.get('lang', 'en')
 
-        from app.services import site_content
+        from app.services import site_content, site_extras
 
         def t(key):
             # Website texts edited in Admin > Website win over the built-in ones.
@@ -185,6 +189,7 @@ def create_app(config_name=None):
             'bar_on': site_content.bar_on,
             'sponsors': site_content.sponsors,
             'hero_video': site_content.hero_video,
+            'x_flag': site_extras.flag,
         }
 
     app.jinja_env.filters['iqd'] = format_iqd
@@ -221,6 +226,12 @@ def create_app(config_name=None):
         """Create default settings, super admin and demo courts (idempotent)."""
         from seed import run_seed
         run_seed()
+
+    @app.cli.command('wallet-tap-keys')
+    def wallet_tap_keys_command():
+        """Make the key pair for phone tap (Apple VAS / Google Smart Tap) in instance/wallet/."""
+        from app.services.wallet import make_tap_keys
+        print(make_tap_keys(os.path.join(app.instance_path, 'wallet')))
 
     # ---------------- Background reminders ----------------
     if app.config.get('ENABLE_SCHEDULER') and not app.testing \

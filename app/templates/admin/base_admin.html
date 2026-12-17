@@ -90,6 +90,7 @@
             <div class="alp-nav-group__label">{{ t('nav_sales') }}</div>
             {% if u.has_perm('can_use_pos') %}
             {{ nav('pos.index', 'monitor-check', t('pos'), ext=True) }}
+            {{ nav('admin.gifts', 'gift', t('gift_cards'), active_when='gift', badge=unpaid_gifts_count, badge_id='unpaidGiftsBadge') }}
             {% endif %}
             {% if u.has_perm('can_manage_products') %}
             {{ nav('admin.manage_products', 'package', t('products'), active_when='product', badge=low_stock_count, badge_id='lowStockBadge', alert=True) }}
@@ -106,6 +107,8 @@
         <div class="alp-nav-group">
             <div class="alp-nav-group__label">{{ t('nav_members') }}</div>
             {{ nav('admin.members', 'id-card', t('members'), active_when='member_') }}
+            {{ nav('admin.card_requests', 'user-plus', t('card_requests'), active_when='card_request', badge=card_requests_count, badge_id='cardRequestsBadge') }}
+            {{ nav('admin.members_inactive', 'history', t('inactive_members'), active_when='members_inactive') }}
             {{ nav('admin.card_types', 'credit-card', t('card_types'), active_when='card_type') }}
             {{ nav('admin.offers', 'badge-percent', t('member_offers'), active_when='offer') }}
         </div>

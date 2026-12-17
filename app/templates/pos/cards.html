@@ -48,7 +48,7 @@
         <div class="pc-art" style="flex: 1 1 260px">{{ art|safe }}</div>
         <div style="flex: 1 1 220px; min-width: 0">
           <h2 id="pcName" class="mb-1">{{ m.name }}</h2>
-          <div class="alp-muted small"><bdi>{{ m.card_number }}</bdi> · <bdi>{{ m.phone }}</bdi></div>
+          <div class="alp-muted small">{{ t('card_id') }} <strong><bdi>{{ m.card_number }}</bdi></strong> · <bdi>{{ m.phone }}</bdi></div>
           <div class="mt-2">
             {% set st = m.display_status %}
             <span class="alp-pill alp-pill--{{ {'active': 'active', 'frozen': 'inactive', 'expired': 'warning'}[st] }}">{{ t('card_status_' ~ st) }}</span>
@@ -63,6 +63,7 @@
           <div class="d-flex flex-wrap gap-1">
             {% if summary.court_pct %}<span class="alp-pill alp-pill--success">{{ t('court_short') }} −{{ summary.court_pct }}%</span>{% endif %}
             {% if summary.lounge_pct %}<span class="alp-pill alp-pill--success">{{ t('lounge_short') }} −{{ summary.lounge_pct }}%</span>{% endif %}
+            {% with rank = summary.rank %}<div class="mt-3">{% include 'partials/rank_progress.html' %}</div>{% endwith %}
             {% if m.has_pin %}<span class="alp-pill">{{ t('pin_protected') }}</span>{% endif %}
           </div>
           {% if can_manage %}
@@ -125,6 +126,20 @@
       </form>
       {% else %}
       <p class="alp-muted mb-0">{{ t('card_not_usable') }}</p>
+      {% endif %}
+    </section>
+    <section class="pc-box" aria-labelledby="pcNfcTitle">
+      <h2 id="pcNfcTitle">{{ t('nfc_tag') }}</h2>
+      {% if m.nfc_uid %}
+      <p class="mb-0"><span class="alp-pill alp-pill--success">{{ t('nfc_linked') }}</span> <span class="alp-num small alp-muted">{{ m.nfc_uid }}</span></p>
+      {% else %}
+      <p class="small alp-muted mb-2">{{ t('nfc_hint') }}</p>
+      <form method="post" action="{{ url_for('pos.card_nfc', member_id=m.id) }}" class="d-flex gap-2" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="visually-hidden" for="pNfc">{{ t('nfc_tag') }}</label>
+        <input id="pNfc" name="nfc_uid" class="form-control" placeholder="{{ t('nfc_tap_ph') }}" required>
+        <button class="btn btn-primary" type="submit">{{ t('nfc_link') }}</button>
+      </form>
       {% endif %}
     </section>
     {% endif %}

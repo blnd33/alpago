@@ -19,7 +19,7 @@ from app import db
 
 _CARD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # no 0/O/1/I
 
-CARD_STYLES = ('ivory', 'espresso', 'kummel', 'olive', 'clay', 'night')
+CARD_STYLES = ('silver', 'gold', 'platinum', 'ivory', 'espresso', 'kummel', 'olive', 'clay', 'night')
 
 
 def _new_card_number():
@@ -45,6 +45,16 @@ class MembershipPlan(db.Model):
     court_discount = db.Column(db.Integer, nullable=False, default=0)   # % off court time
     lounge_discount = db.Column(db.Integer, nullable=False, default=0)  # % off lounge / shop items
     style = db.Column(db.String(20), nullable=False, default='espresso')
+    # Rank ladder: a member moves up to this card type automatically once their top-ups add up to
+    # this many IQD (0 = the starting card). Set per card type in Admin > Card types.
+    min_deposit = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    # Rank perks. perks: extra benefits shown to members, one per line (staff honour these).
+    # book_ahead_days: how far ahead the card can book online (0 = same as the website, 14 days).
+    # monthly_free_hours / monthly_credit: given automatically once each calendar month.
+    perks = db.Column(db.Text)
+    book_ahead_days = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    monthly_free_hours = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    monthly_credit = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     sort_order = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -87,6 +97,9 @@ class Member(db.Model):
     lounge_stamps = db.Column(db.Integer, nullable=False, default=0)
 
     pin_hash = db.Column(db.String(255))
+    nfc_uid = db.Column(db.String(64), unique=True, index=True)   # NFC tag / card linked to this card
+    perk_month = db.Column(db.String(7))          # 'YYYY-MM' of the last monthly perks given
+    last_contacted_at = db.Column(db.DateTime)    # last "we miss you" message from the Inactive list
     design_seed = db.Column(db.Integer, nullable=False, default=lambda: secrets.randbelow(2 ** 31))
     created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
 
@@ -155,7 +168,7 @@ class Member(db.Model):
 class CardTransaction(db.Model):
     __tablename__ = 'card_transaction'
 
-    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal')
+    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal', 'rank', 'perk', 'payout')   # payout: credit paid back in cash   # rank: moved up a tier, no money
 
     id = db.Column(db.Integer, primary_key=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -166,6 +179,8 @@ class CardTransaction(db.Model):
     method = db.Column(db.String(20))                                # cash | card (money_in)
     pos_session_id = db.Column(db.Integer, db.ForeignKey('pos_session.id', ondelete='SET NULL'), nullable=True)
     booking_id = db.Column(db.Integer, db.ForeignKey('booking.id', ondelete='SET NULL'), nullable=True)
+    order_id = db.Column(db.Integer, index=True)        # online store order paid (or refunded) with credit
+    refund_of_id = db.Column(db.Integer, index=True)    # a refund row: the charge it gives back
     note = db.Column(db.String(300))
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)   # local time, like POS payments (reports group by local day)
@@ -223,3 +238,23 @@ class MemberOffer(db.Model):
         if self.kind == 'topup_bonus':
             return f'+{self.value}% bonus credit on top-ups'
         return self.title
+
+
+class CardRequest(db.Model):
+    """A visitor asks for a membership card on the website; staff accept it (which creates the card) or decline it."""
+    __tablename__ = 'card_request'
+    STATUSES = ('pending', 'accepted', 'declined')
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    phone = db.Column(db.String(20), nullable=False, index=True)
+    email = db.Column(db.String(120))
+    note = db.Column(db.String(500))
+    lang = db.Column(db.String(5))
+    status = db.Column(db.String(20), nullable=False, default='pending', server_default='pending', index=True)
+    member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'))
+    handled_by = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'))
+    handled_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)   # local time, like card activity
+
+    member = db.relationship('Member')

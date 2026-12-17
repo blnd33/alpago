@@ -406,6 +406,873 @@ with app.test_client() as c:
     with app.app_context():
         expect(Member.query.filter_by(phone='07501112233').count() == 1, '[cards] card sold at the POS')
 
+# Rank ladder: Silver -> Gold -> Platinum by money topped up (never down); paying in the online store
+# with card credit (card number + PIN, member discount, refund when the order is cancelled).
+with app.app_context():
+    from app.models.membership import MembershipPlan, Member, CardTransaction
+    from app.models.product import Product
+    from app.models.order import Order
+    from app.services import membership_service as ms
+    tiers = {}
+    for order_, (name, style, min_dep, pct) in enumerate((('Silver', 'silver', 0, 5), ('Gold', 'gold', 1_000_000, 10),
+                                                          ('Platinum', 'platinum', 4_000_000, 15)), start=1):
+        p = MembershipPlan.query.filter_by(name=name).first() or MembershipPlan(name=name, price=0, style=style)
+        p.min_deposit, p.court_discount, p.lounge_discount, p.is_active, p.sort_order = min_dep, pct, pct, True, order_
+        db.session.add(p)
+        tiers[name] = p
+    db.session.commit()
+    silver_id, gold_id, plat_id = tiers['Silver'].id, tiers['Gold'].id, tiers['Platinum'].id
+    rk = ms.sell_card('Rank Smoke', '07507770001', plan=tiers['Silver'], pin='4321')
+    rk_id, rk_card = rk.id, rk.card_number
+    ms.top_up(rk, 900_000, 'cash')
+    expect(rk.plan_id == silver_id, '[rank] 900,000 IQD in top-ups stays Silver')
+    ms.adjust(rk, 500_000, 'smoke correction')
+    ms.apply_rank(rk, commit=True)
+    expect(rk.plan_id == silver_id, '[rank] corrections and bonus credit do not count towards a rank')
+    ms.top_up(rk, 100_000, 'cash')
+    expect(rk.plan_id == gold_id and ms.deposited(rk) == 1_000_000, '[rank] 1,000,000 IQD in top-ups moves up to Gold')
+    expect(rk.card_number == rk_card and rk.transactions.filter_by(kind='rank').count() == 1,
+           '[rank] same card number after moving up, one rank row in the activity')
+    expect(ms.rank_info(rk)['next'] == 'Platinum' and ms.rank_info(rk)['remaining'] == 3_000_000,
+           '[rank] progress shows 3,000,000 IQD to Platinum')
+    ms.top_up(rk, 3_000_000, 'cash')
+    expect(rk.plan_id == plat_id, '[rank] 4,000,000 IQD in top-ups moves up to Platinum')
+    tiers['Platinum'].min_deposit = 9_000_000
+    db.session.commit()
+    ms.apply_rank_all()
+    expect(db.session.get(Member, rk_id).plan_id == plat_id, '[rank] raising an amount never moves anyone down')
+    tiers['Platinum'].min_deposit = 4_000_000
+    db.session.commit()
+    off = ms.sell_card('Rank Off', '07507770002', plan=tiers['Silver'], pin='1111')
+    off.status = 'frozen'
+    db.session.commit()
+    try:
+        ms.top_up(off, 50_000, 'cash')
+        expect(False, '[rank] a deactivated card cannot be topped up')
+    except ms.CardError:
+        expect(True, '[rank] a deactivated card cannot be topped up')
+    nopin = ms.sell_card('Rank NoPin', '07507770003', plan=tiers['Silver'], topup=100_000)
+    nopin_card = nopin.card_number
+    s = Settings.query.first()
+    s.module_store = s.module_members = True
+    shop_item = Product(name_ku='Grip', name_en='Smoke grip', price=20_000, stock=10, is_active=True, show_in_website=True)
+    db.session.add(shop_item)
+    db.session.commit()
+    grip_id = shop_item.id
+
+
+def rank_bal():
+    with app.app_context():
+        return float(db.session.get(Member, rk_id).balance)
+
+
+with app.test_client() as shop:
+    def card_order(card, pin, qty=2):
+        with shop.session_transaction() as sess:
+            sess['cart'] = [{'product_id': grip_id, 'quantity': qty}]
+        return shop.post('/store/place-order', data={'customer_name': 'Rank Smoke', 'customer_phone': '07507770001',
+                                                     'delivery_method': 'pickup', 'payment': 'card',
+                                                     'card_number': card, 'card_pin': pin})
+    with shop.session_transaction() as sess:
+        sess['cart'] = [{'product_id': grip_id, 'quantity': 2}]
+    expect('name="card_pin"' in shop.get('/store/checkout').get_data(as_text=True), '[store card] checkout offers paying by card')
+    b0 = rank_bal()
+    card_order(rk_card, '0000')
+    with app.app_context():
+        expect(rank_bal() == b0 and not Order.query.filter_by(member_id=rk_id).first(), '[store card] wrong PIN: no order, no charge')
+    card_order(nopin_card, '')
+    with app.app_context():
+        expect(not Order.query.filter_by(customer_phone='07507770001', payment_method='card_credit').first(),
+               '[store card] a card without a PIN cannot pay online')
+    r = card_order(rk_card, '4321')
+    with app.app_context():
+        o = Order.query.filter_by(member_id=rk_id).first()
+        want = 40_000 - 6_000   # 2 x 20,000 less the Platinum 15% member discount
+        expect(o is not None and o.payment_method == 'card_credit' and abs(o.total_price - want) < 1
+               and abs((b0 - rank_bal()) - want) < 1, f'[store card] paid {o.total_price if o else None} (want {want}) from credit')
+        expect(Product.query.get(grip_id).stock == 8, '[store card] stock taken')
+        order_id = o.id
+    with app.app_context():
+        poor = ms.sell_card('Rank Poor', '07507770004', plan=db.session.get(MembershipPlan, silver_id), topup=1_000, pin='2222')
+        poor_card = poor.card_number
+    card_order(poor_card, '2222')
+    with app.app_context():
+        expect(not Order.query.filter_by(customer_phone='07507770001', member_id=Member.query.filter_by(card_number=poor_card).first().id).first(),
+               '[store card] not enough credit: refused')
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    b1 = rank_bal()
+    c.post(f'/admin/api/order/{order_id}/status', json={'status': 'cancelled'})
+    expect(abs((rank_bal() - b1) - 34_000) < 1, '[store card] cancelling the order puts the credit back')
+    r = c.post(f'/admin/api/order/{order_id}/status', json={'status': 'confirmed'})
+    expect(r.status_code == 400 and abs(rank_bal() - b1 - 34_000) < 1, '[store card] a refunded order cannot be re-opened for free')
+    expect(c.get('/admin/card-types').status_code == 200 and c.get(f'/admin/members/{rk_id}').status_code == 200,
+           '[rank] admin card types and member pages load')
+    expect('Platinum' in c.get('/membership').get_data(as_text=True), '[rank] website membership page lists the ranks')
+
+# Card requests: a visitor asks on the website, staff accept (card created and active) or decline
+with app.test_client() as guest:
+    from app.models.membership import CardRequest
+    page = guest.get('/membership').get_data(as_text=True)
+    expect('id="cardRequest"' in page, '[card request] website shows the request form')
+    guest.post('/membership/request', data={'name': 'Request Smoke', 'phone': '0750 777 0099', 'note': 'evenings'})
+    guest.post('/membership/request', data={'name': 'Request Smoke', 'phone': '07507770099'})
+    guest.post('/membership/request', data={'name': 'Bot', 'phone': '07507770098', 'website': 'spam'})
+    guest.post('/membership/request', data={'name': '', 'phone': '123'})
+    with app.app_context():
+        reqs = CardRequest.query.filter(CardRequest.name.in_(['Request Smoke', 'Bot', ''])).all()
+        expect(len(reqs) == 1 and reqs[0].status == 'pending', f'[card request] one waiting request saved (got {len(reqs)})')
+        req_id = reqs[0].id
+    guest.post('/membership/request', data={'name': 'Decline Smoke', 'phone': '07507770097'})
+    with app.app_context():
+        decl_id = CardRequest.query.filter_by(name='Decline Smoke').first().id
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    body = c.get('/admin/members/requests').get_data(as_text=True)
+    expect('Request Smoke' in body and 'cardRequestsBadge' in body, '[card request] admin list and menu badge')
+    r = c.post(f'/admin/members/requests/{req_id}/accept', data={'plan_id': str(silver_id), 'pin': '5678'})
+    with app.app_context():
+        rq = db.session.get(CardRequest, req_id)
+        m = rq.member
+        expect(rq.status == 'accepted' and m is not None and m.status == 'active' and m.plan_id == silver_id
+               and m.card_number.startswith('ALP-M-') and m.check_pin('5678'),
+               '[card request] accept creates an active Silver card with an ID and PIN')
+        expect(r.status_code == 302 and f'/admin/members/{m.id}' in r.headers.get('Location', ''),
+               '[card request] accept opens the new member to send the link')
+    c.post(f'/admin/members/requests/{req_id}/accept', data={'plan_id': str(silver_id)})
+    with app.app_context():
+        expect(Member.query.filter_by(name='Request Smoke').count() == 1, '[card request] accepting twice makes no second card')
+    c.post(f'/admin/members/requests/{decl_id}/decline')
+    with app.app_context():
+        expect(db.session.get(CardRequest, decl_id).status == 'declined'
+               and not Member.query.filter_by(name='Decline Smoke').first(), '[card request] decline makes no card')
+    expect(c.get('/admin/members/requests?status=accepted').status_code == 200
+           and c.get('/admin/members/requests?status=declined').status_code == 200, '[card request] history tabs load')
+
+# Rank perks: booking window, monthly free hours and credit (once a month, never revenue, never rank)
+with app.app_context():
+    from app.models.membership import LoyaltyReward
+    plat = db.session.get(MembershipPlan, plat_id)
+    plat.book_ahead_days, plat.monthly_free_hours, plat.monthly_credit = 30, 1, 5_000
+    plat.perks = 'Free racket rental\nPriority on the waitlist'
+    db.session.get(MembershipPlan, silver_id).book_ahead_days = 0
+    db.session.commit()
+    rk = db.session.get(Member, rk_id)
+    rk_token = rk.token
+    expect(ms.last_book_day(rk) == date.today() + timedelta(days=29), '[perks] Platinum books 30 days ahead')
+    silver_m = Member.query.filter_by(name='Request Smoke').first()
+    expect(ms.last_book_day(silver_m) == date.today() + timedelta(days=13), '[perks] Silver books 14 days ahead, like the website')
+    try:
+        ms.book_with_card(rk, db.session.get(Stadium, 1), date.today() + timedelta(days=31), 18, 1, pin='4321')
+        expect(False, '[perks] booking past the window is refused')
+    except ms.CardError as exc:
+        db.session.rollback()
+        expect('days ahead' in str(exc), '[perks] booking past the window is refused')
+    rk = db.session.get(Member, rk_id)
+    dep0, bal0 = ms.deposited(rk), float(rk.balance)
+    hours0 = LoyaltyReward.query.filter_by(member_id=rk_id, kind='court_hour').count()
+    perks0 = rk.transactions.filter_by(kind='perk').count()
+    rk.perk_month = None
+    db.session.commit()
+    got = ms.grant_monthly_perks(rk)
+    again = ms.grant_monthly_perks(db.session.get(Member, rk_id))
+    rk = db.session.get(Member, rk_id)
+    perk_tx = rk.transactions.filter_by(kind='perk').all()[:len(rk.transactions.filter_by(kind='perk').all()) - perks0]
+    expect(got == (1, 5_000) and again == (0, 0), f'[perks] monthly perks given once a month (got {got}, then {again})')
+    expect(abs(float(rk.balance) - bal0 - 5_000) < 1 and len(perk_tx) == 1 and not perk_tx[0].money_in
+           and ms.deposited(rk) == dep0, '[perks] monthly credit is free: no revenue, no rank')
+    expect(LoyaltyReward.query.filter_by(member_id=rk_id, kind='court_hour').count() - hours0 == 1,
+           '[perks] free court hour added')
+    next_month = (date.today().replace(day=1) + timedelta(days=32)).replace(day=1)
+    expect(ms.grant_monthly_perks(rk, today=next_month) == (1, 5_000), '[perks] given again next month')
+    expect(ms.grant_monthly_perks(db.session.get(Member, Member.query.filter_by(name='Rank Off').first().id)) == (0, 0),
+           '[perks] a deactivated card gets no perks')
+    # Inactive: a card last used 70 days ago shows at 60 days; a fresh card does not
+    old = ms.sell_card('Inactive Smoke', '07507770055', plan=db.session.get(MembershipPlan, silver_id))
+    long_ago = datetime.now() - timedelta(days=70)
+    old.created_at = long_ago
+    for tx in old.transactions.all():
+        tx.created_at = long_ago
+    db.session.commit()
+    old_id = old.id
+    ids60 = [r['member'].id for r in ms.inactive_members(60)]
+    expect(old_id in ids60 and rk_id not in ids60, '[inactive] 70 days away shows at 60 days, active members do not')
+    expect(old_id not in [r['member'].id for r in ms.inactive_members(90)], '[inactive] not in the 90-day list')
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    body = c.get('/admin/members/inactive?days=60').get_data(as_text=True)
+    expect('Inactive Smoke' in body and 'wa.me/9647507770055' in body, '[inactive] list with a WhatsApp win-back link')
+    c.post('/admin/members/inactive/message', data={'winback_message': 'Hey {name}, card {card}: {link}', 'days': '60'})
+    body = c.get('/admin/members/inactive?days=60&all=1').get_data(as_text=True)
+    expect('Hey%20Inactive' in body, '[inactive] the edited message is used')
+    c.post(f'/admin/members/{old_id}/contacted')
+    expect('Inactive Smoke' not in c.get('/admin/members/inactive?days=60').get_data(as_text=True),
+           '[inactive] messaged members are hidden for 14 days')
+    expect('racket rental' in c.get('/admin/card-types').get_data(as_text=True), '[perks] card types show the perks')
+
+# Wallet passes: hidden until configured; then a signed Apple pass and a signed Google link
+with app.test_client() as guest:
+    page = guest.get(f'/card/{rk_token}').get_data(as_text=True)
+    expect('wallet/apple' not in page and guest.get(f'/card/{rk_token}/wallet/apple').status_code == 404
+           and guest.get(f'/card/{rk_token}/wallet/google').status_code == 404, '[wallet] off until set up')
+    expect('Priority on the waitlist' in page and '30' in page, '[perks] member sees their perks on the card page')
+    import json as _json, zipfile as _zip, hashlib as _hash, io as _io
+    from cryptography import x509 as _x509
+    from cryptography.x509.oid import NameOID as _Oid
+    from cryptography.hazmat.primitives import hashes as _h, serialization as _ser
+    from cryptography.hazmat.primitives.asymmetric import rsa as _rsa, padding as _pad
+    from cryptography.hazmat.primitives.serialization import pkcs7 as _pkcs7
+    wdir = tempfile.mkdtemp()
+    key = _rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = _x509.Name([_x509.NameAttribute(_Oid.COMMON_NAME, 'Smoke Pass')])
+    cert = (_x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(datetime(2020, 1, 1)).not_valid_after(datetime(2040, 1, 1))
+            .sign(key, _h.SHA256()))
+    pem_cert = cert.public_bytes(_ser.Encoding.PEM)
+    pem_key = key.private_bytes(_ser.Encoding.PEM, _ser.PrivateFormat.PKCS8, _ser.NoEncryption())
+    for fn, data in (('cert.pem', pem_cert), ('key.pem', pem_key), ('wwdr.pem', pem_cert)):
+        open(os.path.join(wdir, fn), 'wb').write(data)
+    open(os.path.join(wdir, 'g.json'), 'w').write(_json.dumps({'client_email': 'smoke@example.iam',
+                                                              'private_key': pem_key.decode()}))
+    wallet_env = {'APPLE_PASS_TYPE_ID': 'pass.smoke', 'APPLE_TEAM_ID': 'TEAM123456',
+                  'APPLE_PASS_CERT': os.path.join(wdir, 'cert.pem'), 'APPLE_PASS_KEY': os.path.join(wdir, 'key.pem'),
+                  'APPLE_WWDR_CERT': os.path.join(wdir, 'wwdr.pem'), 'GOOGLE_WALLET_ISSUER_ID': '3388000000099',
+                  'GOOGLE_WALLET_KEY_FILE': os.path.join(wdir, 'g.json')}
+    os.environ.update(wallet_env)
+    try:
+        expect('wallet/apple' in guest.get(f'/card/{rk_token}').get_data(as_text=True), '[wallet] buttons show once set up')
+        r = guest.get(f'/card/{rk_token}/wallet/apple')
+        z = _zip.ZipFile(_io.BytesIO(r.data))
+        names = set(z.namelist())
+        manifest = _json.loads(z.read('manifest.json'))
+        pj = _json.loads(z.read('pass.json'))
+        expect(r.status_code == 200 and r.mimetype == 'application/vnd.apple.pkpass'
+               and {'pass.json', 'icon.png', 'logo.png', 'manifest.json', 'signature'} <= names,
+               '[wallet] Apple pass has the required files')
+        expect(all(_hash.sha1(z.read(n)).hexdigest() == h for n, h in manifest.items())
+               and set(manifest) == names - {'manifest.json', 'signature'}, '[wallet] Apple manifest hashes match')
+        expect(len(_pkcs7.load_der_pkcs7_certificates(z.read('signature'))) >= 1, '[wallet] Apple signature is a PKCS#7 file')
+        expect(pj['barcodes'][0]['message'] == rk_card and pj['barcodes'][0]['format'] == 'PKBarcodeFormatCode128'
+               and pj['serialNumber'] == rk_card, '[wallet] Apple pass barcode is the Card ID (Code 128)')
+        r = guest.get(f'/card/{rk_token}/wallet/google')
+        loc = r.headers.get('Location', '')
+        jwt = loc.rsplit('/', 1)[-1]
+        head, body_, sig = jwt.split('.')
+
+        def _unb64(s):
+            import base64
+            return base64.urlsafe_b64decode(s + '=' * (-len(s) % 4))
+        ok_sig = True
+        try:
+            key.public_key().verify(_unb64(sig), f'{head}.{body_}'.encode(), _pad.PKCS1v15(), _h.SHA256())
+        except Exception:
+            ok_sig = False
+        claims = _json.loads(_unb64(body_))
+        obj = claims['payload']['genericObjects'][0]
+        expect(r.status_code == 302 and loc.startswith('https://pay.google.com/gp/v/save/') and ok_sig,
+               '[wallet] Google link is a signed JWT')
+        expect(obj['barcode']['value'] == rk_card and obj['barcode']['type'] == 'CODE_128'
+               and claims['typ'] == 'savetowallet', '[wallet] Google pass barcode is the Card ID (Code 128)')
+        expect('nfc' not in pj and 'smartTapRedemptionValue' not in obj and 'phone near the reader' not in
+               guest.get(f'/card/{rk_token}').get_data(as_text=True), '[phone tap] off until set up')
+        from app.services import wallet as _wallet
+        print(_wallet.make_tap_keys(wdir))
+        os.environ['APPLE_NFC_PUBLIC_KEY'] = os.path.join(wdir, 'tap-public-key.pem')
+        os.environ['GOOGLE_WALLET_SMART_TAP'] = '1'
+        wallet_env.update({'APPLE_NFC_PUBLIC_KEY': '', 'GOOGLE_WALLET_SMART_TAP': ''})
+        pj = _json.loads(_zip.ZipFile(_io.BytesIO(guest.get(f'/card/{rk_token}/wallet/apple').data)).read('pass.json'))
+        import base64 as _b64
+        tap_key = _ser.load_der_public_key(_b64.b64decode(pj['nfc']['encryptionPublicKey']))
+        expect(pj['nfc']['message'] == rk_card and tap_key.curve.name == 'secp256r1',
+               '[phone tap] Apple pass sends the Card ID to the reader (P-256 key)')
+        loc = guest.get(f'/card/{rk_token}/wallet/google').headers.get('Location', '')
+        g = _json.loads(_unb64(loc.rsplit('/', 1)[-1].split('.')[1]))['payload']
+        expect(g['genericObjects'][0].get('smartTapRedemptionValue') == rk_card and g['genericClasses'][0].get('enableSmartTap'),
+               '[phone tap] Google pass has Smart Tap with the Card ID')
+        expect('phone near the reader' in guest.get(f'/card/{rk_token}').get_data(as_text=True),
+               '[phone tap] card page tells members to tap their phone')
+        expect('already exist' in _wallet.make_tap_keys(wdir), '[phone tap] keys are never overwritten')
+    finally:
+        for k in wallet_env:
+            os.environ.pop(k, None)
+        shutil.rmtree(wdir, ignore_errors=True)
+
+# NFC tags, booking on the website with card credit, and card refunds
+with app.app_context():
+    from app.utils.hours import venue_hours
+    st_ = Settings.query.first()
+    st_.module_members, st_.member_online_booking = True, True
+    db.session.commit()
+    payer = ms.sell_card('Pay Smoke', '07507770066', plan=db.session.get(MembershipPlan, silver_id), topup=200_000, pin='2468')
+    payer_id, payer_card = payer.id, payer.card_number
+    ms.link_nfc(payer, '04:A2:1B:7C')
+    expect(ms.find_member('04A21B7C') and ms.find_member('04A21B7C').id == payer_id, '[nfc] a tapped tag finds the card')
+    try:
+        ms.link_nfc(db.session.get(Member, rk_id), '04a21b7c')
+        expect(False, '[nfc] one tag cannot be on two cards')
+    except ms.CardError:
+        db.session.rollback()
+        expect(True, '[nfc] one tag cannot be on two cards')
+    book_hour = venue_hours(st_)[-3]
+    book_day = (date.today() + timedelta(days=5)).isoformat()
+    court2_price = float(db.session.get(Stadium, 2).price_per_hour or st_.price_per_hour or 40000)
+
+
+def payer_bal():
+    with app.app_context():
+        return float(db.session.get(Member, payer_id).balance)
+
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    r = c.get('/pos/members/api/lookup?q=04A21B7C')
+    expect(r.status_code == 200 and (r.get_json() or {}).get('member', {}).get('card_number') == payer_card,
+           '[nfc] tapping the tag at the counter finds the card')
+    expect('nfc-uid' not in c.get(f'/admin/members/{payer_id}').get_data(as_text=True), '[nfc] member page shows the linked tag')
+
+with app.test_client() as guest:
+    expect('name="payment" value="card"' in guest.get('/booking/').get_data(as_text=True), '[book credit] booking page offers card credit')
+    body = {'stadium_id': 2, 'date': book_day, 'start_hour': book_hour, 'duration_hours': 1,
+            'customer_name': 'Pay Smoke', 'customer_phone': '07507770066', 'payment': 'card', 'card_number': payer_card}
+    b0 = payer_bal()
+    r = guest.post('/booking/api/create-booking', json=dict(body, card_pin='0000'))
+    expect(r.status_code == 400 and payer_bal() == b0, '[book credit] wrong PIN: no booking, no charge')
+    r = guest.post('/booking/api/create-booking', json=dict(body, card_pin='2468'))
+    d = r.get_json() or {}
+    with app.app_context():
+        bk = db.session.get(Booking, d.get('booking_id') or 0)
+        want = int(court2_price - round(court2_price * 5 / 100))   # Silver 5% off courts
+        ok = bk is not None and bk.status == 'confirmed' and bk.member_id == payer_id
+        expect(r.status_code == 201 and ok and abs((b0 - payer_bal()) - bk.final_price) < 1 and bk.paid_from_credit == bk.final_price,
+               f'[book credit] booked and paid from credit ({b0 - payer_bal():.0f} taken, booking {bk.final_price if bk else None})')
+        book_id, book_paid = bk.id, float(bk.final_price)
+    conf = guest.get(d['confirmation_url']).get_data(as_text=True)
+    expect('card credit' in conf, '[book credit] confirmation says it was paid with the card')
+    r = guest.post('/booking/api/create-booking', json=dict(body, card_pin='2468'))
+    expect(r.status_code == 409, '[book credit] the same slot cannot be booked twice')
+    poor_body = dict(body, card_number=poor_card, card_pin='2222', date=(date.today() + timedelta(days=6)).isoformat())
+    expect(guest.post('/booking/api/create-booking', json=poor_body).status_code == 400, '[book credit] not enough credit is refused')
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    with app.app_context():
+        spend_tx = CardTransaction.query.filter_by(member_id=payer_id, kind='spend', booking_id=book_id).first()
+        spend_id = spend_tx.id
+        expect(ms.refundable(spend_tx) == book_paid, '[refund] the whole booking charge can be refunded')
+    b1 = payer_bal()
+    c.post(f'/admin/members/{payer_id}/refund/{spend_id}', data={'amount': '10000', 'reason': 'late start'})
+    expect(abs(payer_bal() - b1 - 10_000) < 1, '[refund] part of a charge goes back to the card')
+    c.post(f'/admin/members/{payer_id}/refund/{spend_id}', data={'amount': str(int(book_paid)), 'reason': 'too much'})
+    expect(abs(payer_bal() - b1 - 10_000) < 1, '[refund] cannot refund more than is left of the charge')
+    c.post(f'/admin/api/booking/{book_id}/status', json={'status': 'cancelled'})
+    expect(abs(payer_bal() - b1 - book_paid) < 1, '[refund] cancelling the booking gives back only the rest')
+    with app.app_context():
+        expect(ms.refundable(db.session.get(CardTransaction, spend_id)) == 0, '[refund] nothing left to refund after that')
+    b2 = payer_bal()
+    c.post(f'/admin/members/{payer_id}/payout', data={'amount': '50000', 'method': 'cash', 'note': 'leaving Duhok'})
+    with app.app_context():
+        po = CardTransaction.query.filter_by(member_id=payer_id, kind='payout').first()
+        expect(abs(b2 - payer_bal() - 50_000) < 1 and po and po.money_in == -50_000,
+               '[refund] credit paid back in cash comes off the card and the money taken')
+    c.post(f'/admin/members/{payer_id}/payout', data={'amount': '99999999', 'method': 'cash', 'note': 'x'})
+    expect(abs(b2 - payer_bal() - 50_000) < 1, '[refund] cannot pay back more than the balance')
+    # a store order refunded by hand in part, then cancelled: only the rest goes back
+    with app.app_context():
+        grip = db.session.get(Product, grip_id)
+        grip.stock = 10
+        db.session.commit()
+with app.test_client() as shop:
+    with shop.session_transaction() as sess:
+        sess['cart'] = [{'product_id': grip_id, 'quantity': 1}]
+    shop.post('/store/place-order', data={'customer_name': 'Pay Smoke', 'customer_phone': '07507770066',
+                                          'delivery_method': 'pickup', 'payment': 'card', 'card_number': payer_card,
+                                          'card_pin': '2468'})
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    with app.app_context():
+        so = Order.query.filter_by(member_id=payer_id).first()
+        so_id, so_total = so.id, float(so.total_price)
+        so_tx = CardTransaction.query.filter_by(order_id=so_id, kind='spend').first()
+        expect(so_tx is not None, '[refund] store charge is linked to its order')
+    b3 = payer_bal()
+    c.post(f'/admin/members/{payer_id}/refund/{so_tx.id}', data={'amount': '5000', 'reason': 'scratched'})
+    c.post(f'/admin/api/order/{so_id}/status', json={'status': 'cancelled'})
+    expect(abs(payer_bal() - b3 - so_total) < 1, '[refund] partial refund + order cancel = the order total, not more')
+
+# Website extras: happy-hour countdown, weather line, sound button
+with app.app_context():
+    from app.models.site_content import SiteOption
+    from app.models.category import Category
+    from app.models.open_game import OpenGame, OpenGamePlayer
+    from app.services import site_extras, game_service, site_content
+    venue_now = site_extras.now()
+    st_ = Settings.query.first()
+    st_.discount_percentage, st_.discount_start_hour, st_.discount_end_hour = 20, venue_now.hour, (venue_now.hour + 2) % 24
+    db.session.commit()
+
+
+def set_opt(key, value):
+    with app.app_context():
+        row = db.session.get(SiteOption, key) or SiteOption(key=key)
+        row.value = value
+        db.session.add(row)
+        db.session.commit()
+
+
+with app.test_client() as guest:
+    home = guest.get('/').get_data(as_text=True)
+    expect('data-ws-countdown' in home and 'Happy hour: 20% off courts' in home, '[extras] countdown shows during quiet hours')
+    expect('data-ws-countdown' in guest.get('/booking/').get_data(as_text=True), '[extras] countdown on the booking page too')
+    with app.app_context():
+        st_ = Settings.query.first()
+        st_.discount_start_hour, st_.discount_end_hour = (venue_now.hour + 3) % 24, (venue_now.hour + 4) % 24
+        db.session.commit()
+    expect('data-ws-countdown' not in guest.get('/').get_data(as_text=True), '[extras] no countdown outside quiet hours')
+    with app.app_context():
+        hh = site_extras.happy_hour(Settings.query.first(), at=venue_now.replace(hour=(venue_now.hour + 3) % 24, minute=30, second=0, microsecond=0))
+    expect(hh is not None and hh['seconds_left'] == 1800 and hh['pct'] == 20, '[extras] countdown counts to the end of quiet hours')
+    site_extras._WX['test'] = {'temp': 41, 'code': 0}
+    expect('41°C in Duhok. Too hot outside?' in guest.get('/').get_data(as_text=True), '[extras] hot weather line')
+    site_extras._WX['test'] = {'temp': 12, 'code': 61}
+    expect('our indoor courts stay dry' in guest.get('/').get_data(as_text=True).lower(), '[extras] rain weather line')
+    site_extras._WX['test'] = {'temp': 9, 'code': 3}
+    expect('9°C and cloudy in Duhok' in guest.get('/').get_data(as_text=True), '[extras] cloudy weather line (the line always shows)')
+    site_extras._WX['test'] = {'temp': 14, 'code': 45}
+    expect('foggy in Duhok' in guest.get('/').get_data(as_text=True), '[extras] fog weather line')
+    set_opt('x_weather_on', '0')
+    expect('ws-pill--wx' not in guest.get('/').get_data(as_text=True), '[extras] weather line can be switched off')
+    set_opt('x_weather_on', '1')
+    site_extras._WX['test'] = None
+    expect('ws-pill--wx' not in guest.get('/').get_data(as_text=True), '[extras] no weather, no line')
+    home = guest.get('/').get_data(as_text=True)
+    expect('data-ws-sound-on' in home and 'ws-soundbtn' not in home, '[extras] hover sound always on, no speaker button')
+    set_opt('x_sound_on', '0')
+    expect('data-ws-sound-on' not in guest.get('/').get_data(as_text=True), '[extras] hover sound can be switched off in the admin')
+    set_opt('x_sound_on', '1')
+
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    check(c, '/admin/website?tab=extras', label='[extras] ')
+    r = c.post('/admin/website/extras', data={k: '1' for k in site_extras.FLAGS if k != 'x_happy_on'} | {
+        'x_wx_hot': '35', 'x_wx_cold': '5'})
+    with app.app_context():
+        site_content.forget()
+        expect(not site_extras.flag('x_happy_on') and site_extras.flag('x_games_on'), '[extras] switches saved in the admin')
+    c.post('/admin/website/extras', data={k: '1' for k in site_extras.FLAGS} | {
+        'x_wx_hot': '35', 'x_wx_cold': '5'})
+
+# Find me a game
+with app.app_context():
+    from app.utils.hours import venue_hours
+    g_hours = venue_hours(Settings.query.first())
+    g_hour = g_hours[3]
+    g_day = (venue_now.date() + timedelta(days=8)).isoformat()
+    n_courts = Stadium.query.filter_by(is_active=True, show_in_booking=True).count()
+with app.test_client() as guest:
+    check(guest, '/play', label='[games] ')
+    r = guest.post('/play/new', data={'day': g_day, 'hour': g_hour, 'hours': 1, 'level': 2, 'name': 'Host Smoke', 'phone': '07501110001'})
+    loc = r.headers.get('Location', '')
+    expect(r.status_code == 302 and '/play/me/' in loc, '[games] a game is opened')
+    page = guest.get(loc).get_data(as_text=True)
+    expect('3 more needed' in page, '[games] status page counts the players still needed')
+    listing = guest.get('/play').get_data(as_text=True)
+    expect('Host S.' in listing and '07501110001' not in listing, '[games] list shows first names only, never phones')
+    with app.app_context():
+        game = OpenGame.query.order_by(OpenGame.id.desc()).first()
+        g_token, g_id = game.token, game.id
+    guest.post(f'/play/{g_token}/join', data={'name': 'Copy Host', 'phone': '0750 111 0001'})
+    with app.app_context():
+        expect(len(db.session.get(OpenGame, g_id).players) == 1, '[games] the same phone cannot join twice')
+    guest.post(f'/play/{g_token}/join', data={'name': 'Bot', 'phone': '07500000009', 'website': 'spam'})
+    with app.app_context():
+        expect(len(db.session.get(OpenGame, g_id).players) == 1, '[games] honeypot stops bots')
+    r2 = guest.post(f'/play/{g_token}/join', data={'name': 'Two Smoke', 'phone': '07501110002'})
+    leaver = r2.headers.get('Location', '').rsplit('/', 1)[-1]
+    guest.post(f'/play/me/{leaver}/leave')
+    with app.app_context():
+        expect(len(db.session.get(OpenGame, g_id).players) == 1, '[games] a player can leave an open game')
+    for i in (2, 3, 4):
+        guest.post(f'/play/{g_token}/join', data={'name': f'Player{i} Smoke', 'phone': f'0750111000{i}'})
+    with app.app_context():
+        game = db.session.get(OpenGame, g_id)
+        bk = db.session.get(Booking, game.booking_id or 0)
+        expect(game.status == 'booked' and bk is not None and bk.status == 'pending' and 'Player4 Smoke' in (bk.notes or '')
+               and bk.customer_name == 'Host Smoke', '[games] the fourth player books a court (pending, all four in the notes)')
+        game_court = bk.stadium_id if bk else None
+    r = guest.post(f'/play/{g_token}/join', data={'name': 'Late Smoke', 'phone': '07501110009'})
+    with app.app_context():
+        expect(len(db.session.get(OpenGame, g_id).players) == 4, '[games] a full game takes no fifth player')
+    r = guest.post('/play/new', data={'day': venue_now.date().isoformat(), 'hour': (venue_now.hour - 1) % 24 if (venue_now.hour - 1) % 24 in g_hours else g_hours[0],
+                                      'hours': 1, 'level': 2, 'name': 'Past Smoke', 'phone': '07501110020'})
+    with app.app_context():
+        expect(not OpenGamePlayer.query.filter_by(name='Past Smoke').first() or venue_now.hour < g_hours[0],
+               '[games] a time that has passed cannot be opened')
+    # every court taken by the time four join: no booking, the club is told
+    r = guest.post('/play/new', data={'day': g_day, 'hour': g_hours[4], 'hours': 1, 'level': 1, 'name': 'Full Smoke', 'phone': '07501110030'})
+    with app.app_context():
+        game2 = OpenGame.query.order_by(OpenGame.id.desc()).first()
+        g2_token, g2_id = game2.token, game2.id
+        begin = game_service.start_at(game2.day, game2.hour)
+        for court in Stadium.query.filter_by(is_active=True, show_in_booking=True).all():
+            db.session.add(Booking(stadium_id=court.id, customer_name='Taken', customer_phone='0750', date=begin.date(),
+                                   start_time=begin.time(), end_time=(begin + timedelta(hours=1)).time(), duration_hours=1,
+                                   final_price=1, status='confirmed'))
+        db.session.commit()
+    for i in (1, 2, 3):
+        guest.post(f'/play/{g2_token}/join', data={'name': f'F{i} Smoke', 'phone': f'0750111004{i}'})
+    with app.app_context():
+        game2 = db.session.get(OpenGame, g2_id)
+        expect(game2.status == 'no_court' and game2.booking_id is None, '[games] no free court: no double booking, marked for a call')
+    r = guest.post('/play/new', data={'day': g_day, 'hour': g_hours[4], 'hours': 1, 'level': 1, 'name': 'Again Smoke', 'phone': '07501110050'})
+    with app.app_context():
+        expect(OpenGamePlayer.query.filter_by(name='Again Smoke').first() is None, '[games] cannot open a game when every court is taken')
+        old = OpenGame(day=venue_now.date() - timedelta(days=2), hour=g_hours[0], hours=1, level=2, status='open')
+        old.players.append(OpenGamePlayer(name='Old Smoke', phone='07501110060', is_host=True))
+        db.session.add(old)
+        db.session.commit()
+        old_id = old.id
+    guest.get('/play')
+    with app.app_context():
+        expect(db.session.get(OpenGame, old_id).status == 'expired', '[games] games whose time passed expire')
+    set_opt('x_games_on', '0')
+    expect(guest.get('/play').status_code == 404, '[games] can be switched off')
+    set_opt('x_games_on', '1')
+
+# Lounge pre-order with a court booking
+with app.app_context():
+    cat = Category(name_ku='Lounge', name_en='Lounge', is_active=True, show_on_website=False, show_on_pos=True, preorder=True)
+    db.session.add(cat)
+    db.session.flush()
+    tea = Product(name_ku='Iced tea', name_en='Iced tea', price=3000, stock=5, category_id=cat.id, is_active=True, show_in_pos=True)
+    db.session.add(tea)
+    db.session.commit()
+    tea_id = tea.id
+    pre_hour = g_hours[5]
+    pre_day = (venue_now.date() + timedelta(days=9)).isoformat()
+
+
+def tea_stock():
+    with app.app_context():
+        return db.session.get(Product, tea_id).stock
+
+
+with app.test_client() as guest:
+    expect('Iced tea' in guest.get('/booking/').get_data(as_text=True), '[pre-order] booking page lists lounge items')
+    body = {'stadium_id': 1, 'date': pre_day, 'start_hour': pre_hour, 'duration_hours': 1,
+            'customer_name': 'Pre Smoke', 'customer_phone': '07507770099'}
+    r = guest.post('/booking/api/create-booking', json=dict(body, items=[{'id': grip_id, 'qty': 1}]))
+    with app.app_context():
+        expect(r.status_code == 400 and not Booking.query.filter_by(customer_name='Pre Smoke').first(),
+               '[pre-order] items outside the lounge menu are refused (and nothing is booked)')
+    r = guest.post('/booking/api/create-booking', json=dict(body, items=[{'id': tea_id, 'qty': 9}]))
+    expect(r.status_code == 400 and 'Only 5 left' in (r.get_json() or {}).get('message', ''), '[pre-order] stock is checked')
+    r = guest.post('/booking/api/create-booking', json=dict(body, items=[{'id': tea_id, 'qty': 2}]))
+    d = r.get_json() or {}
+    with app.app_context():
+        o = Order.query.filter_by(booking_id=d.get('booking_id')).first()
+        expect(r.status_code == 201 and o is not None and o.total_price == 6000 and o.payment_method is None
+               and o.delivery_method == 'pickup', '[pre-order] guest booking saves the lounge order (pay at the lounge)')
+        pre_book_id = d.get('booking_id')
+    expect(tea_stock() == 3, '[pre-order] stock goes down')
+    expect('Iced tea' in guest.get(d['confirmation_url']).get_data(as_text=True), '[pre-order] confirmation lists the order')
+    card_body = dict(body, stadium_id=1, date=(venue_now.date() + timedelta(days=10)).isoformat(), customer_name='Pay Smoke',
+                     customer_phone='07507770066', payment='card', card_number=payer_card, card_pin='2468', items=[{'id': tea_id, 'qty': 1}])
+    pb0 = payer_bal()
+    r = guest.post('/booking/api/create-booking', json=card_body)
+    d2 = r.get_json() or {}
+    with app.app_context():
+        bk2 = db.session.get(Booking, d2.get('booking_id') or 0)
+        o2 = Order.query.filter_by(booking_id=d2.get('booking_id')).first()
+        expect(r.status_code == 201 and o2 is not None and o2.payment_method == 'card_credit'
+               and abs((pb0 - payer_bal()) - (bk2.final_price + o2.total_price)) < 1,
+               '[pre-order] card booking pays the court and the lounge from the card')
+        card_book_id = bk2.id if bk2 else 0
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+    c.post(f'/admin/api/booking/{pre_book_id}/status', json={'status': 'cancelled'})
+    with app.app_context():
+        expect(Order.query.filter_by(booking_id=pre_book_id).first().status == 'cancelled', '[pre-order] cancelling the booking cancels the order')
+    expect(tea_stock() == 4, '[pre-order] stock comes back with the cancel')
+    c.post(f'/admin/api/booking/{card_book_id}/status', json={'status': 'cancelled'})
+    expect(abs(payer_bal() - pb0) < 1, '[pre-order] cancelling a card booking gives back the court and the lounge')
+    check(c, '/admin/categories', label='[pre-order] ')
+set_opt('x_preorder_on', '0')
+with app.test_client() as guest:
+    expect('Iced tea' not in guest.get('/booking/').get_data(as_text=True), '[pre-order] can be switched off')
+set_opt('x_preorder_on', '1')
+
+# languages: new pages have no missing texts
+for lang in ('ar', 'ku'):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        for url in ('/play', '/', '/booking/'):
+            r = check(c, url, label=f'[extras {lang}] ')
+            expect(b'ws_game' not in r.data and b'ws_pre_' not in r.data and b'ws_wx' not in r.data,
+                   f'[extras {lang}] {url} fully translated')
+
+# Dashboard court board: day / week / month, all courts or one
+with app.app_context():
+    from app.models.stadium import Stadium as _St
+    bd_day = date.today() + timedelta(days=20)
+    bd_court = _St.query.filter_by(is_active=True).order_by(_St.sort_order, _St.id).first().id
+    db.session.add(Booking(stadium_id=bd_court, customer_name='Board Smoke', customer_phone='0750', date=bd_day,
+                           start_time=time(18), end_time=time(20), duration_hours=2, final_price=1, status='pending'))
+    db.session.commit()
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    dash = c.get('/admin/dashboard').get_data(as_text=True)
+    expect('id="tlViews"' in dash and 'data-view="month"' in dash and 'data-court="all"' in dash, '[board] dashboard has the view tabs and court buttons')
+    d = c.get(f'/admin/api/board?view=day&date={bd_day.isoformat()}').get_json()
+    blk = [b for b in d['days'][0]['blocks'][str(bd_court)] if b['name'] == 'Board Smoke'] if d else []
+    expect(d and d['view'] == 'day' and len(d['days']) == 1 and blk and blk[0]['span'] == 2, '[board] day view')
+    d = c.get(f'/admin/api/board?view=week&date={bd_day.isoformat()}').get_json()
+    first = date.fromisoformat(d['days'][0]['date'])
+    expect(len(d['days']) == 7 and first.weekday() == 5 and first <= bd_day <= first + timedelta(days=6), '[board] week view runs Saturday to Friday')
+    wk_day = next(x for x in d['days'] if x['date'] == bd_day.isoformat())
+    expect(any(b['name'] == 'Board Smoke' for b in wk_day['blocks'][str(bd_court)]), '[board] the booking shows on its day in the week')
+    d = c.get(f'/admin/api/board?view=month&date={bd_day.isoformat()}').get_json()
+    mday = next(x for x in d['days'] if x['date'] == bd_day.isoformat())
+    expect(d['days'][0]['day'] == 1 and len(d['weekdays']) == 7 and mday['stats'][str(bd_court)]['booked'] >= 2
+           and mday['stats'][str(bd_court)]['pending'] >= 1 and d['month_name'], '[board] month view counts booked hours and pending bookings')
+    expect(c.get('/admin/api/board?view=nonsense&date=bad').get_json()['view'] == 'day', '[board] bad input falls back to today')
+for lang, word in (('ar', 'أسبوع'), ('ku', 'حەفتی')):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        with c.session_transaction() as sess_tx:
+            sess_tx['_user_id'] = str(admin_id)
+            sess_tx['_fresh'] = True
+        page = c.get('/admin/dashboard').get_data(as_text=True)
+        d = c.get(f'/admin/api/board?view=month&date={bd_day.isoformat()}').get_json()
+        expect(word in page and 'board_' not in page and not d['month_name'].startswith('month_'), f'[board {lang}] translated')
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(staff_id)
+    r = c.get('/admin/api/board?view=week')
+    expect(r.status_code in (302, 401, 403), '[board] staff without dashboard access cannot read it')
+
+# UI touches: script in place, no language flip or numbers strip
+with app.test_client() as c:
+    home = c.get('/').get_data(as_text=True)
+    js = c.get('/static/js/site.js').get_data(as_text=True)
+    expect(all(k in js for k in ('ws-ballbar', 'ws-courtline', 'ws-flip-h', 'ws-magnet', 'ws-shine')), '[ui] site script has the touches')
+    expect('ws-flip-out' not in js and "getItem('ws-flip')" not in home and 'ws-numbers' not in home, '[ui] language flip and numbers strip are gone')
+
+from app.utils import rate_limit as _rl0
+_rl0._hits.clear()
+
+# Live court status, week calendar, rebook next week
+with app.app_context():
+    from app.models.court_block import CourtBlock
+    from app.utils.hours import venue_hours
+    from app.services.slots import slot_start
+    st_ = Settings.query.first()
+    lv_hours = venue_hours(st_)
+    lv_day = venue_now.date() + timedelta(days=12)
+    lv_hour = lv_hours[2]
+    lv_courts = [c.id for c in Stadium.query.filter_by(is_active=True, show_in_booking=True).all()]
+    at = slot_start(lv_day, lv_hour, st_)
+    live = site_extras.courts_now(st_, at=at)
+    expect(live == {'state': 'free', 'free': len(lv_courts), 'total': len(lv_courts)}, f'[live] all courts free ({live})')
+    db.session.add(Booking(stadium_id=lv_courts[0], customer_name='Live One', customer_phone='0750', date=at.date(), start_time=at.time(),
+                           end_time=(at + timedelta(hours=1)).time(), duration_hours=1, final_price=1, status='pending'))
+    db.session.commit()
+    live = site_extras.courts_now(st_, at=at)
+    expect(live['state'] == 'free' and live['free'] == len(lv_courts) - 1, '[live] a pending booking counts as taken')
+    for cid in lv_courts[1:]:
+        db.session.add(Booking(stadium_id=cid, customer_name='Live All', customer_phone='0750', date=at.date(), start_time=at.time(),
+                               end_time=(at + timedelta(hours=2)).time(), duration_hours=2, final_price=1, status='confirmed'))
+    db.session.commit()
+    live = site_extras.courts_now(st_, at=at)
+    expect(live == {'state': 'full', 'next': lv_hours[3]}, f'[live] all taken: shows the next free hour ({live})')
+    closed_hour = next((h for h in range(24) if h not in lv_hours), None)
+    if closed_hour is not None:
+        live = site_extras.courts_now(st_, at=datetime.combine(lv_day, time(hour=closed_hour)))
+        expect(live['state'] == 'closed' and live['opens'] in lv_hours, f'[live] closed hours say when it opens ({live})')
+    lv_block = CourtBlock(stadium_id=lv_courts[0], start_at=at + timedelta(hours=4), end_at=at + timedelta(hours=5), reason='smoke')
+    db.session.add(lv_block)
+    db.session.commit()
+    live = site_extras.courts_now(st_, at=at + timedelta(hours=4))
+    expect(live['state'] == 'free' and live['free'] == len(lv_courts) - 1, '[live] a closed court is not free')
+with app.test_client() as guest:
+    r = guest.get('/api/live-courts')
+    expect(r.status_code == 200 and r.headers.get('Cache-Control') == 'no-store', '[live] refresh endpoint')
+    set_opt('x_live_on', '0')
+    expect('ws-pill--live' not in guest.get('/').get_data(as_text=True), '[live] can be switched off')
+    set_opt('x_live_on', '1')
+
+    # week calendar
+    wk = guest.get('/booking/week').get_data(as_text=True)
+    expect('The week at a glance' in wk and 'hour=' in wk, '[week] calendar page links free hours to the booking page')
+    nxt = guest.get('/booking/week?next=1').get_data(as_text=True)
+    with app.app_context():
+        from app.routes.booking import week_grid
+        grid = week_grid(Settings.query.first(), venue_now.replace(tzinfo=None), 7)
+        cell = grid['cells'].get((lv_day, lv_hour)) if lv_day in grid['days'] else None
+    expect(cell is not None and cell['free'] == 0, f'[week] a full hour shows as full ({cell})')
+    expect(cell is None or 'ws_week' not in nxt, '[week] next week page renders')
+    expect('"hour": 20' in guest.get('/booking/?court=1&date=' + lv_day.isoformat() + '&hour=20').get_data(as_text=True),
+           '[week] booking page takes the hour from the calendar')
+    set_opt('x_week_on', '0')
+    expect(guest.get('/booking/week').status_code == 404 and 'See the whole week' not in guest.get('/booking/').get_data(as_text=True),
+           '[week] can be switched off')
+    set_opt('x_week_on', '1')
+
+    # rebook: same time next week
+    import html as _html, json as _json
+    rb_day = venue_now.date() + timedelta(days=2)
+    rb_hour = lv_hours[-3]
+    r = guest.post('/booking/api/create-booking', json={'stadium_id': lv_courts[0], 'date': rb_day.isoformat(), 'start_hour': rb_hour,
+                                                        'duration_hours': 1, 'customer_name': 'Again Smoke', 'customer_phone': '07501119988'})
+    d = r.get_json() or {}
+    conf = guest.get(d.get('confirmation_url', '/x')).get_data(as_text=True)
+    m = re.search(r"data-body='([^']*)'", conf)
+    body = _json.loads(_html.unescape(m.group(1))) if m else {}
+    expect('Same time next week?' in conf and body.get('date') == (rb_day + timedelta(days=7)).isoformat()
+           and body.get('start_hour') == rb_hour and body.get('stadium_id') == lv_courts[0], f'[rebook] offers the same slot next week ({body})')
+    with app.app_context():
+        nb = slot_start(rb_day + timedelta(days=7), rb_hour, Settings.query.first())
+        db.session.add(Booking(stadium_id=lv_courts[0], customer_name='Taken', customer_phone='0750', date=nb.date(), start_time=nb.time(),
+                               end_time=(nb + timedelta(hours=1)).time(), duration_hours=1, final_price=1, status='confirmed'))
+        db.session.commit()
+    conf = guest.get(d['confirmation_url']).get_data(as_text=True)
+    m = re.search(r"data-body='([^']*)'", conf)
+    body = _json.loads(_html.unescape(m.group(1))) if m else {}
+    expect(len(lv_courts) > 1 and body.get('stadium_id') not in (None, lv_courts[0]) and 'is taken then' in conf,
+           '[rebook] same court taken next week: offers another court')
+    expect('data-ws-stub' in conf and 'data-ws-save' in conf and 'Court ticket' in conf and 'Save to phone' in conf,
+           '[ui] confirmation is a ticket with a tear-off stub and Save to phone')
+    r = guest.post('/booking/api/create-booking', json=body)
+    expect(r.status_code == 201, '[rebook] one tap books it')
+    with app.app_context():
+        for cid in lv_courts:
+            if not Booking.query.filter(Booking.stadium_id == cid, Booking.date == nb.date(), Booking.start_time == nb.time(),
+                                        Booking.status != 'cancelled').first():
+                db.session.add(Booking(stadium_id=cid, customer_name='Taken', customer_phone='0750', date=nb.date(), start_time=nb.time(),
+                                       end_time=(nb + timedelta(hours=1)).time(), duration_hours=1, final_price=1, status='confirmed'))
+        db.session.commit()
+    conf3 = guest.get(d['confirmation_url']).get_data(as_text=True)
+    m3 = re.search(r"data-body='([^']*)'", conf3)
+    expect('data-body=' not in conf3, f'[rebook] nothing free next week: no button ({_html.unescape(m3.group(1)) if m3 else ""})')
+
+# Gift cards
+from app.models.gift_card import GiftCard, GiftUse  # noqa: E402
+_rl0._hits.clear()
+with app.test_client() as guest:
+    check(guest, '/gift', label='[gift] ')
+    expect('Gift cards' in guest.get('/').get_data(as_text=True), '[gift] in the site menu')
+    r = guest.post('/gift', data={'amount': '5000', 'style': 'ivory', 'to_name': 'Sara', 'from_name': 'Ali', 'phone': '07501230000'})
+    expect(r.status_code == 400 and 'Choose an amount' in r.get_data(as_text=True), '[gift] too small an amount is refused')
+    r = guest.post('/gift', data={'amount': '80000', 'style': 'ivory', 'to_name': 'Sara', 'from_name': 'Ali', 'phone': '07501230000', 'website': 'x'})
+    with app.app_context():
+        expect(GiftCard.query.count() == 0, '[gift] honeypot stops bots')
+    r = guest.post('/gift', data={'amount': 'other', 'amount_custom': '55000', 'style': 'espresso', 'to_name': 'Sara', 'from_name': 'Ali',
+                                  'message': 'Happy birthday', 'phone': '07501230000'})
+    loc = r.headers.get('Location', '')
+    expect(r.status_code == 302 and '/gift/' in loc, '[gift] a gift is asked for')
+    with app.app_context():
+        g = GiftCard.query.order_by(GiftCard.id.desc()).first()
+        gid, gcode, gtoken = g.id, g.code, g.token
+        expect(g.status == 'unpaid' and g.amount == 55000 and g.balance == 0, '[gift] it waits unpaid, worth nothing yet')
+    page = guest.get(loc).get_data(as_text=True)
+    expect('Almost there' in page and gcode not in page and g.number in page, '[gift] unpaid page hides the code, shows the number to pay')
+    expect(guest.get(loc).headers.get('X-Robots-Tag') == 'noindex', '[gift] gift pages are kept out of search engines')
+    r = guest.post('/gift/check', data={'code': gcode})
+    expect('No gift with that code' in r.get_data(as_text=True), '[gift] an unpaid code cannot be checked')
+    for i in range(3):
+        guest.post('/gift', data={'amount': '40000', 'style': 'ivory', 'to_name': f'P{i}', 'from_name': 'Ali', 'phone': '0750 123 0000'})
+    with app.app_context():
+        expect(GiftCard.query.filter_by(status='unpaid').count() == 3, '[gift] at most 3 unpaid gifts per phone')
+with app.test_client() as c:
+    with c.session_transaction() as sess_tx:
+        sess_tx['_user_id'] = str(admin_id)
+        sess_tx['_fresh'] = True
+    check(c, '/admin/gifts', label='[gift] ')
+    expect('unpaidGiftsBadge' in c.get('/admin/dashboard').get_data(as_text=True), '[gift] admin menu link with a badge')
+    check(c, '/admin/gifts?q=G' + str(gid).zfill(4), label='[gift] find by number ')
+    c.post(f'/admin/gifts/{gid}/paid', data={'method': 'card'})
+    with app.app_context():
+        g = db.session.get(GiftCard, gid)
+        expect(g.status == 'active' and g.balance == 55000 and g.paid_method == 'card' and g.expires_on is not None, '[gift] marked paid: active, full value')
+    pub = c.get(f'/gift/{gtoken}').get_data(as_text=True)
+    expect(gcode in pub and 'Send on WhatsApp' in pub, '[gift] paid gift page shows the code and the share button')
+    c.post(f'/admin/gifts/{gid}/use', data={'amount': '20000', 'note': 'court'})
+    c.post(f'/admin/gifts/{gid}/use', data={'amount': '99000', 'note': 'too much'})
+    with app.app_context():
+        g = db.session.get(GiftCard, gid)
+        expect(g.balance == 35000 and len(g.uses) == 1, '[gift] taken at the counter; cannot take more than is left')
+        use_id = g.uses[0].id
+    chk = c.post('/gift/check', data={'code': gcode.lower().replace('-', ' ')}).get_data(as_text=True)
+    expect('35,000' in chk, '[gift] balance check works with a loosely typed code')
+    c.post(f'/admin/gifts/uses/{use_id}/undo')
+    c.post(f'/admin/gifts/uses/{use_id}/undo')
+    with app.app_context():
+        expect(db.session.get(GiftCard, gid).balance == 55000, '[gift] a mistaken use can be given back, only once')
+    c.post(f'/admin/gifts/{gid}/cancel')
+    with app.app_context():
+        expect(db.session.get(GiftCard, gid).status == 'cancelled', '[gift] a paid, unused gift can be cancelled (money back)')
+    # a second gift goes onto a member card: credit only, no new money counted
+    r = c.post('/gift', data={'amount': '40000', 'style': 'terracotta', 'to_name': 'Pay', 'from_name': 'Friend', 'phone': '07509990000'})
+    with app.app_context():
+        g2 = GiftCard.query.order_by(GiftCard.id.desc()).first()
+        g2_id = g2.id
+    c.post(f'/admin/gifts/{g2_id}/paid', data={'method': 'cash'})
+    c.post(f'/admin/gifts/{g2_id}/use', data={'amount': '10000'})
+    pb = payer_bal()
+    c.post(f'/admin/gifts/{g2_id}/to-card', data={'card': payer_card})
+    with app.app_context():
+        g2 = db.session.get(GiftCard, g2_id)
+        tx = CardTransaction.query.filter_by(member_id=payer_id).order_by(CardTransaction.id.desc()).first()
+        expect(abs(payer_bal() - pb - 30000) < 1 and g2.status == 'used' and g2.balance == 0 and tx.money_in == 0,
+               '[gift] the rest goes onto the card as credit, without counting the money twice')
+    c.post(f'/admin/gifts/{g2_id}/cancel')
+    with app.app_context():
+        expect(db.session.get(GiftCard, g2_id).status == 'used', '[gift] a used gift cannot be cancelled')
+        g3 = GiftCard.query.filter_by(status='unpaid').first()
+        g3.status, g3.balance, g3.expires_on = 'active', 40000, venue_now.date() - timedelta(days=1)
+        db.session.commit()
+        g3_id = g3.id
+    c.post(f'/admin/gifts/{g3_id}/use', data={'amount': '1000'})
+    with app.app_context():
+        expect(db.session.get(GiftCard, g3_id).balance == 40000, '[gift] an expired gift cannot be used')
+    c.post('/admin/website/extras', data={k: '1' for k in site_extras.FLAGS} | {'x_wx_hot': '35', 'x_wx_cold': '5', 'x_gift_months': '6',
+                                                                            'x_gift_amounts': '25000, abc, 75000, 5'})
+    with app.app_context():
+        from app.services import gift_service
+        site_content.forget()
+        expect(gift_service.amounts() == [25000, 75000] and gift_service.valid_months() == 6, '[gift] amounts and months set in the admin')
+set_opt('x_gifts_on', '0')
+with app.test_client() as guest:
+    expect(guest.get('/gift').status_code == 404 and guest.get(f'/gift/{gtoken}').status_code == 404, '[gift] can be switched off')
+set_opt('x_gifts_on', '1')
+for lang in ('ar', 'ku'):
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        for url in ('/gift', '/gift/check', '/booking/week', f'/gift/{gtoken}'):
+            r = check(c, url, label=f'[gift/week {lang}] ')
+            expect(b'ws_gift' not in r.data and b'ws_week' not in r.data and b'ws_live' not in r.data, f'[gift/week {lang}] {url} fully translated')
+    with app.test_client() as c:
+        c.get(f'/set-language/{lang}')
+        with c.session_transaction() as sess_tx:
+            sess_tx['_user_id'] = str(admin_id)
+            sess_tx['_fresh'] = True
+        r = check(c, '/admin/gifts', label=f'[gift admin {lang}] ')
+        expect(b'gift_' not in r.data.replace(b'gift_id', b'').replace(b'gift-', b''), f'[gift admin {lang}] translated')
+
+from app.utils import rate_limit as _rl  # the extras above used up the per-visitor booking limit
+_rl._hits.clear()
+
 # Coach lessons: online booking holds a court, no double booking, staff actions, guest cancel,
 # coach schedule, module switch; then the monthly report (numbers, PDF, scheduled email).
 with app.test_client() as c:

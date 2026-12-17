@@ -1,0 +1,33 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_gift_check') }}{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_gift_label') }}</span>
+    <h1 class="ws-display ws-h2">{{ t('ws_gift_check_title') }}</h1>
+  </header>
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap" style="max-width: 620px">
+      <form method="post" class="gc-check">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="bk-field"><label for="gCode">{{ t('ws_gift_code') }}</label>
+          <input id="gCode" name="code" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="GIFT-XXXX-XXXX" required maxlength="20" value="{{ request.form.get('code', '') }}"></div>
+        <button class="ws-btn" type="submit" style="margin-top: 14px">{{ t('ws_gift_check_go') }}</button>
+      </form>
+      {% if asked %}
+      <div class="pub-card gm-note" style="margin-top: 24px">
+        {% if not gift or gift.status == 'unpaid' %}<p>{{ t('ws_gift_check_none') }}</p>
+        {% elif gift.status == 'cancelled' %}<p>{{ t('ws_gift_st_cancelled') }}</p>
+        {% elif gift.status == 'used' %}<p>{{ t('ws_gift_st_used') }}</p>
+        {% elif gift.is_expired(today) %}<p>{{ t('ws_gift_st_expired') }}</p>
+        {% else %}
+          <p class="gc-left"><span>{{ t('ws_gift_left') }}</span> <strong class="ws-num" dir="ltr">{{ (gift.balance|int)|iqd }}</strong></p>
+          {% if gift.expires_on %}<p class="bk-note">{{ t('ws_gift_valid').replace('{date}', gift.expires_on.strftime('%d/%m/%Y')) }}</p>{% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}

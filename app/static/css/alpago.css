@@ -316,3 +316,16 @@ img { max-width: 100%; }
 }
 .alp-skip-link:focus { top: 12px; color: var(--alp-ivory); }
 .alp-divider { height: 1px; background: var(--alp-sand); border: 0; margin: var(--alp-s5) 0; }
+
+/* Rank ladder progress (Silver -> Gold -> Platinum): admin member page, POS card, member's card page */
+.alp-rank { display: grid; gap: 8px; }
+.alp-rank__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.alp-rank__tier { font-family: var(--alp-font-display); font-size: 22px; color: var(--alp-espresso); }
+.alp-rank__bar { height: 6px; background: var(--alp-sand-soft); border-radius: var(--alp-radius-pill); overflow: hidden; }
+.alp-rank__bar span { display: block; height: 100%; background: var(--alp-kummel); border-radius: inherit; }
+.alp-rank__note { margin: 0; font-size: 13px; color: var(--alp-taupe-text); }
+
+/* Member perks list on the card page */
+.alp-perks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.alp-perks li { position: relative; padding-inline-start: 22px; }
+.alp-perks li::before { content: ''; position: absolute; inset-inline-start: 4px; top: .55em; width: 7px; height: 7px; border-radius: 50%; background: var(--alp-kummel); }

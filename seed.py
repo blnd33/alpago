@@ -81,6 +81,24 @@ def run_seed():
                              status=Coach.STATUS_COMING_SOON, is_active=True))
         created.append('1 placeholder coach')
 
+    # Membership rank ladder. Only when no ladder is set up yet (no card type with a rank-up amount),
+    # so a renamed or edited tier is never put back by a later deploy.
+    from app.models.membership import MembershipPlan
+    if not MembershipPlan.query.filter(MembershipPlan.min_deposit > 0).first():
+        tiers = (
+            # name, style, rank-up amount, court %, lounge %, description, book-ahead days, free hours/month, perks
+            ('Silver', 'silver', 0, 5, 5, 'Every member starts here: member prices on courts and the lounge.', 0, 0, None),
+            ('Gold', 'gold', 1_000_000, 10, 10, None, 21, 0, 'Free racket rental'),
+            ('Platinum', 'platinum', 4_000_000, 15, 15, None, 30, 1, 'Free racket rental\nPriority on the waitlist'),
+        )
+        for order, (name, style, min_dep, court, lounge, desc, ahead, hours, perks) in enumerate(tiers, start=1):
+            if not MembershipPlan.query.filter_by(name=name).first():
+                db.session.add(MembershipPlan(name=name, style=style, min_deposit=min_dep, court_discount=court,
+                                              lounge_discount=lounge, description=desc, price=0, validity_days=None,
+                                              included_credit=0, sort_order=order, is_active=True,
+                                              book_ahead_days=ahead, monthly_free_hours=hours, perks=perks))
+        created.append('Silver, Gold and Platinum cards')
+
     db.session.commit()
     print('Seed complete:', ', '.join(created) if created else 'nothing to add')
 

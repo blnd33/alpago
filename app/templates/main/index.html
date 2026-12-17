@@ -1,5 +1,6 @@
 {% extends 'public/base.html' %}
 {% from 'partials/site_media.html' import media with context %}
+{% from 'partials/xicons.html' import xicon %}
 {% set ws_hero = true %}
 {% block title %}{{ t('ws_hero_title') }}{% endblock %}
 {% block splash %}{% include 'partials/splash.html' %}{% endblock %}
@@ -28,6 +29,17 @@
     {{ media('hero', t('ws_hero_alt'), eager=True) }}
     {% endif %}
     <div class="ws-hero__inner">
+      {% if happy or wx or live %}
+      {#- Live line: the quiet-hours countdown (venue time, counted down in the browser) and Duhok weather. -#}
+      <div class="ws-live">
+        {% include 'partials/live_courts.html' %}
+        {% if happy %}{% include 'partials/happy_hour.html' %}{% endif %}
+        {% if wx %}
+        <span class="ws-pill ws-pill--wx">{{ xicon({'ws_wx_rain': 'rain', 'ws_wx_hot': 'hot', 'ws_wx_cold': 'cold', 'ws_wx_cloudy': 'cloud', 'ws_wx_fog': 'cloud'}.get(wx[0], 'sun')) }}
+          <span>{{ t(wx[0]).replace('{temp}', wx[1] ~ '°C') }}</span></span>
+        {% endif %}
+      </div>
+      {% endif %}
       <span class="ws-label">{{ t('ws_hero_label') }}</span>
       <h1 class="ws-display ws-h1" id="heroTitle">{{ t('ws_hero_title') }}</h1>
       <p class="ws-lead">{{ t('ws_hero_lead') }}</p>

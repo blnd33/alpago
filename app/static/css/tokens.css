@@ -7,7 +7,8 @@
   --alp-ivory:    #F7F3EC;  /* main background */
   --alp-cream:    #EFE8DC;  /* sections, cards */
   --alp-sand:     #D9CBB3;  /* borders, dividers, subtle fills */
-  --alp-kummel:   #B59D7A;  /* signature warm camel accent */
+  --alp-kummel:   #B4532F;  /* signature accent: terracotta (same as the website) */
+  --alp-kummel-light: #DE9473;  /* terracotta lightened for small text and marks on espresso */
   --alp-taupe:    #8A7A69;  /* secondary text, icons */
   --alp-espresso: #3A2E25;  /* headings, dark sections, sidebar, footer */
   --alp-ink:      #1B1A18;  /* body text */

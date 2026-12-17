@@ -131,5 +131,24 @@ def start_scheduler(app):
         misfire_grace_time=1800,
         coalesce=True,
     )
+    scheduler.add_job(
+        func=_monthly_perks,
+        args=[app],
+        trigger='cron',
+        minute=17,                    # hourly; each member gets their card's monthly perks once a month
+        id='monthly_perks',
+        replace_existing=True,
+        misfire_grace_time=1800,
+        coalesce=True,
+    )
     scheduler.start()
     return scheduler
+
+
+def _monthly_perks(app):
+    with app.app_context():
+        try:
+            from app.services.membership_service import grant_monthly_perks_all
+            grant_monthly_perks_all()
+        except Exception as e:
+            print(f'Monthly perks error: {e}')

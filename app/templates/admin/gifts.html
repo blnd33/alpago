@@ -1,0 +1,108 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('gift_cards') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_sales') }}</span>
+    <h1>{{ t('gift_cards') }}</h1>
+    <p>{{ t('gift_intro') }}</p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('gift.gift_new') }}" target="_blank" rel="noopener"><i class="icon-arrow-up-right"></i> /gift</a>
+</header>
+
+<div class="row g-3 my-3">
+  <div class="col-sm-4"><div class="card card-body"><span class="alp-label">{{ t('gift_sold_month') }}</span><strong class="fs-4 alp-num">{{ sold|iqd }}</strong></div></div>
+  <div class="col-sm-4"><div class="card card-body"><span class="alp-label">{{ t('gift_open_value') }}</span><strong class="fs-4 alp-num">{{ open_value|iqd }}</strong></div></div>
+  <div class="col-sm-4"><div class="card card-body"><span class="alp-label">{{ t('gift_unpaid') }}</span><strong class="fs-4 alp-num">{{ counts.get('unpaid', 0) }}</strong></div></div>
+</div>
+
+<form class="d-flex flex-wrap gap-2 align-items-center mb-3" method="get">
+  <input class="form-control form-control-sm" style="max-width: 280px" name="q" value="{{ q }}" placeholder="{{ t('gift_find') }}" aria-label="{{ t('gift_find') }}" autofocus>
+  <input type="hidden" name="status" value="{{ status or '' }}">
+  <button class="btn btn-sm btn-primary" type="submit"><i class="icon-search"></i></button>
+  <span class="ms-2"></span>
+  <a class="btn btn-sm {{ 'btn-primary' if not status else 'btn-outline-secondary' }}" href="{{ url_for('admin.gifts', q=q or None) }}">{{ t('card_status_all') }}</a>
+  {% for st in statuses %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == st else 'btn-outline-secondary' }}" href="{{ url_for('admin.gifts', status=st, q=q or None) }}">{{ t('gift_' ~ st) }} <span class="alp-num">{{ counts.get(st, 0) }}</span></a>
+  {% endfor %}
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <tbody>
+      {% for g in rows %}
+        {% set expired = g.status == 'active' and g.is_expired(today) %}
+        <tr id="gift-{{ g.id }}">
+          <td style="min-width: 220px">
+            <strong class="alp-num">{{ g.number }}</strong>
+            {% if g.status != 'unpaid' %} · <span class="alp-num" dir="ltr">{{ g.code }}</span>{% endif %}
+            <div>{{ g.from_name }} → {{ g.to_name }}</div>
+            <div class="small alp-muted"><bdi>{{ g.buyer_phone }}</bdi> · {{ g.created_at.strftime('%d %b %Y') if g.created_at }}</div>
+          </td>
+          <td>
+            <span class="alp-pill {{ 'alp-pill--warning' if g.status == 'unpaid' else 'alp-pill--success' if g.status == 'active' and not expired else '' }}">
+              {{ t('gift_expired') if expired else t('gift_' ~ g.status) }}</span>
+            {% if g.expires_on and g.status == 'active' %}<div class="small alp-muted">{{ t('gift_until') }} {{ g.expires_on.strftime('%d/%m/%Y') }}</div>{% endif %}
+          </td>
+          <td class="text-end alp-num text-nowrap">
+            {% if g.status == 'active' or g.status == 'used' %}<strong>{{ (g.balance|int)|iqd }}</strong><div class="small alp-muted">/ {{ (g.amount|int)|iqd }}</div>
+            {% else %}{{ (g.amount|int)|iqd }}{% endif %}
+          </td>
+          <td style="min-width: 300px">
+            {% if g.status == 'unpaid' %}
+            <form method="post" action="{{ url_for('admin.gift_paid', gift_id=g.id) }}" class="d-flex gap-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+              <select name="method" class="form-select form-select-sm" style="max-width: 110px"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select>
+              <button class="btn btn-sm btn-primary text-nowrap" type="submit">{{ t('gift_mark_paid') }}</button>
+            </form>
+            {% elif g.status == 'active' and not expired %}
+            <form method="post" action="{{ url_for('admin.gift_use', gift_id=g.id) }}" class="d-flex gap-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+              <input class="form-control form-control-sm alp-num" name="amount" type="number" min="1" max="{{ g.balance|int }}" step="1" required placeholder="IQD" style="max-width: 110px">
+              <input class="form-control form-control-sm" name="note" maxlength="200" placeholder="{{ t('gift_use_note_ph') }}">
+              <button class="btn btn-sm btn-primary" type="submit">{{ t('gift_use') }}</button>
+            </form>
+            {% if modules.members %}
+            <form method="post" action="{{ url_for('admin.gift_to_card', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+              <input class="form-control form-control-sm alp-num" name="card" required placeholder="{{ t('gift_card_ph') }}" style="max-width: 160px">
+              <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit">{{ t('gift_to_card') }}</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            {% if g.uses %}
+            <details class="mt-2"><summary class="small">{{ t('gift_history') }} ({{ g.uses|length }})</summary>
+              <ul class="list-unstyled small mb-0 mt-1">
+              {% for u in g.uses %}
+                <li class="d-flex justify-content-between gap-2">
+                  <span>{{ u.created_at.strftime('%d %b %H:%M') if u.created_at }} · <span class="alp-num">{{ '−' if u.amount > 0 else '+' }}{{ (u.amount|abs|int)|iqd }}</span> {{ u.note or '' }}{% if u.user %} · {{ u.user.username }}{% endif %}</span>
+                  {% if u.kind == 'counter' and u.amount > 0 %}
+                  <form method="post" action="{{ url_for('admin.gift_use_undo', use_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+                    <button class="btn btn-link btn-sm p-0" type="submit">{{ t('gift_undo') }}</button></form>
+                  {% endif %}
+                </li>
+              {% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-link" href="{{ url_for('gift.gift_page', token=g.token) }}" target="_blank" rel="noopener">{{ t('gift_page') }}</a>
+            {% if g.status == 'unpaid' or (g.status == 'active' and g.balance >= g.amount) %}
+            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-inline" onsubmit="return confirm({{ t('gift_cancel_confirm')|tojson|forceescape }})">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+              <button class="btn btn-sm btn-link text-danger" type="submit">{{ t('gift_cancel') }}</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5"><div class="alp-empty"><i class="icon-gift"></i>{{ t('gift_none') }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

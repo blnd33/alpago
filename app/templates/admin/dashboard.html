@@ -52,18 +52,32 @@
   {% endif %}
 </section>
 
-<!-- Today's courts: read-only timeline -->
+<!-- Court board: day / week / month, all courts or one -->
 <div class="alp-section-title">
   <div>
     <h2>{{ t('court_timeline') }}</h2>
     <p class="alp-muted mb-0 small">{{ t('timeline_hint') }}</p>
   </div>
   <div class="d-flex align-items-center gap-2">
-    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="-1" aria-label="Previous day"><i class="icon-chevron-left"></i></button>
-    <input type="date" class="form-control form-control-sm" id="tlDate" value="{{ timeline.day.isoformat() }}" style="width:auto" aria-label="Day">
-    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="1" aria-label="Next day"><i class="icon-chevron-right"></i></button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="-1" aria-label="{{ t('board_prev') }}"><i class="icon-chevron-left"></i></button>
+    <input type="date" class="form-control form-control-sm" id="tlDate" value="{{ timeline.day.isoformat() }}" style="width:auto" aria-label="{{ t('board_day') }}">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="1" aria-label="{{ t('board_next') }}"><i class="icon-chevron-right"></i></button>
+    <button class="btn btn-sm btn-link" type="button" id="tlToday">{{ t('board_today') }}</button>
   </div>
 </div>
+
+<div class="alp-board-bar">
+  <div class="alp-seg" role="tablist" aria-label="{{ t('board_view') }}" id="tlViews">
+    <button type="button" role="tab" data-view="day" aria-selected="true">{{ t('board_day') }}</button>
+    <button type="button" role="tab" data-view="week" aria-selected="false">{{ t('board_week') }}</button>
+    <button type="button" role="tab" data-view="month" aria-selected="false">{{ t('board_month') }}</button>
+  </div>
+  <div class="alp-courtpick" role="group" aria-label="{{ t('board_court') }}" id="tlCourts">
+    <button type="button" data-court="all" aria-pressed="true">{{ t('board_all_courts') }}</button>
+    {% for court in timeline.courts %}<button type="button" data-court="{{ court.id }}" aria-pressed="false">{{ court.name }}</button>{% endfor %}
+  </div>
+</div>
+<p class="alp-board-title" id="tlTitle" aria-live="polite"></p>
 
 <div class="alp-timeline" id="timeline" aria-live="polite">
   {% if timeline.courts %}
@@ -92,7 +106,7 @@
       {% if current_user.has_perm('can_manage_stadiums') %}<a href="{{ url_for('admin.manage_stadiums') }}">{{ t('dash_add_court') }} →</a>{% endif %}</div>
   {% endif %}
 </div>
-<div class="alp-timeline__legend">
+<div class="alp-timeline__legend" id="tlLegend">
   <span><i></i>{{ t('confirmed') }}</span>
   <span><i class="is-pending"></i>{{ t('pending') }}</span>
   <span><i class="is-closed"></i>{{ t('closed') }}</span>
@@ -221,39 +235,113 @@
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
   var STATUS = {{ {'pending': t('pending'), 'confirmed': t('confirmed'), 'completed': t('completed'), 'cancelled': t('cancelled'), 'closed': t('closed')}|tojson }};
 
-  // ---- Timeline (date navigation + periodic refresh) ----
-  var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate');
+  // ---- Court board: Day / Week / Month tabs, all courts or one court, date navigation, refresh ----
+  var tl = document.getElementById('timeline'), dateInput = document.getElementById('tlDate'), titleEl = document.getElementById('tlTitle');
   var hourFmt = function (h) { return Alp.hour(h, true); };
-  function renderTimeline(d) {
-    if (!d.courts.length) return;
-    var cols = d.hours.length, html = '<div class="alp-timeline__grid" style="--cols:' + cols + '"><div class="alp-timeline__corner"></div>';
-    d.hours.forEach(function (h, i) { html += '<div class="alp-timeline__hour' + (i === d.now_index ? ' is-now' : '') + '">' + hourFmt(h) + '</div>'; });
-    d.courts.forEach(function (c, ci) {
-      var row = ci + 2;
-      html += '<div class="alp-timeline__court" style="grid-row:' + row + ';grid-column:1">' + esc(c.name) + '</div>';
-      for (var i = 0; i < cols; i++) html += '<div class="alp-timeline__cell' + (i === d.now_index ? ' is-now' : '') + '" style="grid-row:' + row + ';grid-column:' + (i + 2) + '"></div>';
-      c.blocks.forEach(function (b) {
-        html += '<a class="alp-timeline__block is-' + b.status + '" href="' + esc(b.url) + '" style="grid-row:' + row +
-          ';grid-column:' + (b.start + 2) + ' / span ' + b.span + '" title="' + esc(b.name + ' · ' + b.label + ' · ' + (STATUS[b.status] || b.status)) +
-          '"><strong>' + esc(b.name) + '</strong><span>' + esc(b.label) + '</span></a>';
+  var BT = {{ {'booked': t('board_hours_booked'), 'bookings': t('board_bookings'), 'one': t('board_booking_one'), 'open': t('board_open_day')}|tojson }};
+  var board = { view: 'day', court: 'all' };
+  try { var saved = JSON.parse(localStorage.getItem('alp-board') || '{}'); if (saved.view) board.view = saved.view; if (saved.court) board.court = saved.court; } catch (e) {}
+  if (board.court !== 'all' && !document.querySelector('#tlCourts [data-court="' + board.court + '"]')) board.court = 'all';
+  function remember() { try { localStorage.setItem('alp-board', JSON.stringify(board)); } catch (e) {} }
+  function pickedCourts(d) { return d.courts.filter(function (c) { return board.court === 'all' || String(c.id) === String(board.court); }); }
+  function block(b, row) {
+    return '<a class="alp-timeline__block is-' + b.status + '" href="' + esc(b.url) + '" style="grid-row:' + row +
+      ';grid-column:' + (b.start + 2) + ' / span ' + b.span + '" title="' + esc(b.name + ' · ' + b.label + ' · ' + (STATUS[b.status] || b.status)) +
+      '"><strong>' + esc(b.name) + '</strong><span>' + esc(b.label) + '</span></a>';
+  }
+  function dayLabel(day) { return esc(day.weekday) + ' <b class="alp-num">' + day.day + '/' + day.month + '</b>'; }
+  // Day and week share one grid: hours across, one row per court (day) or per day and court (week)
+  function renderGrid(d) {
+    var courts = pickedCourts(d), cols = d.hours.length, week = d.view === 'week';
+    var html = '<div class="alp-timeline__grid' + (week ? ' is-week' : '') + '" style="--cols:' + cols + '"><div class="alp-timeline__corner"></div>';
+    var nowIdx = d.days.reduce(function (n, day) { return day.now_index != null ? day.now_index : n; }, null);
+    d.hours.forEach(function (h, i) { html += '<div class="alp-timeline__hour' + (i === nowIdx && !week ? ' is-now' : '') + '">' + hourFmt(h) + '</div>'; });
+    var row = 2;
+    d.days.forEach(function (day) {
+      courts.forEach(function (c, ci) {
+        var first = week && ci === 0, cls = 'alp-timeline__court' + (week ? ' is-week' : '') + (first ? ' is-first' : '') + (day.today ? ' is-today' : '');
+        var name = week ? (ci === 0 ? '<span class="alp-timeline__day">' + dayLabel(day) + '</span>' : '') + (courts.length > 1 ? '<small>' + esc(c.name) + '</small>' : '')
+                        : esc(c.name) + '<small>' + esc(c.type) + '</small>';
+        html += '<div class="' + cls + '" style="grid-row:' + row + ';grid-column:1">' + name + '</div>';
+        for (var i = 0; i < cols; i++) html += '<div class="alp-timeline__cell' + (i === day.now_index ? ' is-now' : '') + (first ? ' is-first' : '') + '" style="grid-row:' + row + ';grid-column:' + (i + 2) + '"></div>';
+        (day.blocks[c.id] || []).forEach(function (b) { html += block(b, row); });
+        row++;
       });
     });
     tl.innerHTML = html + '</div>';
   }
-  function loadTimeline(silent) {
-    if (!silent) tl.innerHTML = '<div style="padding:18px 20px"><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span></div>';
-    fetch('{{ url_for('admin.timeline_api') }}?date=' + encodeURIComponent(dateInput.value), { alpSilent: !!silent })
-      .then(function (r) { return r.json(); }).then(function (d) { if (d.success) renderTimeline(d); });
+  // Month: a calendar, each day shows how full the chosen court(s) are; click a day to open it
+  function renderMonth(d) {
+    var courts = pickedCourts(d), html = '<div class="alp-month">';
+    d.weekdays.forEach(function (w) { html += '<div class="alp-month__wd">' + esc(w) + '</div>'; });
+    for (var k = 0; k < d.lead; k++) html += '<div class="alp-month__pad"></div>';
+    d.days.forEach(function (day) {
+      var booked = 0, closed = 0, n = 0, pend = 0;
+      courts.forEach(function (c) { var s = day.stats[c.id]; if (!s) return; booked += s.booked; closed += s.closed; n += s.confirmed + s.pending; pend += s.pending; });
+      var cap = Math.max(1, day.open_hours * courts.length - closed), pct = Math.min(100, Math.round(booked / cap * 100));
+      html += '<button type="button" class="alp-month__day' + (day.today ? ' is-today' : '') + (day.date === dateInput.value ? ' is-picked' : '') + '" data-open-day="' + day.date + '"' +
+        ' title="' + esc(BT.open) + '"><span class="alp-month__num">' + day.day + '</span>' +
+        (n ? '<span class="alp-month__n">' + esc(n === 1 ? BT.one : BT.bookings.replace('{n}', n)) + (pend ? ' <i class="alp-month__pend">' + pend + '</i>' : '') + '</span>' +
+             '<span class="alp-month__h">' + esc(BT.booked.replace('{n}', booked)) + '</span>' : '<span class="alp-month__n alp-muted">—</span>') +
+        '<span class="alp-month__bar"><i style="width:' + pct + '%"></i>' + (closed ? '<em style="width:' + Math.min(100, Math.round(closed / Math.max(1, day.open_hours * courts.length) * 100)) + '%"></em>' : '') + '</span></button>';
+    });
+    tl.innerHTML = html + '</div>';
+    tl.querySelectorAll('[data-open-day]').forEach(function (btn) {
+      btn.addEventListener('click', function () { dateInput.value = btn.dataset.openDay; setView('day'); });
+    });
   }
-  dateInput.addEventListener('change', function () { loadTimeline(false); });
+  function title(d) {
+    if (d.view === 'month') return d.month_name + ' ' + d.year;
+    var a = d.days[0], z = d.days[d.days.length - 1];
+    return d.view === 'week' ? a.weekday + ' ' + a.day + '/' + a.month + ' – ' + z.weekday + ' ' + z.day + '/' + z.month + '/' + d.year
+                             : a.weekday + ' ' + a.day + '/' + a.month + '/' + d.year;
+  }
+  var last = null, req = 0;
+  function render() {
+    if (!last || !last.courts.length) return;
+    titleEl.textContent = title(last);
+    tl.classList.toggle('is-month', last.view === 'month');
+    if (last.view === 'month') { renderMonth(last); return; }
+    var keep = tl.scrollLeft;
+    renderGrid(last);
+    if (scrolled) { tl.scrollLeft = keep; return; }
+    // first draw: bring the current hour (or the first booking) into view
+    var mark = tl.querySelector('.alp-timeline__hour.is-now') || tl.querySelector('.alp-timeline__block');
+    if (mark) tl.scrollLeft = Math.max(0, mark.offsetLeft - 190);
+    scrolled = true;
+  }
+  var scrolled = false;
+  function loadTimeline(silent) {
+    var mine = ++req;
+    if (!silent) tl.innerHTML = '<div style="padding:18px 20px"><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span><span class="alp-skel alp-skel--row"></span></div>';
+    fetch('{{ url_for('admin.board_api') }}?view=' + board.view + '&date=' + encodeURIComponent(dateInput.value), { alpSilent: !!silent })
+      .then(function (r) { return r.json(); }).then(function (d) { if (mine === req && d.success) { last = d; render(); } });
+  }
+  function syncButtons() {
+    document.querySelectorAll('#tlViews [data-view]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.view === board.view)); });
+    document.querySelectorAll('#tlCourts [data-court]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.court === String(board.court))); });
+    document.getElementById('tlLegend').hidden = board.view === 'month';
+  }
+  function setView(v) { board.view = v; scrolled = false; remember(); syncButtons(); loadTimeline(false); }
+  document.querySelectorAll('#tlViews [data-view]').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
+  document.querySelectorAll('#tlCourts [data-court]').forEach(function (b) {
+    b.addEventListener('click', function () { board.court = b.dataset.court; remember(); syncButtons(); render(); });
+  });
+  dateInput.addEventListener('change', function () { scrolled = false; loadTimeline(false); });
+  document.getElementById('tlToday').addEventListener('click', function () {
+    var n = new Date(); dateInput.value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); loadTimeline(false);
+  });
   document.querySelectorAll('[data-tl-shift]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var d = new Date(dateInput.value + 'T12:00:00');
-      d.setDate(d.getDate() + Number(btn.dataset.tlShift));
-      dateInput.value = d.toISOString().slice(0, 10);
+      var d = new Date(dateInput.value + 'T12:00:00'), step = Number(btn.dataset.tlShift);
+      if (board.view === 'month') { d.setDate(1); d.setMonth(d.getMonth() + step); }
+      else d.setDate(d.getDate() + step * (board.view === 'week' ? 7 : 1));
+      dateInput.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       loadTimeline(false);
     });
   });
+  syncButtons();
+  loadTimeline(board.view === 'day');
   setInterval(function () { if (!document.hidden) loadTimeline(true); }, 60000);
 
   // ---- Activity + recent bookings (live) ----

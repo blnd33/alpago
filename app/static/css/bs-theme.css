@@ -111,9 +111,9 @@ small, .small { font-size: 13px; }
 .btn-lg { --bs-btn-padding-x: 28px; --bs-btn-padding-y: 13px; --bs-btn-font-size: 12.5px; }
 
 .btn-primary, .btn-dark, .btn-success, .btn-info {
-  --bs-btn-color: var(--alp-ivory); --bs-btn-bg: var(--alp-espresso); --bs-btn-border-color: var(--alp-espresso);
-  --bs-btn-hover-color: var(--alp-ivory); --bs-btn-hover-bg: var(--alp-ink); --bs-btn-hover-border-color: var(--alp-ink);
-  --bs-btn-active-color: var(--alp-ivory); --bs-btn-active-bg: var(--alp-ink); --bs-btn-active-border-color: var(--alp-ink);
+  --bs-btn-color: #fff; --bs-btn-bg: var(--alp-kummel); --bs-btn-border-color: var(--alp-kummel);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #94432A; --bs-btn-hover-border-color: #94432A;
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #94432A; --bs-btn-active-border-color: #94432A;
   --bs-btn-disabled-color: var(--alp-ivory); --bs-btn-disabled-bg: var(--alp-taupe); --bs-btn-disabled-border-color: var(--alp-taupe);
 }
 /* Positive actions keep espresso fill but carry an olive hairline cue */

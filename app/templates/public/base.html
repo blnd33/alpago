@@ -22,6 +22,7 @@
   {% block extra_css %}{% endblock %}
 </head>
 {%- set ep = request.endpoint or '' %}
+{%- from 'partials/xicons.html' import xicon %}
 {%- macro navlink(endpoint, label, match=None) -%}
   <a href="{{ url_for(endpoint) }}" {% if ep.startswith(match or endpoint) %}aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
@@ -29,7 +30,7 @@
 {#- The moving bar slides the sponsors (Admin > Website > Sponsors); with none shown it falls back to the text messages. -#}
 {%- set bar_sponsors = sponsors() if bar_on() else [] %}
 {%- set bar_items = [] if bar_sponsors else ((t('ws_bar_items') or '').split('\n') | map('trim') | select | list if bar_on() else []) %}
-<body class="ws{{ ' has-bar' if bar_items or bar_sponsors }}{{ ' has-sponsors' if bar_sponsors }}" style="--ws-primary: {{ brand.color_primary }}; --ws-bg: {{ brand.color_bg }}; --ws-dark: {{ brand.color_dark }};">
+<body class="ws{{ ' has-bar' if bar_items or bar_sponsors }}{{ ' has-sponsors' if bar_sponsors }}" style="--ws-primary: {{ brand.color_primary }}; --ws-bg: {{ brand.color_bg }}; --ws-dark: {{ brand.color_dark }}; --ws-ink-dark: {{ brand.color_dark }};"{% if x_flag('x_sound_on') %} data-ws-sound-on{% endif %}>
   <a class="ws-skip" href="#main">{{ t('ws_skip') }}</a>
   {% block splash %}{% endblock %}
 
@@ -101,6 +102,8 @@
         {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}" {% if ep.startswith('public.tournament') %}aria-current="page"{% endif %}>{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
         {% if module_on('store') %}<li><a href="{{ url_for('store.products') }}" {% if ep.startswith('store.') %}aria-current="page"{% endif %}>{{ t('ws_nav_store') }}</a></li>{% endif %}
         {% if module_on('members') %}<li><a href="{{ url_for('main.membership') }}" {% if ep == 'main.membership' %}aria-current="page"{% endif %}>{{ t('ws_nav_membership') }}</a></li>{% endif %}
+        {% if x_flag('x_games_on') %}<li><a href="{{ url_for('play.games') }}" {% if ep.startswith('play.game') %}aria-current="page"{% endif %}>{{ t('ws_nav_games') }} <small>{{ t('ws_nav_games_sub') }}</small></a></li>{% endif %}
+        {% if x_flag('x_gifts_on') %}<li><a href="{{ url_for('gift.gift_new') }}" {% if ep.startswith('gift.') %}aria-current="page"{% endif %}>{{ t('ws_nav_gift') }}</a></li>{% endif %}
         <li><a href="{{ url_for('main.about') }}" {% if ep == 'main.about' %}aria-current="page"{% endif %}>{{ t('ws_nav_club') }}</a></li>
         <li><a href="{{ url_for('main.contact') }}" {% if ep == 'main.contact' %}aria-current="page"{% endif %}>{{ t('ws_nav_visit') }}</a></li>
       </ul>
@@ -137,6 +140,8 @@
           {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}">{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
           {% if module_on('store') %}<li><a href="{{ url_for('store.products') }}">{{ t('ws_nav_store') }}</a></li>{% endif %}
           <li><a href="{{ url_for('public.waitlist') }}">{{ t('ws_waitlist_link') }}</a></li>
+          {% if x_flag('x_games_on') %}<li><a href="{{ url_for('play.games') }}">{{ t('ws_nav_games') }}</a></li>{% endif %}
+          {% if x_flag('x_gifts_on') %}<li><a href="{{ url_for('gift.gift_new') }}">{{ t('ws_nav_gift') }}</a></li>{% endif %}
         </ul>
       </div>
       <div>

@@ -1,0 +1,94 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_gift_title') }}{% endblock %}
+{% block description %}{{ t('ws_gift_lead') }}{% endblock %}
+
+{#- Ask for a gift card. Nothing is charged here: the buyer pays at the club, then shares the gift page. -#}
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    {% include 'partials/flashes.html' %}
+    <span class="ws-label">{{ t('ws_gift_label') }}</span>
+    <h1 class="ws-display ws-h1">{{ t('ws_gift_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_gift_lead') }}</p>
+    <ol class="gm-steps">
+      <li><b>1</b>{{ t('ws_gift_step1') }}</li>
+      <li><b>2</b>{{ t('ws_gift_step2') }}</li>
+      <li><b>3</b>{{ t('ws_gift_step3') }}</li>
+    </ol>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap gc-layout">
+      <form method="post" action="{{ url_for('gift.gift_create') }}" class="gc-form" id="giftForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="position: absolute; left: -9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+
+        <fieldset class="gc-field">
+          <legend>{{ t('ws_gift_amount') }}</legend>
+          <div class="gc-chips">
+            {% set picked = (form.get('amount') or (amounts[1] if amounts|length > 1 else amounts[0])|string) %}
+            {% for a in amounts %}
+            <label class="gc-chip"><input type="radio" name="amount" value="{{ a }}" {{ 'checked' if picked == a|string }}><span class="ws-num" dir="ltr">{{ a|iqd }}</span></label>
+            {% endfor %}
+            <label class="gc-chip"><input type="radio" name="amount" value="other" {{ 'checked' if picked == 'other' }}><span>{{ t('ws_gift_other') }}</span></label>
+          </div>
+          <input class="gc-other" type="number" name="amount_custom" id="giftOther" min="{{ min_amount }}" max="{{ max_amount }}" step="1000"
+                 inputmode="numeric" dir="ltr" placeholder="50000" value="{{ form.get('amount_custom', '') }}" aria-label="{{ t('ws_gift_other') }}">
+        </fieldset>
+
+        <fieldset class="gc-field">
+          <legend>{{ t('ws_gift_design') }}</legend>
+          <div class="gc-chips">
+            {% for st in styles %}
+            <label class="gc-chip gc-chip--{{ st }}"><input type="radio" name="style" value="{{ st }}" {{ 'checked' if (form.get('style') or styles[0]) == st }}><span>{{ t('ws_gift_style_' ~ st) }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <div class="bk-fields">
+          <div class="bk-field"><label for="gTo">{{ t('ws_gift_to') }}</label><input id="gTo" name="to_name" required maxlength="80" value="{{ form.get('to_name', '') }}"></div>
+          <div class="bk-field"><label for="gFrom">{{ t('ws_gift_from') }}</label><input id="gFrom" name="from_name" required maxlength="80" autocomplete="name" value="{{ form.get('from_name', '') }}"></div>
+        </div>
+        <div class="bk-field" style="margin-top: 14px"><label for="gMsg">{{ t('ws_gift_message') }}</label>
+          <textarea id="gMsg" name="message" rows="2" maxlength="300">{{ form.get('message', '') }}</textarea></div>
+        <div class="bk-field" style="margin-top: 14px"><label for="gPhone">{{ t('ws_gift_phone') }}</label>
+          <input id="gPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="07xx xxx xxxx" required maxlength="30" value="{{ form.get('phone', '') }}"></div>
+
+        <button class="ws-btn ws-btn--block" type="submit" style="margin-top: 22px">{{ t('ws_gift_send') }}</button>
+        <p class="bk-note">{{ t('ws_gift_note').replace('{months}', months|string) }}</p>
+        <p><a class="ws-link" href="{{ url_for('gift.gift_check') }}">{{ t('ws_gift_check') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>
+      </form>
+
+      <div class="gc-preview" aria-hidden="true">
+        {% set gift = {'amount': (picked if picked != 'other' else (form.get('amount_custom') or amounts[0]))|int, 'style': form.get('style') or styles[0],
+                       'to_name': form.get('to_name'), 'from_name': form.get('from_name'), 'message': form.get('message'), 'status': 'preview'} %}
+        {% include 'partials/gift_card.html' %}
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  // live preview of the card while the form is filled in
+  var f = document.getElementById('giftForm'), card = document.querySelector('[data-gc]');
+  if (!f || !card) return;
+  var fmt = function (n) { return (Math.round(n) || 0).toLocaleString('en-US') + ' IQD'; };
+  var forTpl = {{ t('ws_gift_for')|tojson }}, byTpl = {{ t('ws_gift_by')|tojson }};
+  var other = document.getElementById('giftOther');
+  var paint = function () {
+    var a = f.querySelector('input[name=amount]:checked'), st = f.querySelector('input[name=style]:checked');
+    var isOther = a && a.value === 'other';
+    other.hidden = !isOther; other.required = isOther;
+    card.querySelector('[data-gc-amount]').textContent = fmt(isOther ? +other.value : +(a ? a.value : 0));
+    card.className = 'gc gc--' + (st ? st.value : 'terracotta');
+    card.querySelector('[data-gc-to]').textContent = forTpl.replace('{name}', f.to_name.value.trim() || '…');
+    card.querySelector('[data-gc-from]').textContent = byTpl.replace('{name}', f.from_name.value.trim() || '…');
+    var m = card.querySelector('[data-gc-msg]'); m.textContent = f.message.value.trim(); m.hidden = !m.textContent;
+  };
+  f.addEventListener('input', paint); f.addEventListener('change', paint); paint();
+})();
+</script>
+{% endblock %}

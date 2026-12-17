@@ -22,6 +22,9 @@
           <dt>{{ t('ws_sum_day') }}</dt><dd>{{ t('weekday_' ~ b.date.weekday()) }} {{ b.date.day }}/{{ b.date.month }}/{{ b.date.year }}</dd>
           <dt>{{ t('ws_sum_time') }}</dt><dd class="ws-num">{{ b.start_time|clock }} – {{ end_hour|hour }}</dd>
           <dt>{{ t('ws_total') }}</dt><dd class="ws-num">{{ b.final_price|iqd }}</dd>
+          {% if preorder %}<dt>{{ t('ws_pre_sum') }}</dt><dd>{% for it in preorder.items %}{{ it.quantity }} × {{ it.product.get_name(current_lang) if it.product else '' }}{{ ', ' if not loop.last }}{% endfor %}
+            · <span class="ws-num">{{ preorder.total_price|int|iqd }}</span><br><small>{{ t('ws_pre_paid_card' if preorder.payment_method == 'card_credit' else 'ws_pre_pay_lounge') }}</small></dd>{% endif %}
+          {% if b.source == 'member' and b.member_id %}<dt>{{ t('ws_checkout_pay') }}</dt><dd>{{ t('ws_paid_card_credit') }}{% if b.discount_amount %} · {{ t('ws_you_saved').replace('{x}', b.discount_amount|int|iqd) }}{% endif %}</dd>{% endif %}
           <dt>{{ t('ws_conf_status') }}</dt><dd>{{ t('ws_status_' ~ b.status) }}</dd>
         </dl>
         {% if b.status == 'pending' %}
@@ -35,9 +38,124 @@
           {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_conf_wa_text') ~ ' ' ~ b.code)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
           <a class="ws-link" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_another') }} <span class="ws-arr" aria-hidden="true">→</span></a>
         </div>
+        {% if again %}
+        {#- Rebook in one tap: same name and phone, same hour next week; it goes through the normal booking API. -#}
+        <div class="ws-again" data-ws-again
+             data-body='{{ {"stadium_id": again.court.id, "date": again.day.isoformat(), "start_hour": again.hour, "duration_hours": again.hours,
+                           "customer_name": b.customer_name, "customer_phone": b.customer_phone}|tojson|forceescape }}'
+             data-url="{{ url_for('booking.create_booking') }}">
+          <p class="ws-again__title">{{ t('ws_rebook_title') }}</p>
+          {% if not again.same_court %}<p class="bk-fine">{{ t('ws_rebook_other').replace('{court}', b.stadium.name if b.stadium else '').replace('{other}', again.court.name) }}</p>{% endif %}
+          <button class="ws-btn" type="button">{{ t('ws_rebook_btn').replace('{day}', t('weekday_' ~ again.day.weekday()) ~ ' ' ~ again.day.day ~ '/' ~ again.day.month).replace('{time}', again.hour|hour) }}</button>
+          <p class="bk-fine" data-ws-again-err hidden>{{ t('ws_rebook_err') }}</p>
+        </div>
+        {% endif %}
         <p class="bk-fine" style="text-align: center; margin-top: 26px">{{ t('ws_conf_keep') }}</p>
       </div>
     </div>
+    {% if b.status not in ('cancelled', 'rejected') %}
+      {#- The tear-off stub: it comes loose a moment after the page opens; "Save to phone" draws it as a picture. -#}
+      {% set day_txt = t('weekday_' ~ b.date.weekday()) ~ ' ' ~ b.date.day ~ '/' ~ b.date.month ~ '/' ~ b.date.year %}
+      {% set time_txt = (b.start_time|clock) ~ ' – ' ~ (end_hour|hour) %}
+      <div class="ws-stub" data-ws-stub
+           data-site="{{ site_name }}" data-label="{{ t('ws_ticket_label') }}" data-court="{{ b.stadium.name if b.stadium else '' }}"
+           data-day="{{ day_txt }}" data-time="{{ time_txt }}" data-code="{{ b.code }}" data-status="{{ t('ws_status_' ~ b.status) }}"
+           data-total="{{ b.final_price|iqd }}" data-file="{{ (site_name or 'ticket')|lower|replace(' ', '-') }}-{{ b.code }}.png">
+        <div class="ws-stub__perf" aria-hidden="true"></div>
+        <div class="ws-stub__in">
+          <span class="ws-label">{{ t('ws_ticket_label') }}</span>
+          <strong class="ws-display ws-stub__court">{{ b.stadium.name if b.stadium else '' }}</strong>
+          <span class="ws-stub__when">{{ day_txt }} · <span class="ws-num">{{ time_txt }}</span></span>
+          <span class="ws-stub__bars" aria-hidden="true">{% for ch in b.code %}<i style="--w: {{ 1 + (ch|string|first|int(0) if (ch|string).isdigit() else (loop.index % 3)) % 3 }}px"></i>{% endfor %}{% for ch in b.code|reverse %}<i style="--w: {{ 1 + (loop.index * 7) % 3 }}px"></i>{% endfor %}</span>
+          <span class="ws-num ws-stub__code">{{ b.code }}</span>
+        </div>
+      </div>
+      <div class="ws-stub__save">
+        <button class="ws-btn ws-btn--line" type="button" data-ws-save>{{ t('ws_ticket_save') }}</button>
+      </div>
+    {% endif %}
   </section>
 </main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Ticket: tear the stub off, and "Save to phone" draws the ticket as a picture.
+(function () {
+  var stub = document.querySelector('[data-ws-stub]'), save = document.querySelector('[data-ws-save]');
+  if (!stub) return;
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(function () { stub.classList.add('is-torn'); }, still ? 0 : 900);
+  if (!save) return;
+  if (!document.createElement('canvas').toBlob) { save.hidden = true; return; }
+  var css = getComputedStyle(document.body);
+  function v(name, dflt) { return (css.getPropertyValue(name) || '').trim() || dflt; }
+  function draw() {
+    var d = stub.dataset, W = 1080, H = 1500, rtl = document.dir === 'rtl' || document.documentElement.dir === 'rtl';
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), pri = v('--ws-primary', '#C4673F'), bg = v('--ws-bg', '#F7F3EC'), ink = v('--ws-dark', '#14110F');
+    var serif = rtl ? '"Noto Naskh Arabic", Tahoma, serif' : '"Cormorant Garamond", Georgia, serif', sans = rtl ? '"IBM Plex Sans Arabic", Tahoma, sans-serif' : 'Jost, Arial, sans-serif';
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // the ticket
+    var x = 90, y = 110, w = W - 180, top = 760, stubH = 470;
+    g.fillStyle = '#FFFFFF'; g.fillRect(x, y, w, top + stubH);
+    g.fillStyle = pri; g.fillRect(x, y, w, 16);
+    // notches and perforation where it tears
+    var py = y + top;
+    g.fillStyle = bg; g.beginPath(); g.arc(x, py, 34, 0, Math.PI * 2); g.arc(x + w, py, 34, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(20,17,15,.28)'; g.lineWidth = 3; g.setLineDash([12, 12]);
+    g.beginPath(); g.moveTo(x + 50, py); g.lineTo(x + w - 50, py); g.stroke(); g.setLineDash([]);
+    g.textAlign = 'center'; g.direction = rtl ? 'rtl' : 'ltr';
+    var cx = W / 2;
+    g.fillStyle = pri; g.font = '500 30px ' + sans; g.fillText((rtl ? d.label : d.label.toUpperCase()), cx, y + 120);
+    g.fillStyle = ink; g.font = '300 118px ' + serif; g.fillText(d.court, cx, y + 280, w - 80);
+    g.font = '400 46px ' + sans; g.fillText(d.day, cx, y + 400, w - 80);
+    g.fillStyle = pri; g.font = '300 92px ' + serif; g.fillText(d.time, cx, y + 520, w - 80);
+    g.fillStyle = 'rgba(20,17,15,.62)'; g.font = '400 36px ' + sans; g.fillText(d.status + '  ·  ' + d.total, cx, y + 630, w - 80);
+    // stub: bars and code
+    var bx = x + 140, bw = w - 280, by = py + 90, i = 0, n = 0, code = d.code || '';
+    g.fillStyle = ink;
+    while (bx < x + 140 + bw) {
+      var c = code.charCodeAt(i++ % Math.max(1, code.length)) || 7, bar = 3 + (c * (n + 3)) % 9;
+      g.fillRect(bx, by, bar, 190); bx += bar + 4 + (c + n) % 6; n++;
+    }
+    g.font = '500 52px ' + sans; g.direction = 'ltr'; g.fillText(code.split('').join(' '), cx, by + 270);
+    g.fillStyle = pri; g.font = '400 italic 40px ' + serif; g.fillText(d.site, cx, y + top + stubH + 110);
+    return cv;
+  }
+  save.addEventListener('click', function () {
+    var go = function () {
+      draw().toBlob(function (blob) {
+        if (!blob) return;
+        var name = stub.dataset.file || 'ticket.png';
+        try {
+          var file = new File([blob], name, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] }) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+            navigator.share({ files: [file] }).catch(function () {});
+            return;
+          }
+        } catch (e) {}
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }, 'image/png');
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+  });
+})();
+
+(function () {
+  var box = document.querySelector('[data-ws-again]');
+  if (!box) return;
+  var btn = box.querySelector('button'), err = box.querySelector('[data-ws-again-err]');
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    fetch(box.dataset.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: box.dataset.body })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) { if (d && d.success && d.confirmation_url) location.href = d.confirmation_url; else { err.hidden = false; btn.hidden = true; } })
+      .catch(function () { err.hidden = false; btn.disabled = false; });
+  });
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,19 @@
+{#- The gift card itself (gift page and the preview on /gift). `gift` may be a GiftCard or a dict
+    with amount, style, to_name, from_name, message; `show_code` only once it is paid. -#}
+<figure class="gc gc--{{ gift.style }}" data-gc>
+  <div class="gc__top">
+    <span class="gc__brand">Alpago</span>
+    <span class="gc__kind">{{ t('ws_gift_card') }}</span>
+  </div>
+  <p class="gc__amount ws-num" dir="ltr" data-gc-amount>{{ (gift.amount|int)|iqd }}</p>
+  <div class="gc__names">
+    <span data-gc-to>{{ t('ws_gift_for').replace('{name}', gift.to_name or '…') }}</span>
+    <span data-gc-from>{{ t('ws_gift_by').replace('{name}', gift.from_name or '…') }}</span>
+  </div>
+  <p class="gc__msg" data-gc-msg {% if not gift.message %}hidden{% endif %}>{{ gift.message or '' }}</p>
+  <div class="gc__foot">
+    {% if show_code %}<span class="gc__code" dir="ltr">{{ gift.code }}</span>
+    {% else %}<span class="gc__code gc__code--soon">{{ t('ws_gift_waiting') if gift.status == 'unpaid' else 'GIFT-····-····' }}</span>{% endif %}
+    <svg class="gc__ball" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13c8 4 8 10 0 14M34 13c-8 4-8 10 0 14" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+  </div>
+</figure>

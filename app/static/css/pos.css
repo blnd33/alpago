@@ -32,13 +32,13 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
   background: var(--alp-espresso); color: var(--alp-ivory);
 }
 .pos-install { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; background: none;
-  color: var(--alp-kummel); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; border-radius: var(--alp-radius); }
+  color: var(--alp-kummel-light); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; border-radius: var(--alp-radius); }
 .pos-install[hidden] { display: none; }
 .pos-install:hover { color: var(--alp-ivory); background: rgba(247,243,236,.06); }
 .pos-install i { font-size: 17px; }
 .pos-bar__brand { display: flex; align-items: center; gap: 12px; color: var(--alp-ivory); text-decoration: none; margin-inline-end: 18px; }
 .pos-bar__brand .alp-logo { font-size: 18px; display: block; }
-.pos-bar__brand small { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--alp-kummel); }
+.pos-bar__brand small { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--alp-kummel-light); }
 .pos-bar__nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .pos-bar__nav a, .pos-bar__right a, .pos-bar__right span {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
@@ -48,7 +48,7 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 [dir="rtl"] .pos-bar__nav a, [dir="rtl"] .pos-bar__right a { text-transform: none; letter-spacing: 0; font-size: 14px; }
 .pos-bar__nav a i, .pos-bar__right a i { font-size: 17px; }
 .pos-bar__nav a:hover, .pos-bar__right a:hover { color: var(--alp-ivory); background: rgba(247,243,236,.06); }
-.pos-bar__nav a.is-active { color: var(--alp-ivory); box-shadow: inset 0 -2px 0 var(--alp-kummel); border-radius: 0; }
+.pos-bar__nav a.is-active { color: var(--alp-ivory); box-shadow: inset 0 -2px 0 var(--alp-kummel-light); border-radius: 0; }
 .pos-bar__right { margin-inline-start: auto; display: flex; align-items: center; gap: 2px; }
 .pos-clock { font-family: var(--alp-font-display) !important; font-size: 24px !important; letter-spacing: .04em !important; color: var(--alp-ivory) !important; font-variant-numeric: tabular-nums; }
 @media (max-width: 767.98px) {

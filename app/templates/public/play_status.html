@@ -1,0 +1,69 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_game_title') }}{% endblock %}
+
+{#- A player's private page for their game (link sent nowhere but here: they keep it). -#}
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    {% include 'partials/flashes.html' %}
+    <span class="ws-label">{{ t('ws_game_label') }}</span>
+    <h1 class="ws-display ws-h2">
+      {%- if game.status == 'booked' %}{{ t('ws_game_st_booked') }}
+      {%- elif game.status == 'no_court' %}{{ t('ws_game_st_nocourt') }}
+      {%- elif game.status == 'expired' %}{{ t('ws_game_st_expired') }}
+      {%- elif game.status == 'cancelled' %}{{ t('ws_game_st_cancelled') }}
+      {%- else %}{{ t('ws_game_st_open').replace('{n}', game.spots_left|string) }}{% endif -%}
+    </h1>
+    <p class="ws-lead">
+      {{ t('weekday_' ~ game.day.weekday()) }} {{ game.day.day }}/{{ game.day.month }} ·
+      <span dir="ltr" class="ws-num">{{ game.hour|hour }} – {{ ((game.hour + game.hours) % 24)|hour }}</span> ·
+      {{ t('ws_level_' ~ game.level) }}
+    </p>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap" style="max-width: 820px">
+      <ul class="gm-seats gm-seats--big" aria-label="{{ t('ws_game_players') }}">
+        {% for p in game.players %}<li class="is-taken{{ ' is-me' if p.id == me.id }}">{{ p.short_name }}{% if p.id == me.id %} <small>{{ t('ws_game_you') }}</small>{% endif %}</li>{% endfor %}
+        {% for _ in range(game.spots_left) %}<li class="is-free">{{ t('ws_game_free_seat') }}</li>{% endfor %}
+      </ul>
+
+      {% if game.status == 'booked' and booking %}
+      <div class="pub-card gm-note">
+        <p>{{ t('ws_game_booked_body').replace('{court}', booking.stadium.name if booking.stadium else '').replace('{code}', booking.code) }}</p>
+        <p class="ws-num">{{ t('ws_game_each').replace('{price}', (booking.final_price|int // needed)|iqd) }}</p>
+      </div>
+      {% elif game.status == 'no_court' %}
+      <div class="pub-card gm-note"><p>{{ t('ws_game_nocourt_body') }}</p></div>
+      {% elif game.status == 'open' %}
+      <div class="pub-card gm-note">
+        {% if is_new %}<p><strong>{{ t('ws_game_keep_link') }}</strong></p>{% endif %}
+        <p>{{ t('ws_game_share_body') }}</p>
+        <div class="ws-actions" style="margin-top: 16px">
+          <a class="ws-btn" target="_blank" rel="noopener"
+             href="https://wa.me/?text={{ (t('ws_game_share_text').replace('{when}', t('weekday_' ~ game.day.weekday()) ~ ' ' ~ (game.hour|hour)) ~ ' ' ~ share)|urlencode }}">{{ t('ws_game_share_wa') }}</a>
+          <button type="button" class="ws-link" data-copy="{{ share }}">{{ t('ws_game_copy') }}</button>
+        </div>
+        <p class="bk-note">{{ t('ws_game_each').replace('{price}', each|iqd) }}</p>
+      </div>
+      <form method="post" action="{{ url_for('play.game_leave', token=me.token) }}" style="margin-top: 24px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="ws-btn ws-btn--line" type="submit">{{ t('ws_game_cancel' if me.is_host else 'ws_game_leave') }}</button>
+      </form>
+      {% endif %}
+      <p style="margin-top: 32px"><a class="ws-link" href="{{ url_for('play.games') }}">{{ t('ws_game_all') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var done = function () { var t = b.textContent; b.textContent = {{ t('ws_game_copied')|tojson }}; setTimeout(function () { b.textContent = t; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done); else done();
+  });
+});
+</script>
+{% endblock %}
