@@ -29,6 +29,7 @@
         {% if module_on('members') %}
         <a href="{{ url_for('pos.cards') }}" class="{{ 'is-active' if ep.startswith('pos.card') }}"><i class="icon-wallet"></i><span class="pos-label">{{ t('pos_cards_nav') }}</span></a>
         {% endif %}
+        {% if x_flag('x_gifts_on') %}<a href="{{ url_for('admin.gifts') }}"><i class="icon-gift"></i><span class="pos-label">{{ t('gift_cards_nav') }}</span></a>{% endif %}
         <a href="{{ url_for('pos.archive') }}" class="{{ 'is-active' if ep == 'pos.archive' }}"><i class="icon-archive"></i><span class="pos-label">{{ t('pos_archive') }}</span></a>
     </nav>
     <div class="pos-bar__right">

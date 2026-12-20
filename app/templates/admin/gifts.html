@@ -17,6 +17,61 @@
   <div class="col-sm-4"><div class="card card-body"><span class="alp-label">{{ t('gift_unpaid') }}</span><strong class="fs-4 alp-num">{{ counts.get('unpaid', 0) }}</strong></div></div>
 </div>
 
+{% if gifts_on %}
+<details class="card mb-3" id="giftSell" {{ 'open' if open_sell }}>
+  <summary class="card-body py-2 fw-semibold"><i class="icon-gift"></i> {{ t('gift_sell') }}</summary>
+  <form class="card-body pt-0" method="post" action="{{ url_for('admin.gift_sell') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="small alp-muted mb-3">{{ t('gift_sell_intro') }}</p>
+    <fieldset class="mb-3">
+      <legend class="form-label fs-6">{{ t('ws_gift_amount') }}</legend>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% for a in amounts %}
+        <input type="radio" class="btn-check" name="amount" id="sellAmt{{ a }}" value="{{ a }}" {{ 'checked' if loop.first }}>
+        <label class="btn btn-sm btn-outline-secondary alp-num" for="sellAmt{{ a }}">{{ a|iqd }}</label>
+        {% endfor %}
+        <input type="radio" class="btn-check" name="amount" id="sellAmtOther" value="other">
+        <label class="btn btn-sm btn-outline-secondary" for="sellAmtOther">{{ t('gift_other_amount') }}</label>
+        <input type="number" class="form-control form-control-sm alp-num" name="amount_custom" id="sellAmtCustom" min="{{ min_amount }}" max="{{ max_amount }}" step="1000"
+               placeholder="IQD" aria-label="{{ t('gift_other_amount') }} (IQD)" style="max-width: 140px"
+               onfocus="document.getElementById('sellAmtOther').checked = true">
+      </div>
+    </fieldset>
+    <div class="row g-2 mb-3">
+      <div class="col-md-4">
+        <label class="form-label" for="sellTo">{{ t('gift_for') }}</label>
+        <input class="form-control" id="sellTo" name="to_name" maxlength="80" required autocomplete="off">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="sellFrom">{{ t('gift_from') }}</label>
+        <input class="form-control" id="sellFrom" name="from_name" maxlength="80" required autocomplete="off">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="sellPhone">{{ t('gift_phone_optional') }}</label>
+        <input class="form-control" id="sellPhone" name="phone" type="tel" maxlength="30" dir="ltr" autocomplete="off">
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="sellMsg">{{ t('gift_message_optional') }}</label>
+        <input class="form-control" id="sellMsg" name="message" maxlength="300" autocomplete="off">
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <label class="form-label" for="sellStyle">{{ t('gift_design') }}</label>
+        <select class="form-select" id="sellStyle" name="style">
+          {% for st in styles %}<option value="{{ st }}">{{ t('ws_gift_style_' ~ st) }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <label class="form-label" for="sellMethod">{{ t('gift_paid_by') }}</label>
+        <select class="form-select" id="sellMethod" name="method">
+          <option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="icon-gift"></i> {{ t('gift_sell_submit') }}</button>
+  </form>
+</details>
+{% endif %}
+
 <form class="d-flex flex-wrap gap-2 align-items-center mb-3" method="get">
   <input class="form-control form-control-sm" style="max-width: 280px" name="q" value="{{ q }}" placeholder="{{ t('gift_find') }}" aria-label="{{ t('gift_find') }}" autofocus>
   <input type="hidden" name="status" value="{{ status or '' }}">
@@ -34,12 +89,12 @@
       <tbody>
       {% for g in rows %}
         {% set expired = g.status == 'active' and g.is_expired(today) %}
-        <tr id="gift-{{ g.id }}">
+        <tr id="gift-{{ g.id }}" {% if new_id == g.id %}class="table-success"{% endif %}>
           <td style="min-width: 220px">
             <strong class="alp-num">{{ g.number }}</strong>
             {% if g.status != 'unpaid' %} · <span class="alp-num" dir="ltr">{{ g.code }}</span>{% endif %}
             <div>{{ g.from_name }} → {{ g.to_name }}</div>
-            <div class="small alp-muted"><bdi>{{ g.buyer_phone }}</bdi> · {{ g.created_at.strftime('%d %b %Y') if g.created_at }}</div>
+            <div class="small alp-muted">{% if g.buyer_phone %}<bdi>{{ g.buyer_phone }}</bdi> · {% endif %}{{ g.created_at.strftime('%d %b %Y') if g.created_at }}</div>
           </td>
           <td>
             <span class="alp-pill {{ 'alp-pill--warning' if g.status == 'unpaid' else 'alp-pill--success' if g.status == 'active' and not expired else '' }}">

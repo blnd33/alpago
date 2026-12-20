@@ -41,6 +41,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_gift_money.py
+      - name: Selling gift cards at the counter
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_gift_counter.py
 
   deploy:
     needs: test

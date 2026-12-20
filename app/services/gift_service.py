@@ -76,6 +76,32 @@ def ask(amount, style, to_name, from_name, message, phone):
     return gift
 
 
+def sell_at_counter(amount, style, to_name, from_name, message, phone, method, user_id=None, today=None):
+    """Staff sell a gift at the club: it is created already paid, so its code works at once.
+
+    Same amounts and names as the website; the buyer's phone is optional here.
+    """
+    try:
+        amount = int(float(str(amount).replace(',', '').strip()))
+    except (TypeError, ValueError):
+        raise GiftError(f'Enter an amount between {MIN_AMOUNT:,} and {MAX_AMOUNT:,} IQD.')
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT or amount % 1000:
+        raise GiftError(f'Enter an amount between {MIN_AMOUNT:,} and {MAX_AMOUNT:,} IQD, in thousands.')
+    to_name, from_name = (to_name or '').strip()[:80], (from_name or '').strip()[:80]
+    if not to_name or not from_name:
+        raise GiftError('Enter who the gift is for and who it is from.')
+    phone = (phone or '').strip()[:30]
+    if phone and len(_digits(phone)) < 7:
+        raise GiftError('Check the phone number, or leave it empty.')
+    if method not in ('cash', 'card'):
+        raise GiftError('Choose cash or card.')
+    gift = GiftCard(amount=amount, balance=0, style=style if style in STYLES else STYLES[0], to_name=to_name,
+                    from_name=from_name, message=(message or '').strip()[:300] or None, buyer_phone=phone)
+    db.session.add(gift)
+    db.session.flush()
+    return mark_paid(gift, method, user_id=user_id, today=today)
+
+
 def find(code_text):
     code = clean_code(code_text)
     return GiftCard.query.filter_by(code=code).first() if code else None

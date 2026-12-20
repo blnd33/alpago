@@ -68,7 +68,33 @@ def gifts():
                   .filter(GiftCard.status == 'active').scalar())
     counts = dict(db.session.query(GiftCard.status, db.func.count(GiftCard.id)).group_by(GiftCard.status).all())
     return render_template('admin/gifts.html', rows=rows, status=status, q=q, statuses=STATUSES, counts=counts,
-                           sold=sold, open_value=open_value, today=site_extras.now().date())
+                           sold=sold, open_value=open_value, today=site_extras.now().date(),
+                           gifts_on=site_extras.flag('x_gifts_on'), amounts=gs.amounts(), styles=gs.STYLES,
+                           min_amount=gs.MIN_AMOUNT, max_amount=gs.MAX_AMOUNT,
+                           open_sell=request.args.get('sell') == '1', new_id=request.args.get('new', type=int))
+
+
+@admin_bp.route('/gifts/sell', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_sell():
+    """Sell a gift at the counter: take the money, and the gift is ready to use and to send."""
+    if not site_extras.flag('x_gifts_on'):
+        flash('Gift cards are switched off (Admin > Website > Extras).', 'warning')
+        return redirect(url_for('admin.gifts'))
+    f = request.form
+    amount = f.get('amount_custom') if f.get('amount') == 'other' else f.get('amount')
+    try:
+        gift = gs.sell_at_counter(amount, f.get('style'), f.get('to_name'), f.get('from_name'), f.get('message'),
+                                  f.get('phone'), f.get('method'), user_id=current_user.id)
+    except gs.GiftError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('admin.gifts', sell=1))
+    _log('gift_paid', gift, 'Gift card sold at the counter', gift.amount, gift.paid_method)
+    flash(f'{gift.number} sold: {int(gift.amount):,} IQD ({gift.paid_method}). Code {gift.code}. '
+          'Open its gift page to print it or send the link.', 'success')
+    return redirect(url_for('admin.gifts', q=gift.code, new=gift.id) + f'#gift-{gift.id}')
 
 
 @admin_bp.route('/gifts/<int:gift_id>/paid', methods=['POST'])
