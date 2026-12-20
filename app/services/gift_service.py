@@ -174,15 +174,32 @@ def undo(row, user_id=None):
     db.session.commit()
 
 
-def cancel(gift):
-    """Unpaid: just drop it. Paid and nothing taken from it (or all given back): the buyer gets the money back."""
-    if gift.status == 'unpaid' or (gift.status == 'active' and gift.balance >= gift.amount):
-        from datetime import datetime
-        refund = gift.status == 'active'
-        gift.status, gift.balance, gift.cancelled_at = 'cancelled', 0, datetime.now()
+def cancel(gift, reason=None, user_id=None, today=None):
+    """Close a gift. Returns the IQD to give back to the buyer.
+
+    Unpaid: just drop it (0). Paid: the buyer gets back what is left on it, even when part was
+    used; that is written as a 'refund' use, so the reports count what was really given back.
+    A paid gift needs a reason. An expired or used-up gift has nothing to give back.
+    """
+    from datetime import datetime
+    if gift.status == 'unpaid':
+        gift.status, gift.cancelled_at = 'cancelled', datetime.now()
         db.session.commit()
-        return refund
-    raise GiftError('A gift that has been used cannot be cancelled.')
+        return 0
+    if gift.status == 'cancelled':
+        raise GiftError('This gift is already cancelled.')
+    if gift.status != 'active' or int(gift.balance or 0) <= 0:
+        raise GiftError('Nothing is left on this gift to give back.')
+    if gift.is_expired(today or site_extras.now().date()):
+        raise GiftError('This gift has expired, so nothing is given back.')
+    reason = (reason or '').strip()
+    if len(reason) < 3:
+        raise GiftError('Write why the money is given back.')
+    refund = int(gift.balance)
+    db.session.add(GiftUse(gift_id=gift.id, amount=refund, kind='refund', note=f'Refunded: {reason}'[:200], user_id=user_id))
+    gift.status, gift.balance, gift.cancelled_at = 'cancelled', 0, datetime.now()
+    db.session.commit()
+    return refund
 
 
 # ---------------------------------------------------------------------------
@@ -294,13 +311,18 @@ def money_report(start, end, today=None):
     """Gift card money between two datetimes, for the cash drawer and the monthly report.
 
     Selling a gift is money received but not revenue yet, like a card top-up: the revenue shows
-    up when the gift pays a bill. A paid gift cancelled later gives its money back on the day it
-    is cancelled (assumed the same way it was paid).
+    up when the gift pays a bill. A paid gift cancelled later gives back what was left on it, on
+    the day it is cancelled (assumed the same way it was paid).
     """
     paid = GiftCard.query.filter(GiftCard.paid_at >= start, GiftCard.paid_at <= end).all()
-    back = GiftCard.query.filter(GiftCard.cancelled_at >= start, GiftCard.cancelled_at <= end,
-                                 GiftCard.paid_at.isnot(None)).all()
     uses = GiftUse.query.filter(GiftUse.created_at >= start, GiftUse.created_at <= end).all()
+    # Money given back: each refund row, by the way the gift was paid. A paid gift cancelled
+    # before refund rows existed gave back its whole amount.
+    back = [(u.gift, float(u.amount or 0)) for u in uses if u.kind == 'refund']
+    refunded_ids = {u.gift_id for u in GiftUse.query.filter_by(kind='refund').all()}
+    back += [(g, float(g.amount or 0)) for g in GiftCard.query.filter(
+        GiftCard.cancelled_at >= start, GiftCard.cancelled_at <= end, GiftCard.paid_at.isnot(None)).all()
+        if g.id not in refunded_ids]
     today = today or site_extras.now().date()
     expired = GiftCard.query.filter(GiftCard.status == 'active', GiftCard.balance > 0,
                                     GiftCard.expires_on >= start.date(), GiftCard.expires_on <= end.date(),
@@ -309,13 +331,16 @@ def money_report(start, end, today=None):
     def by(rows, method):
         return sum(float(g.amount or 0) for g in rows if (g.paid_method or 'cash') == method)
 
+    def back_by(method):
+        return sum(amount for g, amount in back if (g.paid_method or 'cash') == method)
+
     out = {
         'sold': len(paid),
         'money_in': sum(float(g.amount or 0) for g in paid),
         'cash': by(paid, 'cash'), 'card': by(paid, 'card'),
         'refunded_count': len(back),
-        'refunded': sum(float(g.amount or 0) for g in back),
-        'refunded_cash': by(back, 'cash'), 'refunded_card': by(back, 'card'),
+        'refunded': sum(amount for _, amount in back),
+        'refunded_cash': back_by('cash'), 'refunded_card': back_by('card'),
         'used_till': sum(float(u.amount or 0) for u in uses if u.kind in ('pos', 'pos_back')),
         'used_counter': sum(float(u.amount or 0) for u in uses if u.kind in ('counter', 'undo')),
         'to_cards': sum(float(u.amount or 0) for u in uses if u.kind == 'card'),

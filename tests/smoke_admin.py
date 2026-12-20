@@ -1221,6 +1221,9 @@ with app.test_client() as c:
         expect(db.session.get(GiftCard, gid).balance == 55000, '[gift] a mistaken use can be given back, only once')
     c.post(f'/admin/gifts/{gid}/cancel')
     with app.app_context():
+        expect(db.session.get(GiftCard, gid).status == 'active', '[gift] giving money back needs a reason')
+    c.post(f'/admin/gifts/{gid}/cancel', data={'reason': 'Changed mind'})
+    with app.app_context():
         expect(db.session.get(GiftCard, gid).status == 'cancelled', '[gift] a paid, unused gift can be cancelled (money back)')
     # a second gift goes onto a member card: credit only, no new money counted
     r = c.post('/gift', data={'amount': '40000', 'style': 'terracotta', 'to_name': 'Pay', 'from_name': 'Friend', 'phone': '07509990000'})
@@ -1228,7 +1231,7 @@ with app.test_client() as c:
         g2 = GiftCard.query.order_by(GiftCard.id.desc()).first()
         g2_id = g2.id
     c.post(f'/admin/gifts/{g2_id}/paid', data={'method': 'cash'})
-    c.post(f'/admin/gifts/{g2_id}/use', data={'amount': '10000'})
+    c.post(f'/admin/gifts/{g2_id}/use', data={'amount': '10000', 'note': 'lounge'})
     pb = payer_bal()
     c.post(f'/admin/gifts/{g2_id}/to-card', data={'card': payer_card})
     with app.app_context():

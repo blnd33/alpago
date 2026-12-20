@@ -1100,7 +1100,7 @@ document.getElementById('paymentForm')?.addEventListener('submit', function() {
 async function cancelSession() {
   if (!(await Alp.confirm('{% if current_lang == 'en' %}Cancel this session? All of its items will be removed.{% else %}هل تريد إلغاء هذه الجلسة؟ سيتم حذف كل الطلبات!{% endif %}', { danger: true }))) return;
   fetch(`/pos/session/${sessionId}/cancel`, { method: 'POST' })
-    .then(() => window.location.href = '/pos')
+    .then(r => window.location.href = r.redirected ? r.url : '/pos')
     .catch(() => alert({{ L('حدث خطأ أثناء الإلغاء')|tojson }}));
 }
 

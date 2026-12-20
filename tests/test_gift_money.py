@@ -53,7 +53,7 @@ with app.app_context():
     b = gift(60000, 'card')
     c = gift(20000, 'cash')
     gift(30000, None)                           # unpaid: no money yet
-    check(gs.cancel(c) is True and c.cancelled_at is not None, 'cancelling a paid gift records when')
+    check(gs.cancel(c, 'Changed mind') == 20000 and c.cancelled_at is not None, 'cancelling a paid gift records when')
     gs.use(a, 10000, note='Coffee')             # counter use
     member = ms.sell_card('Gift Money Member', '07502220001')
     gs.to_card(b, member)                       # 60,000 moved onto a member card

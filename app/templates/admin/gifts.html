@@ -113,18 +113,33 @@
               <button class="btn btn-sm btn-primary text-nowrap" type="submit">{{ t('gift_mark_paid') }}</button>
             </form>
             {% elif g.status == 'active' and not expired %}
-            <form method="post" action="{{ url_for('admin.gift_use', gift_id=g.id) }}" class="d-flex gap-2 align-items-center">
+            {% if is_manager %}
+            <details class="mb-1"><summary class="small alp-muted">{{ t('gift_use_no_bill') }}</summary>
+            <form method="post" action="{{ url_for('admin.gift_use', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-1">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
-              <input class="form-control form-control-sm alp-num" name="amount" type="number" min="1" max="{{ g.balance|int }}" step="1" required placeholder="IQD" style="max-width: 110px">
-              <input class="form-control form-control-sm" name="note" maxlength="200" placeholder="{{ t('gift_use_note_ph') }}">
-              <button class="btn btn-sm btn-primary" type="submit">{{ t('gift_use') }}</button>
+              <input class="form-control form-control-sm alp-num" name="amount" type="number" min="1" max="{{ g.balance|int }}" step="1" required placeholder="IQD" aria-label="IQD" style="max-width: 110px">
+              <input class="form-control form-control-sm" name="note" maxlength="200" minlength="3" required placeholder="{{ t('gift_use_reason_ph') }}" aria-label="{{ t('gift_use_reason_ph') }}">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">{{ t('gift_use') }}</button>
             </form>
+            </details>
+            {% else %}
+            <div class="small alp-muted"><i class="icon-monitor"></i> {{ t('gift_use_at_till') }}</div>
+            {% endif %}
             {% if modules.members %}
             <form method="post" action="{{ url_for('admin.gift_to_card', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-2">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
               <input class="form-control form-control-sm alp-num" name="card" required placeholder="{{ t('gift_card_ph') }}" style="max-width: 160px">
               <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit">{{ t('gift_to_card') }}</button>
             </form>
+            {% endif %}
+            {% if is_manager and g.balance > 0 %}
+            <details class="mt-2"><summary class="small text-danger">{{ t('gift_refund_rest') }}</summary>
+            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-1"
+                  onsubmit="return confirm({{ t('gift_refund_confirm')|tojson|forceescape }}.replace('{amount}', {{ ((g.balance|int)|iqd)|tojson|forceescape }}))">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+              <input class="form-control form-control-sm" name="reason" maxlength="150" minlength="3" required placeholder="{{ t('gift_refund_reason_ph') }}" aria-label="{{ t('gift_refund_reason_ph') }}">
+              <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">{{ t('gift_refund_give') }} <span class="alp-num">{{ (g.balance|int)|iqd }}</span></button>
+            </form></details>
             {% endif %}
             {% endif %}
             {% if g.uses %}
@@ -133,7 +148,7 @@
               {% for u in g.uses %}
                 <li class="d-flex justify-content-between gap-2">
                   <span>{{ u.created_at.strftime('%d %b %H:%M') if u.created_at }} · <span class="alp-num">{{ '−' if u.amount > 0 else '+' }}{{ (u.amount|abs|int)|iqd }}</span> {% if u.pos_session_id %}<a href="{{ url_for('admin.invoice_detail', session_id=u.pos_session_id) }}">{{ u.note or (t('gift_pos_bill') ~ ' #' ~ u.pos_session_id) }}</a>{% else %}{{ u.note or '' }}{% endif %}{% if u.user %} · {{ u.user.username }}{% endif %}</span>
-                  {% if u.kind == 'counter' and u.amount > 0 %}
+                  {% if is_manager and u.kind == 'counter' and u.amount > 0 %}
                   <form method="post" action="{{ url_for('admin.gift_use_undo', use_id=u.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
                     <button class="btn btn-link btn-sm p-0" type="submit">{{ t('gift_undo') }}</button></form>
@@ -146,8 +161,8 @@
           </td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-link" href="{{ url_for('gift.gift_page', token=g.token) }}" target="_blank" rel="noopener">{{ t('gift_page') }}</a>
-            {% if g.status == 'unpaid' or (g.status == 'active' and g.balance >= g.amount) %}
-            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-inline" onsubmit="return confirm({{ t('gift_cancel_confirm')|tojson|forceescape }})">
+            {% if g.status == 'unpaid' %}
+            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-inline" onsubmit="return confirm({{ t('gift_cancel_unpaid_confirm')|tojson|forceescape }})">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
               <button class="btn btn-sm btn-link text-danger" type="submit">{{ t('gift_cancel') }}</button></form>
             {% endif %}

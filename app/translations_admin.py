@@ -62,6 +62,18 @@ ADMIN_STRINGS = {
     'paid_from_gift': ('Paid by gift card', 'مدفوع ببطاقة هدية', 'ب کارتا دیاریێ هاتە دان'),
     'gift_left_on': ('Left on the gift', 'المتبقي على الهدية', 'ل سەر دیاریێ مای'),
     'gift_pos_bill': ('POS bill', 'فاتورة نقطة البيع', 'پسوولا POS'),
+    # Gift money safety: spend at the till, managers for anything else
+    'gift_use_at_till': ('Spend it at the till: POS > Gift card.', 'تُستخدم في الكاشير: نقطة البيع > بطاقة هدية.',
+                         'ل کاشێری بکاربینە: POS > کارتا دیاریێ.'),
+    'gift_use_no_bill': ('Take value without a bill (managers)', 'خصم بدون فاتورة (للمدراء)', 'بێ فاتوورە کێم بکە (بۆ رێڤەبەران)'),
+    'gift_use_reason_ph': ('Why, without a bill (required)', 'السبب، بدون فاتورة (مطلوب)', 'بۆچی، بێ فاتوورە (پێدڤی)'),
+    'gift_cancel_unpaid_confirm': ('Cancel this unpaid gift?', 'إلغاء هذه الهدية غير المدفوعة؟', 'ڤێ دیاریا پارە بۆ نەهاتیە دان هەلوەشینی؟'),
+    'gift_refund_rest': ('Refund the rest', 'استرداد الباقي', 'یا مای بزڤڕینە'),
+    'gift_refund_reason_ph': ('Why (required)', 'السبب (مطلوب)', 'بۆچی (پێدڤی)'),
+    'gift_refund_give': ('Refund', 'استرداد', 'پارێ بزڤڕینە'),
+    'gift_refund_confirm': ('Give {amount} back to the buyer and close this gift? This cannot be undone.',
+                            'إرجاع {amount} للمشتري وإغلاق هذه الهدية؟ لا يمكن التراجع عن ذلك.',
+                            '{amount} بۆ کڕیاری بزڤڕینە و ڤێ دیاریێ بگرە؟ ئەڤە ناهێتە ڤەگەڕاندن.'),
     # Selling a gift at the counter
     'gift_sell': ('Sell a gift card', 'بيع بطاقة هدية', 'کارتا دیاریێ بفرۆشە'),
     'gift_sell_intro': ('Take the money first. The gift is paid at once: its code works at the till, and you can print or send its gift page.',

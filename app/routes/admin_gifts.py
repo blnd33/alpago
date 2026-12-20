@@ -1,7 +1,11 @@
 """Admin: gift cards (endpoints admin.gift*), for staff who use the POS.
 
-Mark a gift paid when the money is taken (the only moment it counts as money in), take value
-from it at the counter, put what is left on a member card, give back a mistaken use, cancel.
+Mark a gift paid when the money is taken (the only moment it counts as money in), sell one at
+the counter, put what is left on a member card, cancel.
+
+Gifts are spent at the till (POS > Gift card), so the bill shows what they paid. Taking value
+here without a bill, giving such a use back, and giving money back to the buyer are for managers
+only (admin or super admin), always with a reason.
 """
 from datetime import datetime
 
@@ -32,6 +36,15 @@ def _log(action, gift, title, amount=None, method='system'):
                      amount=int(amount) if amount else None, payment_method=method)
     except Exception as exc:
         print('Activity log error:', exc)
+
+
+def _is_manager():
+    return bool(getattr(current_user, 'is_admin_role', False))
+
+
+def _managers_only(gift=None):
+    flash('Only a manager can do this. Take gift cards at the till (POS > Gift card).', 'danger')
+    return _back(gift)
 
 
 def _back(gift=None):
@@ -71,7 +84,8 @@ def gifts():
                            sold=sold, open_value=open_value, today=site_extras.now().date(),
                            gifts_on=site_extras.flag('x_gifts_on'), amounts=gs.amounts(), styles=gs.STYLES,
                            min_amount=gs.MIN_AMOUNT, max_amount=gs.MAX_AMOUNT,
-                           open_sell=request.args.get('sell') == '1', new_id=request.args.get('new', type=int))
+                           open_sell=request.args.get('sell') == '1', new_id=request.args.get('new', type=int),
+                           is_manager=_is_manager())
 
 
 @admin_bp.route('/gifts/sell', methods=['POST'])
@@ -116,13 +130,20 @@ def gift_paid(gift_id):
 @login_required
 @permission_required(PERM)
 def gift_use(gift_id):
+    """Take value without a POS bill. Managers only, with a reason: normally a gift pays at the till."""
     gift = _gift_or_404(gift_id)
+    if not _is_manager():
+        return _managers_only(gift)
+    note = (request.form.get('note') or '').strip()
+    if len(note) < 3:
+        flash('Write why value is taken without a bill.', 'warning')
+        return _back(gift)
     try:
-        row = gs.use(gift, request.form.get('amount'), request.form.get('note'), user_id=current_user.id)
+        row = gs.use(gift, request.form.get('amount'), note, user_id=current_user.id)
     except gs.GiftError as exc:
         flash(str(exc), 'warning')
     else:
-        _log('gift_used', gift, 'Gift card used at the counter', row.amount, 'gift')
+        _log('gift_used', gift, f'Gift card used without a bill: {note}'[:200], row.amount, 'gift')
         flash(f'{int(row.amount):,} IQD taken from {gift.code}. Left: {int(gift.balance):,} IQD.', 'success')
     return _back(gift)
 
@@ -153,6 +174,8 @@ def gift_to_card(gift_id):
 @permission_required(PERM)
 def gift_use_undo(use_id):
     row = db.session.get(GiftUse, use_id) or abort(404)
+    if not _is_manager():
+        return _managers_only(row.gift)
     try:
         gs.undo(row, user_id=current_user.id)
     except gs.GiftError as exc:
@@ -167,13 +190,19 @@ def gift_use_undo(use_id):
 @login_required
 @permission_required(PERM)
 def gift_cancel(gift_id):
+    """Unpaid: anyone with the POS can drop it. Paid: a manager gives back what is left, with a reason."""
     gift = _gift_or_404(gift_id)
+    if gift.status != 'unpaid' and not _is_manager():
+        return _managers_only(gift)
+    reason = (request.form.get('reason') or '').strip()
     try:
-        refund = gs.cancel(gift)
+        refund = gs.cancel(gift, reason, user_id=current_user.id)
     except gs.GiftError as exc:
+        db.session.rollback()
         flash(str(exc), 'warning')
     else:
-        _log('gift_cancelled', gift, 'Gift card cancelled' + (' (money given back)' if refund else ''),
-             -gift.amount if refund else None, gift.paid_method or 'system')
-        flash(f'{gift.number} cancelled.' + (f' Give the buyer {int(gift.amount):,} IQD back.' if refund else ''), 'success')
+        _log('gift_cancelled', gift, ('Gift card refunded: ' + reason)[:200] if refund else 'Gift card cancelled (unpaid)',
+             -refund if refund else None, gift.paid_method or 'system')
+        flash(f'{gift.number} cancelled.' + (f' Give the buyer {refund:,} IQD back ({gift.paid_method}).' if refund else ''),
+              'success')
     return _back(gift)

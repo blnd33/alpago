@@ -73,8 +73,9 @@ class GiftUse(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     gift_id = db.Column(db.Integer, db.ForeignKey('gift_card.id', ondelete='CASCADE'), nullable=False, index=True)
     amount = db.Column(db.Float, nullable=False)           # + taken from the gift, - given back
-    kind = db.Column(db.String(12), nullable=False, default='counter')   # counter | card | undo | pos | pos_back
+    kind = db.Column(db.String(12), nullable=False, default='counter')   # counter | card | undo | pos | pos_back | refund
     # pos: paid part of a POS bill with the gift; pos_back: a return on that bill put value back (amount < 0)
+    # refund: the gift was cancelled and what was left went back to the buyer as money
     pos_session_id = db.Column(db.Integer, db.ForeignKey('pos_session.id', ondelete='SET NULL'), nullable=True, index=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True)
     note = db.Column(db.String(200))

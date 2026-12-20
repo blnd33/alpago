@@ -784,10 +784,38 @@ def finish_session_as_debt(session_id):
 
 
 # ==================== CANCEL SESSION ====================
+def money_on_bill(session_obj):
+    """Why this bill holds money (so it must not be deleted), or None when it is safe to drop."""
+    from app.models.gift_card import GiftUse
+    from app.models.membership import CardTransaction, LoyaltyReward
+    if session_obj.status != 'active':
+        return 'it is already closed'
+    if session_obj.payment_method or session_obj.payments:
+        return 'it has a payment'
+    if GiftUse.query.filter_by(pos_session_id=session_obj.id).first():
+        return 'a gift card paid part of it'
+    if CardTransaction.query.filter_by(pos_session_id=session_obj.id).first():
+        return 'a membership card paid part of it'
+    if LoyaltyReward.query.filter_by(pos_session_id=session_obj.id, status='used').first():
+        return 'a free-hour reward was used on it'
+    return None
+
+
+
 @pos_bp.route('/session/<int:session_id>/cancel', methods=['POST'])
 @login_required
 def cancel_session(session_id):
     session_obj = POSSession.query.get_or_404(session_id)
+    paid_why = money_on_bill(session_obj)
+    if paid_why:
+        # Deleting it would lose the payment record (and value taken from a gift or a card would
+        # never go back). A paid bill is undone with a return, which settles each payment.
+        flash(f'This bill cannot be cancelled: {paid_why}. Use a return on the invoice instead.', 'danger')
+        if session_obj.status == 'active':
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+        if current_user.has_perm('can_view_reports'):
+            return redirect(url_for('admin.invoice_detail', session_id=session_obj.id))
+        return redirect(url_for('pos.archive'))
 
     for order in session_obj.orders:
         for item in order.items:
