@@ -47,7 +47,7 @@ def check_and_send_reminders(app):
                 # Resolve the booking
                 b = sub.booking or sub.gaming_booking
                 if not b:
-                    if sub.waitlist_entry_id:  # waitlist-only subscription: nothing to remind
+                    if sub.waitlist_entry_id or sub.gift_card_id:  # waitlist or gift subscription: not a booking
                         continue
                     stale.append(sub)
                     continue
@@ -141,8 +141,29 @@ def start_scheduler(app):
         misfire_grace_time=1800,
         coalesce=True,
     )
+    scheduler.add_job(
+        func=_gift_reminders,
+        args=[app],
+        trigger='cron',
+        minute=27,                    # hourly; acts in the day (10:00-20:59 venue time), each reminder once
+        id='gift_expiry_reminders',
+        replace_existing=True,
+        misfire_grace_time=1800,
+        coalesce=True,
+    )
     scheduler.start()
     return scheduler
+
+
+def _gift_reminders(app):
+    with app.app_context():
+        try:
+            from app.services import site_extras
+            from app.services.gift_service import send_expiry_reminders
+            if 10 <= site_extras.now().hour <= 20:      # never wake anyone at night
+                send_expiry_reminders()
+        except Exception as e:
+            print(f'Gift reminder error: {e}')
 
 
 def _monthly_perks(app):

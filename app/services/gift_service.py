@@ -14,6 +14,7 @@ from app.services import site_content, site_extras
 MIN_AMOUNT, MAX_AMOUNT = 10_000, 2_000_000
 DEFAULT_AMOUNTS = '40000, 80000, 100000, 200000'
 MAX_UNPAID_PER_PHONE = 3
+REMIND_DAYS = (30, 7)          # remind when a month is left, then a week (stage 1, stage 2)
 
 
 class GiftError(Exception):
@@ -307,6 +308,102 @@ def settle_pos_return(session_obj, amount, note, user_id=None):
             if need <= 0:
                 break
     return amount
+
+
+# ---------------------------------------------------------------------------
+# Expiry reminders
+# ---------------------------------------------------------------------------
+def expiring(days=REMIND_DAYS[0], today=None):
+    """Gifts with value left that expire within `days` (not yet expired), soonest first."""
+    from datetime import timedelta
+    today = today or site_extras.now().date()
+    return (GiftCard.query.filter(GiftCard.status == 'active', GiftCard.balance > 0,
+                                  GiftCard.expires_on >= today, GiftCard.expires_on <= today + timedelta(days=days))
+            .order_by(GiftCard.expires_on, GiftCard.id).all())
+
+
+def due_reminders(today=None):
+    """[(gift, stage)] for gifts whose next reminder is due. A gift first seen with a week or less
+    left gets only the last one, never two at once."""
+    today = today or site_extras.now().date()
+    out = []
+    for gift in expiring(REMIND_DAYS[0], today):
+        stage = 2 if gift.days_left(today) <= REMIND_DAYS[1] else 1
+        if (gift.reminder_stage or 0) < stage:
+            out.append((gift, stage))
+    return out
+
+
+def push_text(gift, lang, today=None):
+    """Title and body of the reminder sent to the person holding the gift, in their language."""
+    from app.translations import get_translation
+
+    def txt(key):
+        return site_content.text(key, lang) or get_translation(key, lang)
+    left = gift.days_left(today or site_extras.now().date())
+    title = txt('ws_gift_remind_title_week' if left <= REMIND_DAYS[1] else 'ws_gift_remind_title_month')
+    body = (txt('ws_gift_remind_body').replace('{amount}', f'{int(gift.balance):,} IQD')
+            .replace('{from}', gift.from_name).replace('{date}', gift.expires_on.strftime('%d/%m/%Y')))
+    return title, body
+
+
+def send_expiry_reminders(today=None):
+    """Send each due reminder once: a push to the devices that asked for it on the gift page, and
+    one note to the staff listing the gifts, so they can message buyers on WhatsApp.
+
+    Returns {'gifts': n, 'pushed': n}. Run by the scheduler; safe to run again (stages are saved).
+    """
+    from flask import url_for
+    from app.services.push_service import send_push_to_subscriptions, send_push_to_admins
+    if not site_extras.flag('x_gifts_on'):
+        return {'gifts': 0, 'pushed': 0}
+    today = today or site_extras.now().date()
+    due = due_reminders(today)
+    pushed = 0
+    for gift, stage in due:
+        by_lang = {}
+        for sub in gift.push_subscriptions:
+            by_lang.setdefault(sub.lang or 'en', []).append(sub)
+        for lang, subs in by_lang.items():
+            title, body = push_text(gift, lang, today)
+            try:
+                url = url_for('gift.gift_page', token=gift.token)
+            except RuntimeError:
+                url = f'/gift/{gift.token}'
+            pushed += send_push_to_subscriptions(subs, title, body, url)
+        gift.reminder_stage = stage
+    db.session.commit()
+    if due:
+        value = sum(int(g.balance or 0) for g, _ in due)
+        title = f'{len(due)} gift card{"s" if len(due) != 1 else ""} expire soon'
+        names = ', '.join(f'{g.number} ({g.days_left(today)}d)' for g, _ in due[:6]) + (' …' if len(due) > 6 else '')
+        message = f'{value:,} IQD left on them: {names}. Remind the buyers.'
+        try:
+            from app.services.notify import notify_admins
+            notify_admins(title=title, message=message, url='/admin/gifts?status=expiring', ntype='gift_expiring')
+        except Exception as exc:
+            db.session.rollback()
+            print('Gift reminder notify error:', exc)
+        send_push_to_admins(title, message, url='/admin/gifts?status=expiring')
+    return {'gifts': len(due), 'pushed': pushed}
+
+
+def whatsapp_reminder_url(gift, lang='en', today=None):
+    """wa.me link to the buyer with a ready reminder, or None without a phone."""
+    from urllib.parse import quote
+    from app.translations import get_translation
+    digits = _digits(gift.buyer_phone)
+    if len(digits) < 7:
+        return None
+    if digits.startswith('00'):
+        digits = digits[2:]
+    elif digits.startswith('0'):
+        digits = '964' + digits[1:]
+    text = (site_content.text('ws_gift_remind_wa', lang) or get_translation('ws_gift_remind_wa', lang))
+    text = (text.replace('{to}', gift.to_name).replace('{amount}', f'{int(gift.balance):,} IQD')
+            .replace('{date}', gift.expires_on.strftime('%d/%m/%Y') if gift.expires_on else '')
+            .replace('{code}', gift.code))
+    return f'https://wa.me/{digits}?text={quote(text)}'
 
 
 # ---------------------------------------------------------------------------

@@ -49,6 +49,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_gift_safety.py
+      - name: Gift card expiry reminders
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_gift_reminders.py
 
   deploy:
     needs: test

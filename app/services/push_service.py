@@ -98,14 +98,19 @@ def send_push_to_booking_customer(booking, title: str, body: str, url: str = '/'
 
     Returns the number of notifications delivered (0 means: use the WhatsApp fallback).
     """
+    from app.models.customer_push_subscription import CustomerPushSubscription
+    return send_push_to_subscriptions(CustomerPushSubscription.query.filter_by(booking_id=booking.id).all(),
+                                      title, body, url)
+
+
+def send_push_to_subscriptions(subs, title: str, body: str, url: str = '/'):
+    """Push to these guest browsers; drop the ones that are gone. Returns how many were delivered."""
     sent = 0
     try:
         from app import db
-        from app.models.customer_push_subscription import CustomerPushSubscription
         from pywebpush import webpush, WebPushException
 
         priv_file, _ = _ensure_keys()
-        subs = CustomerPushSubscription.query.filter_by(booking_id=booking.id).all()
         stale = []
         for sub in subs:
             try:

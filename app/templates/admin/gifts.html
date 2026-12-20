@@ -81,6 +81,7 @@
   {% for st in statuses %}
   <a class="btn btn-sm {{ 'btn-primary' if status == st else 'btn-outline-secondary' }}" href="{{ url_for('admin.gifts', status=st, q=q or None) }}">{{ t('gift_' ~ st) }} <span class="alp-num">{{ counts.get(st, 0) }}</span></a>
   {% endfor %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == 'expiring' else 'btn-outline-warning' if counts.get('expiring') else 'btn-outline-secondary' }}" href="{{ url_for('admin.gifts', status='expiring', q=q or None) }}"><i class="icon-hourglass"></i> {{ t('gift_expiring') }} <span class="alp-num">{{ counts.get('expiring', 0) }}</span></a>
 </form>
 
 <div class="card">
@@ -89,6 +90,8 @@
       <tbody>
       {% for g in rows %}
         {% set expired = g.status == 'active' and g.is_expired(today) %}
+        {% set left = g.days_left(today) if g.status == 'active' and g.balance > 0 and not expired else none %}
+        {% set soon = left is not none and left <= remind_days %}
         <tr id="gift-{{ g.id }}" {% if new_id == g.id %}class="table-success"{% endif %}>
           <td style="min-width: 220px">
             <strong class="alp-num">{{ g.number }}</strong>
@@ -100,6 +103,7 @@
             <span class="alp-pill {{ 'alp-pill--warning' if g.status == 'unpaid' else 'alp-pill--success' if g.status == 'active' and not expired else '' }}">
               {{ t('gift_expired') if expired else t('gift_' ~ g.status) }}</span>
             {% if g.expires_on and g.status == 'active' %}<div class="small alp-muted">{{ t('gift_until') }} {{ g.expires_on.strftime('%d/%m/%Y') }}</div>{% endif %}
+            {% if soon %}<span class="alp-pill alp-pill--warning mt-1">{{ t('gift_last_day') if left == 0 else t('gift_days_left').replace('{n}', left|string) }}</span>{% endif %}
           </td>
           <td class="text-end alp-num text-nowrap">
             {% if g.status == 'active' or g.status == 'used' %}<strong>{{ (g.balance|int)|iqd }}</strong><div class="small alp-muted">/ {{ (g.amount|int)|iqd }}</div>
@@ -124,6 +128,17 @@
             </details>
             {% else %}
             <div class="small alp-muted"><i class="icon-monitor"></i> {{ t('gift_use_at_till') }}</div>
+            {% endif %}
+            {% if soon %}
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+              {% if g.buyer_phone %}
+              <form method="post" action="{{ url_for('admin.gift_remind', gift_id=g.id) }}" target="_blank">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
+                <button class="btn btn-sm btn-outline-success text-nowrap" type="submit"><i class="icon-message-circle"></i> {{ t('gift_remind_wa') }}</button>
+              </form>
+              {% else %}<span class="small alp-muted">{{ t('gift_remind_no_phone') }}</span>{% endif %}
+              {% if g.reminded_at %}<span class="small alp-muted">{{ t('gift_reminded').replace('{date}', g.reminded_at.strftime('%d %b')) }}</span>{% endif %}
+            </div>
             {% endif %}
             {% if modules.members %}
             <form method="post" action="{{ url_for('admin.gift_to_card', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-2">

@@ -62,6 +62,13 @@ ADMIN_STRINGS = {
     'paid_from_gift': ('Paid by gift card', 'مدفوع ببطاقة هدية', 'ب کارتا دیاریێ هاتە دان'),
     'gift_left_on': ('Left on the gift', 'المتبقي على الهدية', 'ل سەر دیاریێ مای'),
     'gift_pos_bill': ('POS bill', 'فاتورة نقطة البيع', 'پسوولا POS'),
+    # Gift expiry reminders
+    'gift_expiring': ('Expiring soon', 'تنتهي قريباً', 'زوو ب دوماهی دێت'),
+    'gift_days_left': ('{n} days left', 'بقي {n} يوماً', '{n} ڕۆژ مان'),
+    'gift_last_day': ('Last day today', 'آخر يوم اليوم', 'ئەڤرۆ دوماهیک ڕۆژە'),
+    'gift_remind_wa': ('Remind on WhatsApp', 'تذكير عبر واتساب', 'ب واتسئاپێ بیرا وی بینە'),
+    'gift_remind_no_phone': ('No phone to remind', 'لا يوجد رقم للتذكير', 'ژمارە نینە بۆ بیرئینانێ'),
+    'gift_reminded': ('Reminded {date}', 'تم التذكير {date}', 'بیرئینان هاتە کرن {date}'),
     # Gift money safety: spend at the till, managers for anything else
     'gift_use_at_till': ('Spend it at the till: POS > Gift card.', 'تُستخدم في الكاشير: نقطة البيع > بطاقة هدية.',
                          'ل کاشێری بکاربینە: POS > کارتا دیاریێ.'),

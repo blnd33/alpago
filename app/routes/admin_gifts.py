@@ -9,7 +9,7 @@ only (admin or super admin), always with a reason.
 """
 from datetime import datetime
 
-from flask import render_template, request, redirect, url_for, flash, abort
+from flask import render_template, request, redirect, url_for, flash, abort, session
 from flask_login import login_required, current_user
 from sqlalchemy import or_
 
@@ -23,6 +23,7 @@ from app.utils.permissions import permission_required
 
 PERM = 'can_use_pos'
 STATUSES = ('unpaid', 'active', 'used', 'cancelled')
+EXPIRING = 'expiring'       # a filter, not a status: active, value left, expires within a month
 
 
 def _gift_or_404(gift_id):
@@ -57,10 +58,14 @@ def _back(gift=None):
 @login_required
 @permission_required(PERM)
 def gifts():
-    status = request.args.get('status') if request.args.get('status') in STATUSES else None
+    status = request.args.get('status') if request.args.get('status') in STATUSES + (EXPIRING,) else None
     q = (request.args.get('q') or '').strip()
+    today = site_extras.now().date()
+    expiring_ids = [g.id for g in gs.expiring(today=today)]
     query = GiftCard.query
-    if status:
+    if status == EXPIRING:
+        query = query.filter(GiftCard.id.in_(expiring_ids or [0]))
+    elif status:
         query = query.filter_by(status=status)
     if q:
         code = clean_code(q)
@@ -73,15 +78,17 @@ def gifts():
         if len(digits) >= 4:
             conds.append(GiftCard.buyer_phone.like(f'%{digits[-7:]}%'))
         query = query.filter(or_(*conds))
-    rows = query.order_by(GiftCard.created_at.desc()).limit(200).all()
+    order = (GiftCard.expires_on, GiftCard.id) if status == EXPIRING else (GiftCard.created_at.desc(),)
+    rows = query.order_by(*order).limit(200).all()
     month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     sold = (db.session.query(db.func.coalesce(db.func.sum(GiftCard.amount), 0))
             .filter(GiftCard.paid_at >= month_start, GiftCard.status != 'cancelled').scalar())
     open_value = (db.session.query(db.func.coalesce(db.func.sum(GiftCard.balance), 0))
                   .filter(GiftCard.status == 'active').scalar())
     counts = dict(db.session.query(GiftCard.status, db.func.count(GiftCard.id)).group_by(GiftCard.status).all())
+    counts[EXPIRING] = len(expiring_ids)
     return render_template('admin/gifts.html', rows=rows, status=status, q=q, statuses=STATUSES, counts=counts,
-                           sold=sold, open_value=open_value, today=site_extras.now().date(),
+                           sold=sold, open_value=open_value, today=today, remind_days=gs.REMIND_DAYS[0],
                            gifts_on=site_extras.flag('x_gifts_on'), amounts=gs.amounts(), styles=gs.STYLES,
                            min_amount=gs.MIN_AMOUNT, max_amount=gs.MAX_AMOUNT,
                            open_sell=request.args.get('sell') == '1', new_id=request.args.get('new', type=int),
@@ -109,6 +116,22 @@ def gift_sell():
     flash(f'{gift.number} sold: {int(gift.amount):,} IQD ({gift.paid_method}). Code {gift.code}. '
           'Open its gift page to print it or send the link.', 'success')
     return redirect(url_for('admin.gifts', q=gift.code, new=gift.id) + f'#gift-{gift.id}')
+
+
+@admin_bp.route('/gifts/<int:gift_id>/remind', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_remind(gift_id):
+    """Open WhatsApp to the buyer with a reminder, and note that staff sent one."""
+    gift = _gift_or_404(gift_id)
+    url = gs.whatsapp_reminder_url(gift, session.get('lang', 'en')) if gift.usable(site_extras.now().date()) else None
+    if not url:
+        flash('This gift has no phone to message, or nothing left to use.', 'warning')
+        return _back(gift)
+    gift.reminded_at = datetime.now()
+    db.session.commit()
+    _log('gift_reminded', gift, 'Buyer reminded on WhatsApp that the gift expires soon', gift.balance, 'system')
+    return redirect(url)
 
 
 @admin_bp.route('/gifts/<int:gift_id>/paid', methods=['POST'])

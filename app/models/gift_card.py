@@ -52,6 +52,9 @@ class GiftCard(db.Model):
     paid_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     expires_on = db.Column(db.Date)
     cancelled_at = db.Column(db.DateTime)                  # a paid gift cancelled then: its money went back to the buyer
+    # Expiry reminders: 0 none yet, 1 the "a month left" one went out, 2 the "a week left" one
+    reminder_stage = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    reminded_at = db.Column(db.DateTime)                   # staff last messaged the buyer about it
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)
 
     uses = db.relationship('GiftUse', backref='gift', lazy=True, order_by='GiftUse.id', cascade='all, delete-orphan')
@@ -65,6 +68,12 @@ class GiftCard(db.Model):
 
     def usable(self, today=None):
         return self.status == 'active' and self.balance > 0 and not self.is_expired(today)
+
+    def days_left(self, today=None):
+        """Days until the last day it can be used (0 on that day), or None without an expiry."""
+        if not self.expires_on:
+            return None
+        return (self.expires_on - (today or datetime.now().date())).days
 
 
 class GiftUse(db.Model):

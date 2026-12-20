@@ -37,13 +37,22 @@
           <p>{{ t('ws_gift_st_expired') }}</p>
         {% else %}
           <p class="gc-left"><span>{{ t('ws_gift_left') }}</span> <strong class="ws-num" dir="ltr">{{ (gift.balance|int)|iqd }}</strong></p>
-          {% if gift.expires_on %}<p class="bk-note">{{ t('ws_gift_valid').replace('{date}', gift.expires_on.strftime('%d/%m/%Y')) }}</p>{% endif %}
+          {% if gift.expires_on %}<p class="bk-note">{{ t('ws_gift_valid').replace('{date}', gift.expires_on.strftime('%d/%m/%Y')) }}</p>
+            {% set left = gift.days_left(today) %}
+            {% if left <= 30 %}<p class="gc-soon"><strong>{{ t('ws_gift_last_day') if left == 0 else t('ws_gift_days_left').replace('{n}', left|string) }}</strong></p>{% endif %}
+          {% endif %}
           <p>{{ t('ws_gift_how') }}</p>
           <div class="ws-actions" style="margin-top: 16px">
             <a class="ws-btn" target="_blank" rel="noopener"
                href="https://wa.me/?text={{ (t('ws_gift_share_text').replace('{from}', gift.from_name).replace('{amount}', (gift.amount|int)|iqd) ~ ' ' ~ share)|urlencode }}">{{ t('ws_gift_share_wa') }}</a>
             <button type="button" class="ws-link" data-copy="{{ share }}">{{ t('ws_gift_copy') }}</button>
           </div>
+          {% if gift.expires_on %}
+          <div class="gc-remind" style="margin-top: 16px">
+            <button type="button" class="ws-link" id="gcRemindBtn" hidden>{{ t('ws_gift_remind_me') }}</button>
+            <p class="bk-note" id="gcRemindState" role="status"></p>
+          </div>
+          {% endif %}
         {% endif %}
       </div>
     </div>
@@ -62,4 +71,37 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
   });
 });
 </script>
+{% if gift.expires_on and gift.usable(today) %}
+<script>
+(function () {
+  var btn = document.getElementById('gcRemindBtn'), state = document.getElementById('gcRemindState');
+  if (!btn || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  if (Notification.permission === 'denied') { state.textContent = {{ t('ws_gift_remind_blocked')|tojson }}; return; }
+  btn.hidden = false;
+  function b64(s) {
+    var pad = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+  }
+  function key(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error({{ t('ws_gift_remind_blocked')|tojson }});
+      return Promise.all([navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }),
+                          fetch('{{ url_for('booking.customer_vapid_key') }}').then(function (r) { return r.json(); })]);
+    }).then(function (res) {
+      return res[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(res[1].key) });
+    }).then(function (sub) {
+      return fetch('{{ url_for('gift.gift_push_subscribe', token=gift.token) }}', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: sub.endpoint, p256dh: key(sub.getKey('p256dh')), auth: key(sub.getKey('auth')) })
+      });
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success) throw new Error(d.message);
+      btn.hidden = true; state.textContent = d.message;
+    }).catch(function (err) { btn.disabled = false; state.textContent = err.message || {{ t('ws_gift_remind_blocked')|tojson }}; });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
