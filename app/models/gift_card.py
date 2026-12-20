@@ -8,8 +8,9 @@ GiftCard   status: unpaid | active | used (nothing left) | cancelled
            token   the gift page link (/gift/<token>), sent to the person who gets the gift
            code    what is handed over at the counter; never part of the link
            amount  value in IQD; balance is what is left
-GiftUse    every time value is taken from a gift (at the counter, onto a member card) or
-           given back (amount < 0). The money is counted once, when the gift is paid.
+GiftUse    every time value is taken from a gift (at the counter, onto a member card, or as a
+           payment on a POS bill) or given back (amount < 0). The money is counted once, when
+           the gift is paid.
 """
 import secrets
 from datetime import datetime
@@ -71,10 +72,13 @@ class GiftUse(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     gift_id = db.Column(db.Integer, db.ForeignKey('gift_card.id', ondelete='CASCADE'), nullable=False, index=True)
     amount = db.Column(db.Float, nullable=False)           # + taken from the gift, - given back
-    kind = db.Column(db.String(12), nullable=False, default='counter')   # counter | card | undo
+    kind = db.Column(db.String(12), nullable=False, default='counter')   # counter | card | undo | pos | pos_back
+    # pos: paid part of a POS bill with the gift; pos_back: a return on that bill put value back (amount < 0)
+    pos_session_id = db.Column(db.Integer, db.ForeignKey('pos_session.id', ondelete='SET NULL'), nullable=True, index=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True)
     note = db.Column(db.String(200))
     user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
 
     user = db.relationship('User')
+    pos_session = db.relationship('POSSession')

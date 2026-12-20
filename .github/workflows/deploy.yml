@@ -29,6 +29,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/smoke_admin.py
+      - name: Gift card payments at the POS
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_gift_pos.py
 
   deploy:
     needs: test

@@ -198,7 +198,7 @@ def receipt_archive():
     if start_date: query = query.filter(POSSession.created_at >= start_date)
     if end_date:   query = query.filter(POSSession.created_at <= end_date)
     if session_type != 'all': query = query.filter(POSSession.session_type == session_type)
-    if payment != 'all':      query = query.filter(POSSession.payment_method == payment)
+    if payment != 'all':      query = query.filter(POSSession.payment_filter(payment))
     if search:
         query = query.filter(db.or_(
             POSSession.customer_name.ilike(f'%{search}%'),
@@ -2175,7 +2175,7 @@ def invoices():
     if session_type != 'all':
         query = query.filter(POSSession.session_type == session_type)
     if payment != 'all':
-        query = query.filter(POSSession.payment_method == payment)
+        query = query.filter(POSSession.payment_filter(payment))
     if search:
         like = f'%{search}%'
         conditions = [
@@ -2217,6 +2217,7 @@ def invoices():
 @permission_required('can_view_reports')
 def invoice_detail(session_id):
     from app.models.pos_session import POSSession
+    from app.services import gift_service
 
     session_obj = POSSession.query.get_or_404(session_id)
 
@@ -2231,6 +2232,7 @@ def invoice_detail(session_id):
         returns=session_obj.get_returns(),
         products=products,
         back_args=request.args.to_dict(),
+        gift_paid=gift_service.pos_gift_paid(session_obj),
     )
 
 
@@ -2381,7 +2383,7 @@ def reports():
     orders = Order.query.filter(Order.created_at >= start_datetime, Order.created_at <= end_datetime, Order.status.in_(['confirmed', 'completed', 'delivered'])).all()
     total_orders = len(orders)
     order_revenue = sum(o.total_price or 0 for o in orders)
-    pos_revenue = pos_cash = pos_card = pos_credit = total_pos_sessions = active_pos_sessions = 0
+    pos_revenue = pos_cash = pos_card = pos_credit = pos_gift = total_pos_sessions = active_pos_sessions = 0
     pos_gross_revenue = pos_refunded = pos_exchanged = pos_returns_count = 0
     if POSSession:
         pos_sessions = POSSession.query.filter(POSSession.created_at >= start_datetime, POSSession.created_at <= end_datetime, POSSession.status == 'paid').all()
@@ -2392,6 +2394,7 @@ def reports():
         pos_cash = sum(s.payment_breakdown().get('cash', 0) for s in pos_sessions)
         pos_card = sum(s.payment_breakdown().get('card', 0) for s in pos_sessions)
         pos_credit = sum(s.payment_breakdown().get('credit', 0) for s in pos_sessions)
+        pos_gift = sum(s.payment_breakdown().get('gift', 0) for s in pos_sessions)   # paid from gift cards: no cash in the drawer
         pos_gross_revenue = sum(s.total_amount or 0 for s in pos_sessions)
         pos_refunded = sum(s.get_refunded_total() for s in pos_sessions)
         pos_exchanged = sum(s.get_exchange_total() for s in pos_sessions)
@@ -2439,7 +2442,7 @@ def reports():
         total_bookings=total_bookings, booking_revenue=booking_revenue,
         total_orders=total_orders, order_revenue=order_revenue,
         total_pos_sessions=total_pos_sessions, active_pos_sessions=active_pos_sessions,
-        pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit,
+        pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit, pos_gift=pos_gift,
         card_money_cash=card_money_cash, card_money_card=card_money_card,
         lesson_count=lesson_count, lesson_revenue=lesson_revenue, lesson_cash=lesson_cash, lesson_card=lesson_card,
         report_month=(date.today().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'),

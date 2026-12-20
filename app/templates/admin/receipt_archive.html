@@ -438,6 +438,10 @@
                 <span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ L('دين') }}</span>
               {% elif s.payment_method == 'split' %}
                 <span class="bdg card"><i class="icon-users"></i> {{ t('split_bill') }}</span>
+              {% elif s.payment_method == 'credit' %}
+                <span class="bdg card"><i class="icon-wallet"></i> {{ t('card_credit') }}</span>
+              {% elif s.payment_method == 'gift' %}
+                <span class="bdg card"><i class="icon-gift"></i> {{ t('pay_gift_card') }}</span>
               {% else %}<span class="cell-muted">—</span>{% endif %}
             </td>
             <td>

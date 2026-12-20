@@ -229,6 +229,8 @@
   /* ─── Membership card ─── */
   .pos-member { border: 1px dashed var(--border-strong); border-radius: var(--alp-radius); padding: .6rem .75rem; margin-bottom: .75rem; }
   .pos-member.is-attached { border-style: solid; }
+  .qs-gift { border: 1px solid var(--border); border-radius: var(--alp-radius); padding: .6rem .75rem; margin-bottom: .5rem; }
+  .qs-gift .pos-gift-code { text-transform: uppercase; letter-spacing: .04em; }
   .pos-member__eyebrow { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .2rem; }
   [dir="rtl"] .pos-member__eyebrow { letter-spacing: 0; }
   .pos-member__name { font-weight: 500; color: var(--text-primary); overflow-wrap: anywhere; }
@@ -540,6 +542,36 @@
       </button>
       {% endif %}
 
+      {% if gifts_enabled %}
+      <button type="button" class="btn btn-outline-secondary w-100 mb-2" id="giftToggle" aria-expanded="false" aria-controls="qsGiftPanel" disabled>
+        <i class="icon-gift me-2"></i>{{ t('pay_gift_card') }}
+      </button>
+      <div class="qs-gift" id="qsGiftPanel" hidden>
+        <label class="form-label small mb-1" for="qsGiftCode">{{ t('gift_code_label') }}</label>
+        <div class="input-group input-group-sm mb-1">
+          <input type="text" id="qsGiftCode" class="form-control pos-gift-code" dir="ltr" maxlength="20" autocomplete="off" spellcheck="false" placeholder="{{ t('gift_code_ph') }}">
+          <button type="button" class="btn btn-outline-secondary" id="qsGiftCheck">{{ t('gift_check') }}</button>
+        </div>
+        <div class="small" id="qsGiftMsg" role="status" aria-live="polite" style="color:var(--alp-danger-ink)"></div>
+        <div id="qsGiftInfo" hidden>
+          <div class="d-flex justify-content-between small"><span>{{ t('gift_for') }}</span><strong id="qsGiftTo"></strong></div>
+          <div class="d-flex justify-content-between small"><span>{{ t('gift_on_it') }}</span><strong class="alp-num" id="qsGiftBalance"></strong></div>
+          <div class="d-flex justify-content-between small"><span>{{ t('gift_pays') }}</span><strong class="alp-num" id="qsGiftPays"></strong></div>
+          <div class="mt-1" id="qsGiftRestRow" hidden>
+            <label class="form-label small mb-1" for="qsGiftRest">{{ t('gift_rest_by') }} · <strong class="alp-num" id="qsGiftRestAmt"></strong></label>
+            <select id="qsGiftRest" class="form-select form-select-sm">
+              <option value="cash">{{ L('نقدي') }}</option>
+              <option value="card">{{ L('بطاقة') }}</option>
+              <option value="credit" id="qsGiftRestCredit" hidden disabled>{{ t('card_credit') }}</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-primary w-100 mt-2" id="qsGiftPay" onclick="checkout('gift')">
+            <i class="icon-gift me-2"></i>{{ L('تأكيد الدفع') }}
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
       <button type="button" class="btn btn-danger w-100" onclick="openDebtModal()" id="debtBtn" disabled>
         <i class="fas fa-user-clock me-2"></i>{{ L('تسجيل كدين') }}
       </button>
@@ -697,6 +729,7 @@ function updateCartUI() {
 
   [cashBtn, cardBtn, clearBtn, debtBtn].forEach(b => { if (b) b.disabled = !hasItems; });
   updateCreditButton(0);
+  QsGift.setTotal(0);
   const memberRow = document.getElementById('memberDiscountRow');
   if (memberRow) memberRow.style.display = 'none';
 
@@ -765,6 +798,7 @@ function updateCartUI() {
     document.getElementById('subtotalDisplay').textContent = formatNumber(subtotal) + ' IQD';
   }
   updateCreditButton(finalTotal);
+  QsGift.setTotal(finalTotal);
 
   if (discountAmt > 0) {
     const discVal = parseFloat(document.getElementById('discountValue')?.value) || 0;
@@ -837,7 +871,8 @@ function checkout(method) {
   if (debtBtn) debtBtn.disabled = true;
 
   if (method === 'credit' && !member) return;
-  const btn = document.getElementById({ cash: 'cashBtn', card: 'cardBtn', credit: 'creditBtn' }[method]);
+  if (method === 'gift' && !QsGift.ready()) return;
+  const btn = document.getElementById({ cash: 'cashBtn', card: 'cardBtn', credit: 'creditBtn', gift: 'qsGiftPay' }[method]);
   const origHTML = btn ? btn.innerHTML : '';
   if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
@@ -852,7 +887,10 @@ function checkout(method) {
       discount_type: discountType,
       discount_value: discountValue,
       member_id: member ? member.id : null,
-      card_pin: method === 'credit' ? (document.getElementById('qsCardPin')?.value || '') : ''
+      card_pin: (method === 'credit' || (method === 'gift' && QsGift.restMethod() === 'credit'))
+        ? (document.getElementById('qsCardPin')?.value || '') : '',
+      gift_code: method === 'gift' ? QsGift.code() : '',
+      gift_rest_method: method === 'gift' ? QsGift.restMethod() : ''
     })
   })
   .then(r => r.json())
@@ -872,6 +910,71 @@ function checkout(method) {
     if (debtBtn) debtBtn.disabled = false;
   });
 }
+
+// ── Gift card: check the code, the gift pays what it has, the rest by cash/card/credit ──
+const QsGift = (function () {
+  const panel = document.getElementById('qsGiftPanel'), toggleBtn = document.getElementById('giftToggle');
+  if (!panel) return { setTotal() {}, ready() { return false; }, code() { return ''; }, restMethod() { return ''; } };
+  const codeIn = document.getElementById('qsGiftCode'), msg = document.getElementById('qsGiftMsg');
+  const infoEl = document.getElementById('qsGiftInfo'), restRow = document.getElementById('qsGiftRestRow');
+  const restSel = document.getElementById('qsGiftRest'), restCredit = document.getElementById('qsGiftRestCredit');
+  const payBtn = document.getElementById('qsGiftPay');
+  const T = { checkFirst: {{ t('gift_check_first')|tojson }}, error: {{ L('فشل الاتصال بالسيرفر')|tojson }},
+              short: {{ t('not_enough_credit')|tojson }} };
+  let info = null, total = 0, busy = false;
+
+  function rest() { return info ? Math.max(0, total - Math.min(info.balance, total)) : total; }
+  function render() {
+    toggleBtn.disabled = !cart.length;
+    if (!cart.length && !panel.hidden) { panel.hidden = true; toggleBtn.setAttribute('aria-expanded', 'false'); }
+    const canCredit = !!member;
+    restCredit.hidden = !canCredit; restCredit.disabled = !canCredit;
+    if (!canCredit && restSel.value === 'credit') restSel.value = 'cash';
+    infoEl.hidden = !info;
+    if (!info) return;
+    const pays = Math.min(info.balance, total), r = total - pays;
+    document.getElementById('qsGiftTo').textContent = info.to_name + ' · ' + info.number;
+    document.getElementById('qsGiftBalance').textContent = formatNumber(info.balance) + ' IQD';
+    document.getElementById('qsGiftPays').textContent = formatNumber(pays) + ' IQD';
+    document.getElementById('qsGiftRestAmt').textContent = formatNumber(r) + ' IQD';
+    restRow.hidden = r <= 0;
+    const shortCredit = r > 0 && restSel.value === 'credit' && member && r > member.balance;
+    payBtn.disabled = !cart.length || shortCredit;
+    payBtn.title = shortCredit ? T.short : '';
+  }
+  function check() {
+    const value = codeIn.value.trim();
+    if (!value) { msg.textContent = T.checkFirst; codeIn.focus(); return; }
+    if (busy) return;
+    busy = true;
+    fetch('/pos/gift/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: value }) })
+      .then(r => r.json())
+      .then(d => {
+        info = d.success ? d.gift : null;
+        msg.textContent = d.success ? '' : (d.message || T.error);
+        if (info) codeIn.value = info.code;
+        render();
+        if (info) payBtn.focus();
+      })
+      .catch(() => { info = null; msg.textContent = T.error; render(); })
+      .finally(() => { busy = false; });
+  }
+  toggleBtn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    toggleBtn.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) codeIn.focus();
+  });
+  document.getElementById('qsGiftCheck').addEventListener('click', check);
+  codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); check(); } });
+  codeIn.addEventListener('input', () => { if (info) { info = null; msg.textContent = ''; render(); } });
+  restSel.addEventListener('change', render);
+  return {
+    setTotal(t) { total = t; render(); },
+    ready() { if (!info) { msg.textContent = T.checkFirst; return false; } return true; },
+    code() { return info ? info.code : codeIn.value.trim(); },
+    restMethod() { return info && rest() > 0 ? restSel.value : ''; }
+  };
+})();
 
 // ── Membership card ──────────────────────────────────────
 function memberDiscountFor(subtotal) {

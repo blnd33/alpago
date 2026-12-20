@@ -179,7 +179,7 @@
   var T = {
     iqd: 'IQD', vsLast: {{ t('ow_vs_last')|tojson }}, noPrev: {{ t('ow_no_prev')|tojson }}, prevFull: {{ t('ow_prev_full')|tojson }},
     courts: {{ t('ow_src_courts')|tojson }}, till: {{ t('ow_src_till')|tojson }}, store: {{ t('ow_src_store')|tojson }}, lessons: {{ t('ow_src_lessons')|tojson }},
-    cash: {{ t('cash')|tojson }}, card: {{ t('card')|tojson }}, credit: {{ t('card_credit')|tojson }}, debt: {{ t('ow_on_account')|tojson }}, split: {{ t('ow_split')|tojson }},
+    cash: {{ t('cash')|tojson }}, card: {{ t('card')|tojson }}, credit: {{ t('card_credit')|tojson }}, gift: {{ t('pay_gift_card')|tojson }}, debt: {{ t('ow_on_account')|tojson }}, split: {{ t('ow_split')|tojson }},
     openBills: {{ t('ow_open_bills')|tojson }}, later: {{ t('ow_later_tonight')|tojson }}, bills: {{ t('ow_bills')|tojson }},
     updated: {{ t('ow_updated')|tojson }}, stale: {{ t('ow_stale')|tojson }}, today: {{ t('ow_today')|tojson }},
     noMoney: {{ t('ow_no_money')|tojson }}, quickSale: {{ t('ow_quick_sale')|tojson }}, order: {{ t('ow_online_order')|tojson }},
@@ -274,6 +274,7 @@
     chip(T.cash, compact(m.cash));
     chip(T.card, compact(m.card));
     if (m.credit) chip(T.credit, compact(m.credit));
+    if (m.gift) chip(T.gift, compact(m.gift));
     if (m.debt) chip(T.debt, compact(m.debt));
     chip(T.openBills.replace('{n}', td.open_count), compact(td.open_total));
     chip(T.later.replace('{n}', td.later_count), compact(td.later_tonight));

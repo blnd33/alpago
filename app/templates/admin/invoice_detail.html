@@ -261,8 +261,12 @@
             {% elif session.payment_method == 'debt' %}<span class="bdg debt"><i class="fas fa-file-invoice-dollar"></i> {{ tr('Debt','دين','دەین') }}</span>
             {% elif session.payment_method == 'split' %}<span class="bdg card"><i class="icon-users"></i> {{ tr('Split','مقسّم','دابەشکری') }}</span>
             {% elif session.payment_method == 'credit' %}<span class="bdg card"><i class="icon-wallet"></i> {{ tr('Card credit','رصيد البطاقة','بالانسا کارتێ') }}</span>
-              {% for p in session.payment_parts() %}<div class="small" style="margin-top:4px">{{ p.payer }} · {{ tr('Cash','نقدي','نەقد') if p.method == 'cash' else tr('Card','بطاقة','کارت') }} · <bdi>{{ p.amount|iqd }}</bdi></div>{% endfor %}
+            {% elif session.payment_method == 'gift' %}<span class="bdg card"><i class="icon-gift"></i> {{ tr('Gift card','بطاقة هدية','کارتا دیاریێ') }}</span>
             {% else %}—{% endif %}
+            {% if session.is_split %}
+              {% set part_labels = {'cash': tr('Cash','نقدي','نەقد'), 'card': tr('Card','بطاقة','کارت'), 'credit': tr('Card credit','رصيد البطاقة','بالانسا کارتێ'), 'gift': tr('Gift card','بطاقة هدية','کارتا دیاریێ')} %}
+              {% for p in session.payment_parts() %}<div class="small" style="margin-top:4px">{{ p.payer }} · {{ part_labels.get(p.method, p.method) }} · <bdi>{{ p.amount|iqd }}</bdi></div>{% endfor %}
+            {% endif %}
           </div>
         </div>
         {% if session.play_time_price and session.play_time_price > 0 %}
@@ -598,11 +602,14 @@
           <div style="margin-bottom:10px;">
             <label class="form-lbl">{{ tr('Settlement method','طريقة التسوية','ڕێکا پارەدانێ') }}</label>
             <select name="refund_method" class="form-ctl">
-              <option value="cash" {{ 'selected' if session.payment_method not in ('card', 'debt', 'credit') }}>{{ tr('Cash','نقدي','نەقد') }}</option>
+              <option value="cash" {{ 'selected' if session.payment_method not in ('card', 'debt', 'credit', 'gift') }}>{{ tr('Cash','نقدي','نەقد') }}</option>
               <option value="card" {{ 'selected' if session.payment_method == 'card' }}>{{ tr('Card','بطاقة','کارت') }}</option>
               <option value="debt" {{ 'selected' if session.payment_method == 'debt' }}>{{ tr('Adjust debt','تعديل الدين','گوهۆڕینا دەینی') }}</option>
               {% if session.member_id %}
               <option value="credit" {{ 'selected' if session.payment_method == 'credit' }}>{{ tr('Membership card credit','رصيد بطاقة العضوية','بالانسا کارتا ئەندامیێ') }}</option>
+              {% endif %}
+              {% if gift_paid %}
+              <option value="gift" {{ 'selected' if session.payment_method == 'gift' }}>{{ tr('Back on the gift card','إرجاع إلى بطاقة الهدية','بزڤڕینە سەر کارتا دیاریێ') }} ({{ gift_paid|iqd }})</option>
               {% endif %}
             </select>
           </div>

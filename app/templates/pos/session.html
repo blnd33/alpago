@@ -287,6 +287,8 @@
   .pos-member__prepaid { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .8rem; color: var(--success); }
   .pos-credit-panel { border: 1px solid var(--border); border-radius: var(--alp-radius); padding: .6rem .75rem; }
   .split-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr); gap: .5rem; }
+  .split-row input[name=split_gift_code] { grid-column: 1 / -1; }
+  .pos-gift-code { text-transform: uppercase; letter-spacing: .04em; }
   @media (max-width: 575.98px) { .split-row { grid-template-columns: 1fr 1fr; } .split-row input[name=split_payer] { grid-column: 1 / -1; } }
 
   /* ✅ Barcode flash feedback */
@@ -715,7 +717,7 @@
 
               <div class="mb-3">
                 <label class="form-label">{{ L('طريقة الدفع') }}</label>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                   <button type="button" class="payment-method-btn payment-method active" data-method="cash">
                     <i class="fas fa-money-bill-wave"></i>{{ L('نقدي') }}
                   </button>
@@ -728,6 +730,11 @@
                   {% if card %}
                   <button type="button" class="payment-method-btn payment-method" data-method="credit">
                     <i class="icon-wallet"></i>{{ t('card_credit') }}
+                  </button>
+                  {% endif %}
+                  {% if gifts_enabled %}
+                  <button type="button" class="payment-method-btn payment-method" data-method="gift">
+                    <i class="icon-gift"></i>{{ t('pay_gift_card') }}
                   </button>
                   {% endif %}
                 </div>
@@ -757,6 +764,32 @@
                 <input type="password" name="card_pin" id="cardPin" class="form-control" inputmode="numeric" maxlength="6" autocomplete="off" disabled>
               </div>
               {% endif %}
+              {% endif %}
+
+              {% if gifts_enabled %}
+              <div class="pos-credit-panel mb-3" id="giftPanel" hidden>
+                <label class="form-label" for="giftCode">{{ t('gift_code_label') }}</label>
+                <div class="input-group mb-2">
+                  <input type="text" name="gift_code" id="giftCode" class="form-control pos-gift-code" maxlength="20"
+                         placeholder="{{ t('gift_code_ph') }}" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled>
+                  <button type="button" class="btn btn-outline-secondary" id="giftCheckBtn">{{ t('gift_check') }}</button>
+                </div>
+                <div class="small" id="giftMsg" role="status" aria-live="polite" style="color:var(--alp-danger-ink)"></div>
+                <div id="giftInfo" hidden>
+                  <div class="d-flex justify-content-between small"><span>{{ t('gift_for') }}</span><strong id="giftTo"></strong></div>
+                  <div class="d-flex justify-content-between small"><span>{{ t('gift_on_it') }}</span><strong class="alp-num" id="giftBalance"></strong></div>
+                  <div class="d-flex justify-content-between small"><span>{{ t('gift_pays') }}</span><strong class="alp-num" id="giftPays"></strong></div>
+                  <div class="d-flex justify-content-between small"><span>{{ t('gift_left_after') }}</span><strong class="alp-num" id="giftAfter"></strong></div>
+                  <div class="mt-2" id="giftRestRow" hidden>
+                    <label class="form-label small mb-1" for="giftRest">{{ t('gift_rest_by') }} · <strong class="alp-num" id="giftRestAmt"></strong></label>
+                    <select name="gift_rest_method" id="giftRest" class="form-select form-select-sm" disabled>
+                      <option value="cash">{{ L('نقدي') }}</option>
+                      <option value="card">{{ L('بطاقة') }}</option>
+                      {% if card %}<option value="credit">{{ t('card_credit') }}</option>{% endif %}
+                    </select>
+                  </div>
+                </div>
+              </div>
               {% endif %}
             </div>
           </div>
@@ -968,6 +1001,7 @@ function updateModalTotals() {
 
   const mr = el('modalManualDiscountRow');
   if (mr) mr.classList.toggle('d-none', manual <= 0);
+  Gift.refresh();
   updateCredit();
 }
 
@@ -976,10 +1010,12 @@ function updateCredit() {
   if (!Card) return;
   const method = document.getElementById('paymentMethod')?.value;
   const onCredit = method === 'credit';
-  const splitCredit = method === 'split' && Array.from(document.querySelectorAll('#splitRows [name=split_method]')).some(s => s.value === 'credit');
-  let due = 0;
+  const giftCredit = method === 'gift' ? Gift.creditDue() : 0;
+  const splitCredit = (method === 'split' && Array.from(document.querySelectorAll('#splitRows [name=split_method]')).some(s => s.value === 'credit'))
+                      || giftCredit > 0;
+  let due = giftCredit;
   if (onCredit) due = billTotal();
-  if (splitCredit) document.querySelectorAll('#splitRows .split-row').forEach(r => {
+  if (method === 'split') document.querySelectorAll('#splitRows .split-row').forEach(r => {
     if (r.querySelector('[name=split_method]').value === 'credit') due += parseFloat(r.querySelector('[name=split_amount]').value) || 0;
   });
   const panel = document.getElementById('creditPanel'), pin = document.getElementById('pinField');
@@ -1076,9 +1112,72 @@ document.querySelectorAll('.payment-method').forEach(btn => {
     const pm = document.getElementById('paymentMethod');
     if (pm) pm.value = this.dataset.method;
     Split.toggle(this.dataset.method === 'split');
+    Gift.toggle(this.dataset.method === 'gift');
     updateCredit();
   });
 });
+
+// ── Pay with a gift card: check the code, the gift pays what it has, the rest by cash/card/credit ──
+const GiftsOn = {{ 'true' if gifts_enabled else 'false' }};
+const Gift = (function () {
+  const panel = document.getElementById('giftPanel');
+  if (!GiftsOn || !panel) return { toggle() {}, refresh() {}, creditDue() { return 0; }, blocking() { return false; } };
+  const code = document.getElementById('giftCode'), msg = document.getElementById('giftMsg');
+  const infoEl = document.getElementById('giftInfo'), restRow = document.getElementById('giftRestRow');
+  const restSel = document.getElementById('giftRest'), confirmBtn = document.getElementById('confirmPayBtn');
+  const T = { checkFirst: {{ t('gift_check_first')|tojson }}, error: {{ L('حدث خطأ في الاتصال')|tojson }} };
+  let on = false, info = null, busy = false;
+
+  function split() {
+    const total = billTotal(), pays = info ? Math.min(info.balance, total) : 0;
+    return { total, pays, rest: total - pays };
+  }
+  function refresh() {
+    if (!on) return;
+    infoEl.hidden = !info;
+    if (info) {
+      const p = split();
+      document.getElementById('giftTo').textContent = info.to_name + ' · ' + info.number;
+      document.getElementById('giftBalance').textContent = fmt(info.balance) + ' IQD';
+      document.getElementById('giftPays').textContent = fmt(p.pays) + ' IQD';
+      document.getElementById('giftAfter').textContent = fmt(info.balance - p.pays) + ' IQD';
+      document.getElementById('giftRestAmt').textContent = fmt(p.rest) + ' IQD';
+      restRow.hidden = p.rest <= 0;
+      restSel.disabled = p.rest <= 0;
+    } else {
+      restSel.disabled = true;
+    }
+    confirmBtn.disabled = !info;
+  }
+  function check() {
+    const value = code.value.trim();
+    if (!value || busy) { if (!value) { msg.textContent = T.checkFirst; code.focus(); } return; }
+    busy = true;
+    fetch('/pos/gift/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: value }) })
+      .then(r => r.json())
+      .then(d => {
+        info = d.success ? d.gift : null;
+        msg.textContent = d.success ? '' : (d.message || T.error);
+        if (info) code.value = info.code;
+        refresh(); updateCredit();
+      })
+      .catch(() => { info = null; msg.textContent = T.error; refresh(); })
+      .finally(() => { busy = false; });
+  }
+  document.getElementById('giftCheckBtn').addEventListener('click', check);
+  code.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+  code.addEventListener('input', () => { if (info) { info = null; msg.textContent = ''; refresh(); updateCredit(); } });
+  restSel.addEventListener('change', () => { refresh(); updateCredit(); });
+  return {
+    toggle(show) {
+      on = show; panel.hidden = !show; code.disabled = !show;
+      if (show) { refresh(); setTimeout(() => code.focus(), 50); } else { restSel.disabled = true; }
+    },
+    refresh,
+    creditDue() { return on && info && restSel.value === 'credit' ? split().rest : 0; },
+    blocking() { return on && !info; }
+  };
+})();
 
 // ── Split the bill (e.g. 4 players × 10,000 IQD, cash or card each) ──
 const Split = (function () {
@@ -1087,7 +1186,8 @@ const Split = (function () {
   const confirmBtn = document.getElementById('confirmPayBtn');
   const T = { player: {{ t('player')|tojson }}, cash: {{ L('نقدي')|tojson }}, card: {{ L('بطاقة')|tojson }},
               left: {{ t('split_left')|tojson }}, over: {{ t('split_over')|tojson }}, ok: {{ t('split_ok')|tojson }},
-              credit: {{ t('card_credit')|tojson }} };
+              credit: {{ t('card_credit')|tojson }}, gift: {{ t('pay_gift_card')|tojson }},
+              giftCode: {{ t('gift_code_label')|tojson }} };
   let count = 4, on = false, edited = false;
 
   function total() { return billTotal(); }
@@ -1099,9 +1199,17 @@ const Split = (function () {
       '<input type="number" name="split_amount" class="form-control form-control-sm alp-num" min="0" step="250" inputmode="numeric" value="' + amount + '" aria-label="IQD">' +
       '<select name="split_method" class="form-select form-select-sm" aria-label="' + T.cash + ' / ' + T.card + '">' +
         '<option value="cash">' + T.cash + '</option><option value="card">' + T.card + '</option>' +
-        (Card ? '<option value="credit">' + T.credit + '</option>' : '') + '</select>';
+        (Card ? '<option value="credit">' + T.credit + '</option>' : '') +
+        (GiftsOn ? '<option value="gift">' + T.gift + '</option>' : '') + '</select>' +
+        '<input type="text" name="split_gift_code" class="form-control form-control-sm pos-gift-code" maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + T.giftCode + ' (GIFT-XXXX-XXXX)" aria-label="' + T.giftCode + '" hidden>';
+    const methodSel = div.querySelector('[name=split_method]'), codeIn = div.querySelector('[name=split_gift_code]');
     div.querySelector('[name=split_amount]').addEventListener('input', function () { edited = true; update(); });
-    div.querySelector('[name=split_method]').addEventListener('change', update);
+    methodSel.addEventListener('change', function () {
+      codeIn.hidden = methodSel.value !== 'gift';
+      codeIn.required = methodSel.value === 'gift';
+      if (!codeIn.hidden) codeIn.focus();
+      update();
+    });
     return div;
   }
   function equal() {
@@ -1115,13 +1223,15 @@ const Split = (function () {
       if (old[i]) {                                          // keep names and methods already typed
         r.querySelector('[name=split_payer]').value = old[i].querySelector('[name=split_payer]').value;
         r.querySelector('[name=split_method]').value = old[i].querySelector('[name=split_method]').value;
+        const oc = old[i].querySelector('[name=split_gift_code]'), nc = r.querySelector('[name=split_gift_code]');
+        nc.value = oc.value; nc.hidden = oc.hidden; nc.required = oc.required;
       }
       rowsEl.appendChild(r);
     });
     countEl.textContent = count; edited = false; update();
   }
   function update() {
-    if (!on) { confirmBtn.disabled = false; return; }
+    if (!on) { if (!Gift.blocking()) confirmBtn.disabled = false; return; }
     const sum = Array.from(rowsEl.querySelectorAll('[name=split_amount]')).reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
     const diff = total() - sum;
     leftEl.textContent = diff === 0 ? T.ok : (diff > 0 ? T.left : T.over).replace('{n}', fmt(Math.abs(diff)) + ' IQD');

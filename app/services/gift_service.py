@@ -1,7 +1,9 @@
-"""Gift cards: asked for on the website, paid at the club, used at the counter or put on a card.
+"""Gift cards: asked for on the website, paid at the club, used at the counter, on a POS bill
+or put on a card.
 
 Money is counted once: when staff mark the gift paid (Admin > Gift cards). Using it later only
-moves value, like card credit being spent.
+moves value, like card credit being spent. On a POS bill the gift is a payment method ('gift'),
+so the till does not count cash that never came in.
 """
 from datetime import date
 
@@ -92,7 +94,7 @@ def mark_paid(gift, method, user_id=None, today=None):
     return gift
 
 
-def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, commit=True):
+def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, commit=True, pos_session_id=None):
     """Take value from the gift. One conditional UPDATE, so two uses at once cannot both win."""
     try:
         amount = int(float(str(amount).replace(',', '').strip()))
@@ -112,7 +114,7 @@ def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, c
     if gift.balance < 0.5:
         gift.balance, gift.status = 0, 'used'
     row = GiftUse(gift_id=gift.id, amount=amount, kind=kind, note=(note or '').strip()[:200] or None,
-                  user_id=user_id, member_id=member_id)
+                  user_id=user_id, member_id=member_id, pos_session_id=pos_session_id)
     db.session.add(row)
     if commit:
         db.session.commit()
@@ -154,3 +156,105 @@ def cancel(gift):
         db.session.commit()
         return refund
     raise GiftError('A gift that has been used cannot be cancelled.')
+
+
+# ---------------------------------------------------------------------------
+# Paying a POS bill with a gift card
+# ---------------------------------------------------------------------------
+def for_pos(code_text, today=None):
+    """The gift behind a code typed at the till, or GiftError saying why it cannot pay."""
+    gift = find(code_text)
+    if gift is None:
+        raise GiftError('No gift card with that code. Check the code and try again.')
+    today = today or site_extras.now().date()
+    if gift.status == 'unpaid':
+        raise GiftError(f'{gift.code} has not been paid for yet. Take the money and mark it paid in Admin > Gift cards first.')
+    if gift.status == 'cancelled':
+        raise GiftError(f'{gift.code} was cancelled.')
+    if gift.is_expired(today):
+        raise GiftError(f'{gift.code} expired on {gift.expires_on:%d %b %Y}.')
+    if gift.status == 'used' or (gift.balance or 0) < 1:
+        raise GiftError(f'Nothing is left on {gift.code}.')
+    return gift
+
+
+def pos_info(gift):
+    """What the cashier sees after typing a code."""
+    return {'id': gift.id, 'code': gift.code, 'number': gift.number, 'to_name': gift.to_name,
+            'balance': int(gift.balance or 0),
+            'expires_on': gift.expires_on.strftime('%d %b %Y') if gift.expires_on else None}
+
+
+def pos_take(gift, amount, session_obj, user_id=None):
+    """Pay part (or all) of a POS bill from the gift. Committed with the bill."""
+    return use(gift, amount, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
+               user_id=user_id, kind='pos', commit=False, pos_session_id=session_obj.id)
+
+
+def pos_uses(session_obj):
+    if not session_obj or not session_obj.id:
+        return []
+    return (GiftUse.query.filter(GiftUse.pos_session_id == session_obj.id, GiftUse.kind.in_(('pos', 'pos_back')))
+            .order_by(GiftUse.id).all())
+
+
+def pos_gifts(session_obj):
+    """[(gift, net value it paid on this bill)] in the order they were used."""
+    out = {}
+    for row in pos_uses(session_obj):
+        gift, paid = out.get(row.gift_id, (row.gift, 0))
+        out[row.gift_id] = (gift, paid + (row.amount or 0))
+    return list(out.values())
+
+
+def pos_gift_paid(session_obj):
+    return int(round(sum(paid for _, paid in pos_gifts(session_obj))))
+
+
+def settle_pos_return(session_obj, amount, note, user_id=None):
+    """A return or exchange on a bill paid by gift card, settled on the gift.
+
+    amount > 0: put value back on the gift(s) that paid the bill, newest first, never more
+                than each one paid.
+    amount < 0: the exchange costs more; take the difference from the gift(s) on the bill.
+    Not committed: the caller commits with the return.
+    """
+    amount = int(round(float(amount or 0)))
+    gifts = pos_gifts(session_obj)
+    if not gifts:
+        raise GiftError('No gift card paid this bill. Choose cash or card.')
+    today = site_extras.now().date()
+    if amount > 0:
+        paid = sum(max(0, int(round(p))) for _, p in gifts)
+        if amount > paid:
+            raise GiftError(f'Only {paid:,} IQD of this bill was paid by gift card. Settle the rest in cash or card.')
+        left = amount
+        for gift, gift_paid in reversed(gifts):
+            back = min(left, max(0, int(round(gift_paid))))
+            if back <= 0:
+                continue
+            if gift.status == 'cancelled' or gift.is_expired(today):
+                raise GiftError(f'{gift.code} has expired or was cancelled, so value cannot go back on it. Choose cash or card.')
+            gift.balance = float(gift.balance or 0) + back
+            if gift.status == 'used':
+                gift.status = 'active'
+            db.session.add(GiftUse(gift_id=gift.id, amount=-back, kind='pos_back', note=(note or '')[:200] or None,
+                                   user_id=user_id, pos_session_id=session_obj.id))
+            left -= back
+            if left <= 0:
+                break
+        return amount
+    if amount < 0:
+        need = -amount
+        usable = [g for g, _ in gifts if g.usable(today)]
+        if sum(int(g.balance or 0) for g in usable) < need:
+            raise GiftError('Not enough left on the gift card for this exchange. Take the difference in cash or card.')
+        for gift in usable:
+            take = min(need, int(gift.balance or 0))
+            if take <= 0:
+                continue
+            use(gift, take, note=note, user_id=user_id, kind='pos', commit=False, pos_session_id=session_obj.id)
+            need -= take
+            if need <= 0:
+                break
+    return amount

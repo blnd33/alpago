@@ -496,7 +496,8 @@
               ('card', 'fas fa-credit-card',        L('بطاقة')),
               ('split', 'icon-users',               t('split_bill')),
               ('debt', 'fas fa-file-invoice-dollar',L('دين'))
-            ] + ([('credit', 'icon-wallet', t('card_credit'))] if module_on('members') else []) %}
+            ] + ([('credit', 'icon-wallet', t('card_credit'))] if module_on('members') else [])
+              + ([('gift', 'icon-gift', t('pay_gift_card'))] if x_flag('x_gifts_on') else []) %}
             <a href="{{ url_for('pos.archive', period=period, session_type=session_type, payment=pm, search=search) }}"
                class="pill {{ 'active' if payment == pm }}">
               <i class="{{ icon }}"></i> {{ label }}
@@ -643,6 +644,8 @@
                 <span class="badge card"><i class="icon-users"></i> {{ t('split_bill') }}</span>
               {% elif s.payment_method == 'credit' %}
                 <span class="badge card"><i class="icon-wallet"></i> {{ t('card_credit') }}</span>
+              {% elif s.payment_method == 'gift' %}
+                <span class="badge card"><i class="icon-gift"></i> {{ t('pay_gift_card') }}</span>
               {% else %}
                 <span class="cell-muted">—</span>
               {% endif %}

@@ -59,7 +59,7 @@
 {% set back_url = url_for('admin.invoice_detail', session_id=session.id) if from_invoices else url_for('pos.index') %}
 {% set member_discount = session.member_discount or 0 %}
 {% set discount_total = (session.auto_discount or 0) + (session.manual_discount or 0) %}
-{% set pay_labels = {'cash': t('cash'), 'card': t('card'), 'credit': t('card_credit')} %}
+{% set pay_labels = {'cash': t('cash'), 'card': t('card'), 'credit': t('card_credit'), 'gift': t('pay_gift_card')} %}
 
 <div class="rc-wrap">
   <div class="rc-side no-print">
@@ -134,6 +134,16 @@
       <div class="rc-sec-title">— {{ t('split_bill') }} —</div>
       {% for p in session.payment_parts() %}
       <div class="rc-line"><span>{{ p.payer }} · {{ pay_labels.get(p.method, p.method) }}</span><span><bdi>{{ p.amount|iqd(unit=False) }}</bdi></span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if gifts %}
+    <div class="rc-sec">
+      <div class="rc-sec-title">— {{ t('pay_gift_card') }} —</div>
+      {% for g in gifts %}
+      <div class="rc-line"><span>{{ g.gift.number }} · <bdi>····{{ g.gift.code[-4:] }}</bdi></span><span></span></div>
+      {% if g.paid > 0 %}<div class="rc-line"><span>{{ t('paid_from_gift') }}</span><span><bdi>{{ g.paid|iqd(unit=False) }}</bdi></span></div>{% endif %}
+      <div class="rc-line"><span>{{ t('gift_left_on') }}</span><span><bdi>{{ g.gift.balance|iqd(unit=False) }}</bdi></span></div>
       {% endfor %}
     </div>
     {% endif %}

@@ -150,7 +150,7 @@ def _today_block(now, s):
         'total': round(total), 'prev_same_time': round(prev_same_time), 'prev_full': round(prev_full),
         'change': None if not prev_same_time else round((total - prev_same_time) / prev_same_time * 100),
         'sources': {k: round(by_source.get(k, 0)) for k in ('courts', 'till', 'store', 'lessons')},
-        'methods': {k: round(methods.get(k, 0)) for k in ('cash', 'card', 'credit', 'debt')},
+        'methods': {k: round(methods.get(k, 0)) for k in ('cash', 'card', 'credit', 'gift', 'debt')},
         'later_tonight': round(sum(e[2] for e in later)), 'later_count': len(later),
         'open_total': round(open_total), 'open_count': open_count,
         'bills': sum(1 for e in so_far if e[1] == 'till'),

@@ -81,6 +81,10 @@
                     &nbsp;|&nbsp;
                     <i class="icon-wallet me-1"></i>{{ t('card_credit') }} {{ "{:,.0f}".format(pos_credit) }}
                     {% endif %}
+                    {% if pos_gift %}
+                    &nbsp;|&nbsp;
+                    <i class="icon-gift me-1"></i>{{ t('pay_gift_card') }} {{ "{:,.0f}".format(pos_gift) }}
+                    {% endif %}
                 </small>
                 {% if card_money_cash or card_money_card %}
                 <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">

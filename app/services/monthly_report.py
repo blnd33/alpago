@@ -194,6 +194,7 @@ def collect(year, month):
         'profit': profit, 'prev_profit': prev_profit, 'profit_change': change(profit, prev_profit),
         'daily': [(first + timedelta(days=i), daily.get(first + timedelta(days=i), 0)) for i in range(days)],
         'methods': {'cash': methods.get('cash', 0), 'card': methods.get('card', 0), 'credit': methods.get('credit', 0),
+                    'gift': methods.get('gift', 0),
                     'debt': methods.get('debt', 0)},
         'bills': len(sessions), 'refunds': refunds,
         'bookings': len(bookings), 'prev_bookings': len(prev_bookings),
@@ -424,7 +425,8 @@ def build_pdf(data):
              ('Total', iqd(data['revenue'])),
              'How guests paid at the till',
              [('Cash', iqd(data['methods']['cash'])), ('Card', iqd(data['methods']['card'])),
-              ('Membership card credit', iqd(data['methods']['credit'])), ('On account (debt)', iqd(data['methods']['debt'])),
+              ('Membership card credit', iqd(data['methods']['credit'])), ('Gift cards', iqd(data['methods']['gift'])),
+              ('On account (debt)', iqd(data['methods']['debt'])),
               ('Refunds given', iqd(data['refunds']))],
              (f'{data["bills"]:,} bills', ''))
 

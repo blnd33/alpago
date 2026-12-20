@@ -48,6 +48,16 @@ def _settle_on_card(session_obj, amount, pos_return, user_id=None, undo=False):
         raise ReturnError(str(exc))
 
 
+def _settle_on_gift(session_obj, amount, user_id=None, undo=False):
+    """Refund (amount > 0) to, or charge (amount < 0) from, the gift card(s) that paid the bill."""
+    from app.services import gift_service as gs
+    label = 'Return undone' if undo else ('Return' if amount > 0 else 'Exchange')
+    try:
+        gs.settle_pos_return(session_obj, _money(amount), note=f'{label} on POS bill #{session_obj.id}', user_id=user_id)
+    except gs.GiftError as exc:
+        raise ReturnError(str(exc))
+
+
 def find_session_debt(session_obj):
     """
     إيجاد الدين المرتبط بجلسة POS (عند الدفع بالآجل).
@@ -291,6 +301,8 @@ def process_invoice_return(session_obj, return_items=None, exchange_items=None,
     # ── 6b) Settled on the membership card: credit goes back on (or comes off) the card ──
     if pos_return.refund_method == 'credit' and balance != 0:
         _settle_on_card(session_obj, balance, pos_return, user_id)
+    elif pos_return.refund_method == 'gift' and balance != 0:
+        _settle_on_gift(session_obj, balance, user_id)
 
     # ── 7) تعديل الدين إذا كانت الفاتورة آجلة ───────────────────────
     if (session_obj.payment_method or '') == 'debt' and balance != 0:
@@ -339,6 +351,8 @@ def revert_invoice_return(pos_return):
     # Undo a card settlement
     if pos_return.refund_method == 'credit' and _money(pos_return.balance) != 0:
         _settle_on_card(session_obj, -_money(pos_return.balance), pos_return, pos_return.user_id, undo=True)
+    elif pos_return.refund_method == 'gift' and _money(pos_return.balance) != 0:
+        _settle_on_gift(session_obj, -_money(pos_return.balance), pos_return.user_id, undo=True)
 
     # عكس أثر الدين
     if (session_obj.payment_method or '') == 'debt' and _money(pos_return.balance) != 0:

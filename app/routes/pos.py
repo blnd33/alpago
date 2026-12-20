@@ -24,6 +24,7 @@ from flask_login import current_user  # noqa: E402
 from app.utils.permissions import permission_required  # noqa: E402
 from app.translations_legacy import server_text as _tr
 from app.services.stock_alerts import stock_dropped  # noqa: E402
+from app.services import gift_service as gs  # noqa: E402
 from app.utils.formatting import format_clock  # noqa: E402
 
 
@@ -72,9 +73,9 @@ def compute_play_time_and_price(session: POSSession, settings: Settings):
             if st and st.price_per_hour:
                 price_per_hour = float(st.price_per_hour)
         elif session.session_type == 'gaming' and session.gaming_station_id:
-            gs = GamingStation.query.get(session.gaming_station_id)
-            if gs and gs.price_per_hour:
-                price_per_hour = float(gs.price_per_hour)
+            station = GamingStation.query.get(session.gaming_station_id)
+            if station and station.price_per_hour:
+                price_per_hour = float(station.price_per_hour)
     except Exception:
         pass
 
@@ -227,8 +228,8 @@ def session_detail(session_id):
         st = Stadium.query.get(session_obj.stadium_id)
         station_price = float(st.price_per_hour or 0) if st else 0
     elif session_obj.session_type == 'gaming' and session_obj.gaming_station_id:
-        gs = GamingStation.query.get(session_obj.gaming_station_id)
-        station_price = float(gs.price_per_hour or 0) if gs else 0
+        station = GamingStation.query.get(session_obj.gaming_station_id)
+        station_price = float(station.price_per_hour or 0) if station else 0
 
     play_minutes, play_price = compute_play_time_and_price(session_obj, settings)
 
@@ -250,6 +251,7 @@ def session_detail(session_id):
         prepaid_hours=ms.prepaid_hours(session_obj) if member else 0,
         prepaid_grace=ms.PREPAID_GRACE_MINUTES,
         free_hour_price=station_hour_price(session_obj, settings),
+        gifts_enabled=gifts_on(),
     )
 
 
@@ -420,16 +422,25 @@ def close_session(session_id):
     discount_note   = (request.form.get('discount_note') or '').strip()
     use_free_hour   = request.form.get('use_free_hour') == '1'
     card_pin        = (request.form.get('card_pin') or '').strip()
+    gift_code       = (request.form.get('gift_code') or '').strip()
+    gift_rest       = (request.form.get('gift_rest_method') or '').strip()
 
     split_parts = None
     if payment_method == 'split':
-        split_parts = parse_split_parts(request.form, allow_credit=member is not None)
+        split_parts = parse_split_parts(request.form, allow_credit=member is not None, allow_gift=gifts_on())
         if not split_parts:
             flash('Split the bill between at least two people, each with an amount.', 'warning')
             return redirect(url_for('pos.session_detail', session_id=session_obj.id))
     elif payment_method == 'credit':
         if member is None:
             flash('Attach a membership card to pay with card credit.', 'warning')
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+    elif payment_method == 'gift':
+        if not gifts_on():
+            flash('Gift cards are switched off (Admin > Website > Extras).', 'warning')
+            return redirect(url_for('pos.session_detail', session_id=session_obj.id))
+        if not gift_code:
+            flash('Type the gift card code.', 'warning')
             return redirect(url_for('pos.session_detail', session_id=session_obj.id))
     elif payment_method not in ('cash', 'card'):
         payment_method = 'cash'
@@ -458,10 +469,20 @@ def close_session(session_id):
     total = session_obj.total_amount
 
     allocated = allocate_split(split_parts, total) if split_parts else []
+    try:
+        if payment_method == 'gift':
+            payment_method, allocated, gift_takes = plan_gift_payment(total, gift_code, gift_rest, member)
+            session_obj.payment_method = payment_method
+        else:
+            gift_takes = gift_takes_for_split(allocated)
+    except gs.GiftError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('pos.session_detail', session_id=session_obj.id))
     if payment_method == 'credit':
         credit_due = float(total or 0)
     else:
-        credit_due = float(sum(a for _, m, a in allocated if m == 'credit'))
+        credit_due = float(sum(a for _, m, a, _c in allocated if m == 'credit'))
     if credit_due > 0:
         try:
             ms.check_pos_credit(member, credit_due, card_pin)
@@ -474,8 +495,15 @@ def close_session(session_id):
         order.status = 'delivered'
 
     session_obj.status = 'paid'
-    for payer, method, amount in allocated:
+    for payer, method, amount, _code in allocated:
         db.session.add(POSPayment(session_id=session_obj.id, payer=payer, method=method, amount=amount))
+    try:
+        for gift, amount in gift_takes:
+            gs.pos_take(gift, amount, session_obj, user_id=current_user.id)
+    except gs.GiftError as exc:      # the gift was used elsewhere a moment ago
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('pos.session_detail', session_id=session_obj.id))
     if credit_due > 0:
         ms.spend(member, credit_due, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
                  check_pin_now=False, pos_session_id=session_obj.id, user_id=current_user.id, commit=False)
@@ -558,14 +586,17 @@ def _after_member_payment(session_obj, member, reward=None):
 
 
 # ==================== SPLIT PAYMENT HELPERS ====================
-def parse_split_parts(form, allow_credit=False):
-    """[(payer, method, amount)] from the payment form, or None when it is not a usable split.
+def parse_split_parts(form, allow_credit=False, allow_gift=False):
+    """[(payer, method, amount, gift_code)] from the payment form, or None when it is not a usable split.
 
-    With a membership card on the bill a part can be paid from card credit ('credit').
+    With a membership card on the bill a part can be paid from card credit ('credit'); with gift
+    cards on, a part can be paid from a gift card ('gift', with that row's code).
     """
     names = form.getlist('split_payer')
     methods = form.getlist('split_method')
     amounts = form.getlist('split_amount')
+    codes = form.getlist('split_gift_code')
+    allowed = ('cash', 'card') + (('credit',) if allow_credit else ()) + (('gift',) if allow_gift else ())
     parts = []
     for i, raw in enumerate(amounts):
         try:
@@ -574,10 +605,10 @@ def parse_split_parts(form, allow_credit=False):
             amount = 0
         if amount <= 0:
             continue
-        allowed = ('cash', 'card', 'credit') if allow_credit else ('cash', 'card')
         method = methods[i] if i < len(methods) and methods[i] in allowed else 'cash'
         payer = (names[i] if i < len(names) else '').strip()[:100] or f'Player {len(parts) + 1}'
-        parts.append((payer, method, amount))
+        code = (codes[i] if i < len(codes) else '').strip() if method == 'gift' else ''
+        parts.append((payer, method, amount, code))
     return parts if len(parts) >= 2 else None
 
 
@@ -589,13 +620,75 @@ def allocate_split(parts, total):
     the last part absorbs the rounding.
     """
     total = int(round(float(total or 0)))
-    entered = sum(a for _, _, a in parts) or 1
+    entered = sum(p[2] for p in parts) or 1
     out, given = [], 0
-    for i, (payer, method, amount) in enumerate(parts):
+    for i, (payer, method, amount, *extra) in enumerate(parts):
         share = total - given if i == len(parts) - 1 else int(round(total * amount / entered))
         given += share
-        out.append((payer, method, max(0, share)))
+        out.append((payer, method, max(0, share), *extra))
     return out
+
+
+# ==================== GIFT CARD PAYMENT HELPERS ====================
+def gifts_on():
+    from app.services import site_extras
+    return bool(site_extras.flag('x_gifts_on'))
+
+
+def plan_gift_payment(total, code, rest_method, member):
+    """The bill paid with one gift card: (payment_method, allocated parts, [(gift, amount)]).
+
+    If the gift covers the bill it is a plain 'gift' bill. If not, the gift pays what it has and
+    the rest is paid by rest_method; that is stored as a two-part split so the till counts each
+    part under its own method.
+    """
+    gift = gs.for_pos(code)
+    total = int(round(float(total or 0)))
+    take = min(int(gift.balance or 0), total)
+    rest = total - take
+    takes = [(gift, take)] if take > 0 else []
+    if rest <= 0:
+        return 'gift', [], takes
+    allowed = ('cash', 'card', 'credit') if member is not None else ('cash', 'card')
+    if rest_method not in allowed:
+        raise gs.GiftError(f'{gift.code} covers {take:,} IQD. Choose how the other {rest:,} IQD is paid.')
+    payer = f'{gift.to_name} · {gift.number}'[:100]
+    rest_payer = (member.name if rest_method == 'credit' and member else 'Rest of the bill')[:100]
+    return 'split', [(payer, 'gift', take, gift.code), (rest_payer, rest_method, rest, '')], takes
+
+
+def gift_takes_for_split(allocated):
+    """[(gift, amount)] for the split parts paid by gift card. Every code must have enough on it."""
+    wanted, order = {}, []
+    for payer, method, amount, code in allocated:
+        if method != 'gift' or amount <= 0:
+            continue
+        if not code:
+            raise gs.GiftError(f'Type the gift card code for {payer}.')
+        gift = gs.for_pos(code)
+        if gift.id not in wanted:
+            order.append(gift)
+        wanted[gift.id] = wanted.get(gift.id, 0) + int(amount)
+    takes = []
+    for gift in order:
+        if wanted[gift.id] > int(gift.balance or 0):
+            raise gs.GiftError(f'Only {int(gift.balance or 0):,} IQD is left on {gift.code}.')
+        takes.append((gift, wanted[gift.id]))
+    return takes
+
+
+@pos_bp.route('/gift/lookup', methods=['POST'])
+@login_required
+def gift_lookup():
+    """The cashier types a gift code: is it good, and how much is on it?"""
+    if not gifts_on():
+        return jsonify({'success': False, 'message': 'Gift cards are switched off.'}), 404
+    data = request.get_json(silent=True) or request.form
+    try:
+        gift = gs.for_pos(data.get('code'))
+    except gs.GiftError as exc:
+        return jsonify({'success': False, 'message': str(exc)})
+    return jsonify({'success': True, 'gift': gs.pos_info(gift)})
 
 
 # ==================== FINISH SESSION AS DEBT ====================
@@ -732,7 +825,10 @@ def receipt(session_id):
                 'court': ms.court_progress(m), 'lounge': ms.lounge_progress(m),
                 'free_hours': len(m.available_rewards('court_hour'))}
 
-    return render_template('pos/receipt.html', session=session_obj, items=all_items, settings=settings, card=card)
+    gifts = [{'gift': g, 'paid': int(round(paid))} for g, paid in gs.pos_gifts(session_obj)]
+
+    return render_template('pos/receipt.html', session=session_obj, items=all_items, settings=settings, card=card,
+                           gifts=gifts)
 
 
 # ==================== QUICK SALE ====================
@@ -742,7 +838,7 @@ def quick_sale():
     products   = Product.query.filter_by(is_active=True, show_in_pos=True).all()
     categories = Category.query.all()
     return render_template('pos/quick_sale.html', products=products, categories=categories,
-                           members_enabled=members_on())
+                           members_enabled=members_on(), gifts_enabled=gifts_on())
 
 
 @pos_bp.route('/quick-sale/checkout', methods=['POST'])
@@ -766,7 +862,9 @@ def quick_checkout():
             return jsonify({'success': False, 'message': 'Membership card not found.'}), 404
     if payment_method == 'credit' and member is None:
         return jsonify({'success': False, 'message': 'Attach a membership card to pay with card credit.'}), 400
-    if payment_method not in ('cash', 'card', 'credit'):
+    if payment_method == 'gift' and not gifts_on():
+        return jsonify({'success': False, 'message': 'Gift cards are switched off.'}), 400
+    if payment_method not in ('cash', 'card', 'credit', 'gift'):
         payment_method = 'cash'
 
     # ── stock check ──────────────────────────────────────────
@@ -841,13 +939,33 @@ def quick_checkout():
     # ✅ calculate_total يطرح manual_discount أصلاً — لا نطرح الخصم مرة ثانية
     session_obj.calculate_total()
 
-    if payment_method == 'credit' and session_obj.total_amount > 0:
+    credit_due = session_obj.total_amount if payment_method == 'credit' else 0
+    if payment_method == 'gift':
         try:
-            ms.check_pos_credit(member, session_obj.total_amount, (payload.get('card_pin') or '').strip())
+            method, allocated, gift_takes = plan_gift_payment(
+                session_obj.total_amount, payload.get('gift_code'), (payload.get('gift_rest_method') or '').strip(), member)
+            session_obj.payment_method = method
+            for payer, part_method, amount, _code in allocated:
+                db.session.add(POSPayment(session_id=session_obj.id, payer=payer, method=part_method, amount=amount))
+            credit_due = sum(a for _, m, a, _c in allocated if m == 'credit')
+            if credit_due > 0:   # checked before the gift is touched
+                ms.check_pos_credit(member, credit_due, (payload.get('card_pin') or '').strip())
+            for gift, amount in gift_takes:
+                gs.pos_take(gift, amount, session_obj, user_id=current_user.id)
+        except gs.GiftError as exc:
+            db.session.rollback()
+            return jsonify({'success': False, 'message': str(exc), 'gift_error': True}), 400
         except ms.CardError as exc:
             db.session.rollback()
             return jsonify({'success': False, 'message': str(exc), 'card_error': True}), 400
-        ms.spend(member, session_obj.total_amount, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
+    elif credit_due > 0:
+        try:
+            ms.check_pos_credit(member, credit_due, (payload.get('card_pin') or '').strip())
+        except ms.CardError as exc:
+            db.session.rollback()
+            return jsonify({'success': False, 'message': str(exc), 'card_error': True}), 400
+    if credit_due > 0:
+        ms.spend(member, credit_due, note=f'POS bill #{session_obj.id} · {session_obj.get_location_name()}',
                  check_pin_now=False, pos_session_id=session_obj.id, user_id=current_user.id, commit=False)
 
     db.session.commit()
@@ -1189,7 +1307,7 @@ def archive():
         query = query.filter(POSSession.session_type == session_type)
 
     if payment != 'all':
-        query = query.filter(POSSession.payment_method == payment)
+        query = query.filter(POSSession.payment_filter(payment))
 
     if search:
         query = query.filter(

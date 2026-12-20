@@ -203,6 +203,15 @@ class POSSession(db.Model):
         return flat
 
     # ── Split payments ──────────────────────────────────────────────
+    @classmethod
+    def payment_filter(cls, method):
+        """Filter for bills paid with this method. 'gift' also finds split bills with a gift card part."""
+        cond = cls.payment_method == method
+        if method == 'gift':
+            from app.models.pos_payment import POSPayment
+            cond = db.or_(cond, cls.id.in_(db.select(POSPayment.session_id).where(POSPayment.method == 'gift')))
+        return cond
+
     @property
     def is_split(self):
         return self.payment_method == 'split'
