@@ -473,7 +473,8 @@ def build_pdf(data):
                  ('Money in (cash / card)', f'{iqd(gf["cash"])} / {iqd(gf["card"])}')]
     if gf['refunded']:
         gift_rows.append((f'Given back on {gf["refunded_count"]} cancelled', '−' + iqd(gf['refunded'])))
-    gift_rows += [('Paid bills at the till', iqd(gf['used_till'])), ('Used at the counter', iqd(gf['used_counter'])),
+    gift_rows += [('Paid bills at the till', iqd(gf['used_till'])),
+                  ('Paid online (bookings, store)', iqd(gf.get('used_online', 0))), ('Used at the counter', iqd(gf['used_counter'])),
                   ('Moved onto member cards', iqd(gf['to_cards']))]
     if gf['expired_unused']:
         gift_rows.append(('Expired unused', iqd(gf['expired_unused'])))

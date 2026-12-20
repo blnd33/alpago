@@ -14,7 +14,6 @@ from app.services import site_content, site_extras
 MIN_AMOUNT, MAX_AMOUNT = 10_000, 2_000_000
 DEFAULT_AMOUNTS = '40000, 80000, 100000, 200000'
 MAX_UNPAID_PER_PHONE = 3
-REMIND_DAYS = (30, 7)          # remind when a month is left, then a week (stage 1, stage 2)
 
 
 class GiftError(Exception):
@@ -103,6 +102,40 @@ def sell_at_counter(amount, style, to_name, from_name, message, phone, method, u
     return mark_paid(gift, method, user_id=user_id, today=today)
 
 
+def extend(gift, until, reason, user_id=None, today=None):
+    """Move a gift's use-by date later (a goodwill extension, or bringing an expired gift back).
+
+    Only a paid gift with value left. The new date must be after today and after the old date, and
+    at most three years away. Written in the gift's history (kind 'extend', amount 0).
+    """
+    from datetime import datetime as _dt, timedelta
+    today = today or site_extras.now().date()
+    if isinstance(until, str):
+        try:
+            until = _dt.strptime(until.strip(), '%Y-%m-%d').date()
+        except ValueError:
+            until = None
+    if not until:
+        raise GiftError('Choose the new use-by date.')
+    if gift.status != 'active' or int(gift.balance or 0) <= 0:
+        raise GiftError('Only a paid gift with value left can be extended.')
+    if until <= today or (gift.expires_on and until <= gift.expires_on):
+        raise GiftError('The new date must be later than today and later than the current use-by date.')
+    if until > today + timedelta(days=3 * 366):
+        raise GiftError('Choose a date within three years.')
+    reason = (reason or '').strip()
+    if len(reason) < 3:
+        raise GiftError('Write why the gift is extended.')
+    old = gift.expires_on
+    gift.expires_on = until
+    gift.reminder_stage = 0          # the reminders start again for the new date
+    db.session.add(GiftUse(gift_id=gift.id, amount=0, kind='extend', user_id=user_id,
+                           note=(f'Use-by moved from {old:%d/%m/%Y} to {until:%d/%m/%Y}: ' if old else
+                                 f'Use-by set to {until:%d/%m/%Y}: ') + reason))
+    db.session.commit()
+    return old
+
+
 def find(code_text):
     code = clean_code(code_text)
     return GiftCard.query.filter_by(code=code).first() if code else None
@@ -121,7 +154,8 @@ def mark_paid(gift, method, user_id=None, today=None):
     return gift
 
 
-def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, commit=True, pos_session_id=None):
+def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, commit=True, pos_session_id=None,
+        booking_id=None, order_id=None):
     """Take value from the gift. One conditional UPDATE, so two uses at once cannot both win."""
     try:
         amount = int(float(str(amount).replace(',', '').strip()))
@@ -141,7 +175,8 @@ def use(gift, amount, note=None, user_id=None, kind='counter', member_id=None, c
     if gift.balance < 0.5:
         gift.balance, gift.status = 0, 'used'
     row = GiftUse(gift_id=gift.id, amount=amount, kind=kind, note=(note or '').strip()[:200] or None,
-                  user_id=user_id, member_id=member_id, pos_session_id=pos_session_id)
+                  user_id=user_id, member_id=member_id, pos_session_id=pos_session_id,
+                  booking_id=booking_id, order_id=order_id)
     db.session.add(row)
     if commit:
         db.session.commit()
@@ -155,7 +190,8 @@ def to_card(gift, member, user_id=None):
     if left <= 0:
         raise GiftError('Nothing left on this gift.')
     use(gift, left, note=f'Put on card {member.card_number}', user_id=user_id, kind='card', member_id=member.id, commit=False)
-    ms.post(member, 'bonus', credit_change=left, money_in=0, note=f'Gift card {gift.code} ({gift.number})',
+    # its own kind: paid gift money, not promotional credit (money_in 0: it was counted when the gift was paid)
+    ms.post(member, 'gift', credit_change=left, money_in=0, note=f'Gift card {gift.number}',
             user_id=user_id, commit=False)
     db.session.commit()
     return left
@@ -313,23 +349,39 @@ def settle_pos_return(session_obj, amount, note, user_id=None):
 # ---------------------------------------------------------------------------
 # Expiry reminders
 # ---------------------------------------------------------------------------
-def expiring(days=REMIND_DAYS[0], today=None):
+def remind_days():
+    """(first, last): days before expiry for the two reminders (Website > Extras). 0 = that one is off."""
+    return site_extras.number('x_gift_remind_first'), site_extras.number('x_gift_remind_last')
+
+
+def remind_window():
+    """How close to expiry a gift counts as "expiring soon" (the earlier reminder; 30 if both are off)."""
+    return max(remind_days()) or 30
+
+
+def expiring(days=None, today=None):
     """Gifts with value left that expire within `days` (not yet expired), soonest first."""
     from datetime import timedelta
     today = today or site_extras.now().date()
+    days = remind_window() if days is None else days
     return (GiftCard.query.filter(GiftCard.status == 'active', GiftCard.balance > 0,
                                   GiftCard.expires_on >= today, GiftCard.expires_on <= today + timedelta(days=days))
             .order_by(GiftCard.expires_on, GiftCard.id).all())
 
 
 def due_reminders(today=None):
-    """[(gift, stage)] for gifts whose next reminder is due. A gift first seen with a week or less
-    left gets only the last one, never two at once."""
+    """[(gift, stage)] for gifts whose next reminder is due: stage 1 at the first reminder point,
+    stage 2 at the last. A gift first seen inside the last point gets only that one, never two
+    at once. Both points are set in Website > Extras (0 switches one off)."""
     today = today or site_extras.now().date()
+    first, last = remind_days()
+    if not (first or last):
+        return []
     out = []
-    for gift in expiring(REMIND_DAYS[0], today):
-        stage = 2 if gift.days_left(today) <= REMIND_DAYS[1] else 1
-        if (gift.reminder_stage or 0) < stage:
+    for gift in expiring(max(first, last), today):
+        left = gift.days_left(today)
+        stage = 2 if last and left <= last else 1 if first and left <= first else 0
+        if stage and (gift.reminder_stage or 0) < stage:
             out.append((gift, stage))
     return out
 
@@ -341,7 +393,7 @@ def push_text(gift, lang, today=None):
     def txt(key):
         return site_content.text(key, lang) or get_translation(key, lang)
     left = gift.days_left(today or site_extras.now().date())
-    title = txt('ws_gift_remind_title_week' if left <= REMIND_DAYS[1] else 'ws_gift_remind_title_month')
+    title = txt('ws_gift_remind_title_today') if left <= 0 else txt('ws_gift_remind_title').replace('{n}', str(left))
     body = (txt('ws_gift_remind_body').replace('{amount}', f'{int(gift.balance):,} IQD')
             .replace('{from}', gift.from_name).replace('{date}', gift.expires_on.strftime('%d/%m/%Y')))
     return title, body
@@ -407,6 +459,82 @@ def whatsapp_reminder_url(gift, lang='en', today=None):
 
 
 # ---------------------------------------------------------------------------
+# Paying on the website (court bookings, the online store, lounge pre-orders)
+# ---------------------------------------------------------------------------
+ONLINE_ERRORS = {   # website text keys
+    'locked': 'ws_gift_err_locked', 'wrong': 'ws_gift_err_wrong', 'unpaid': 'ws_gift_err_unpaid',
+    'expired': 'ws_gift_err_expired', 'empty': 'ws_gift_err_empty', 'off': 'ws_gift_err_off',
+}
+
+
+def check_online(code_text, ip):
+    """The gift behind a code typed on the website, or (None, website text key).
+
+    Wrong codes count towards the same lock as card PINs (5 tries in 15 minutes per address and
+    per gift), so codes cannot be guessed. The code is the secret: whoever has it can spend it,
+    as at the till.
+    """
+    from app.services.card_auth import card_locked, card_failed
+    if not site_extras.flag('x_gifts_on'):
+        return None, ONLINE_ERRORS['off']
+    ip_key = ('gift_ip', ip or '-')
+    if card_locked(ip_key):
+        return None, ONLINE_ERRORS['locked']
+    gift = find(code_text)
+    if gift is None or gift.status == 'cancelled':
+        card_failed(ip_key)
+        return None, ONLINE_ERRORS['wrong']
+    if card_locked(('gift', gift.id)):
+        return None, ONLINE_ERRORS['locked']
+    if gift.status == 'unpaid':
+        return None, ONLINE_ERRORS['unpaid']
+    if gift.is_expired(site_extras.now().date()):
+        return None, ONLINE_ERRORS['expired']
+    if gift.status == 'used' or (gift.balance or 0) < 1:
+        return None, ONLINE_ERRORS['empty']
+    return gift, None
+
+
+def pay_online(gift, amount, note, booking_id=None, order_id=None):
+    """Take the whole amount from the gift for a website booking or order. Not committed: the caller
+    commits it with the booking or order, so both happen or neither does."""
+    return use(gift, amount, note=note, kind='online', commit=False, booking_id=booking_id, order_id=order_id)
+
+
+def online_paid(booking_id=None, order_id=None):
+    """[(gift, value it still holds on this booking or order)] for gifts that paid it online."""
+    q = GiftUse.query.filter(GiftUse.kind.in_(('online', 'online_back')))
+    q = q.filter(GiftUse.booking_id == booking_id) if booking_id else q.filter(GiftUse.order_id == order_id)
+    out = {}
+    for row in q.order_by(GiftUse.id).all():
+        gift, paid = out.get(row.gift_id, (row.gift, 0))
+        out[row.gift_id] = (gift, paid + float(row.amount or 0))
+    return [(g, p) for g, p in out.values() if p >= 0.5]
+
+
+def give_back_online(booking_id=None, order_id=None, reason='Cancelled', user_id=None, commit=False):
+    """A booking or order paid by gift was cancelled: put its value back on the gift.
+
+    A used-up gift opens again. A gift cancelled since then opens again with just this value (what
+    was left at the time was already given back as money). An expired gift keeps its date: a
+    manager can extend it. Returns the total put back.
+    """
+    total = 0
+    for gift, paid in online_paid(booking_id, order_id):
+        amount = int(round(paid))
+        gift.balance = float(gift.balance or 0) + amount
+        if gift.status in ('used', 'cancelled'):
+            gift.status = 'active'
+        what = f'booking #{booking_id}' if booking_id else f'order #{order_id}'
+        db.session.add(GiftUse(gift_id=gift.id, amount=-amount, kind='online_back', booking_id=booking_id,
+                               order_id=order_id, user_id=user_id, note=f'{reason}: {what}'[:200]))
+        total += amount
+    if commit:
+        db.session.commit()
+    return total
+
+
+# ---------------------------------------------------------------------------
 # Money for the reports
 # ---------------------------------------------------------------------------
 def money_report(start, end, today=None):
@@ -445,6 +573,7 @@ def money_report(start, end, today=None):
         'refunded_cash': back_by('cash'), 'refunded_card': back_by('card'),
         'used_till': sum(float(u.amount or 0) for u in uses if u.kind in ('pos', 'pos_back')),
         'used_counter': sum(float(u.amount or 0) for u in uses if u.kind in ('counter', 'undo')),
+        'used_online': sum(float(u.amount or 0) for u in uses if u.kind in ('online', 'online_back')),
         'to_cards': sum(float(u.amount or 0) for u in uses if u.kind == 'card'),
         'expired_unused': sum(float(g.balance or 0) for g in expired),
     }

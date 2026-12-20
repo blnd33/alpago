@@ -59,7 +59,7 @@ def gift_page(token):
     gift = GiftCard.query.filter_by(token=token).first_or_404()
     share = url_for('gift.gift_page', token=gift.token, _external=True)
     return _private(render_template('public/gift_page.html', gift=gift, share=share, is_new=request.args.get('new') == '1',
-                                    today=site_extras.now().date()))
+                                    today=site_extras.now().date(), remind_days=gs.remind_window()))
 
 
 @gift_bp.route('/gift/<token>/push', methods=['POST'])

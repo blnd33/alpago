@@ -148,9 +148,9 @@ with app.app_context():
     check(out == {'gifts': 4, 'pushed': 2}, 'four gifts due, two devices reached')
     ar = [p for p in pushes if p['subs'] == [sub_json(1)['endpoint']]]
     en = [p for p in pushes if p['subs'] == [sub_json(2)['endpoint']]]
-    check(len(ar) == 1 and ar[0]['title'] == 'تنتهي بطاقة هديتك خلال شهر' and '50,000 IQD' in ar[0]['body'],
+    check(len(ar) == 1 and ar[0]['title'] == 'تنتهي بطاقة هديتك خلال 20 يوماً' and '50,000 IQD' in ar[0]['body'],
           'the Arabic device gets the message in Arabic')
-    check(len(en) == 1 and en[0]['title'] == 'Your gift card expires in a month'
+    check(len(en) == 1 and en[0]['title'] == 'Your gift card expires in 20 days'
           and month.expires_on.strftime('%d/%m/%Y') in en[0]['body'] and en[0]['url'] == f'/gift/{month.token}',
           'the English one in English, with the date and a link to the gift')
     check(fresh(month.id).reminder_stage == 1 and fresh(week.id).reminder_stage == 2 and fresh(far.id).reminder_stage == 0,
@@ -168,8 +168,7 @@ with app.app_context():
     out = gs.send_expiry_reminders(later)
     check(out['gifts'] == 2 and fresh(month.id).reminder_stage == 2 and fresh(far.id).reminder_stage == 1,
           'later: the last reminder for one, the first for the next (the rest have expired)')
-    check(pushes[-1]['title'] == 'Your gift card expires this week' or pushes[-2]['title'] == 'Your gift card expires this week',
-          'with the "this week" title')
+    check(any(p['title'] == 'Your gift card expires in 4 days' for p in pushes[-2:]), 'with the days left in the title')
     check(gs.send_expiry_reminders(later)['gifts'] == 0, 'and only once')
 
     db.session.merge(SiteOption(key='x_gifts_on', value='0'))

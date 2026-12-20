@@ -204,6 +204,7 @@ MEMBER_STRINGS = {
     'tx_purchase': ('Card bought', 'شراء البطاقة', 'کڕینا کارتێ'),
     'tx_topup': ('Top-up', 'شحن', 'پڕکرن'),
     'tx_bonus': ('Bonus credit', 'رصيد إضافي', 'بالانسێ زێدە'),
+    'tx_gift': ('From a gift card', 'من بطاقة هدية', 'ژ کارتا دیاریێ'),
     'tx_spend': ('Paid with card', 'دفع بالبطاقة', 'ب کارتێ هاتە دان'),
     'tx_refund': ('Refund', 'استرجاع', 'زڤڕاندن'),
     'tx_adjust': ('Balance corrected', 'تصحيح الرصيد', 'ڕاستکرنا بالانسێ'),

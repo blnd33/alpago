@@ -23,8 +23,9 @@
           <dt>{{ t('ws_sum_time') }}</dt><dd class="ws-num">{{ b.start_time|clock }} – {{ end_hour|hour }}</dd>
           <dt>{{ t('ws_total') }}</dt><dd class="ws-num">{{ b.final_price|iqd }}</dd>
           {% if preorder %}<dt>{{ t('ws_pre_sum') }}</dt><dd>{% for it in preorder.items %}{{ it.quantity }} × {{ it.product.get_name(current_lang) if it.product else '' }}{{ ', ' if not loop.last }}{% endfor %}
-            · <span class="ws-num">{{ preorder.total_price|int|iqd }}</span><br><small>{{ t('ws_pre_paid_card' if preorder.payment_method == 'card_credit' else 'ws_pre_pay_lounge') }}</small></dd>{% endif %}
+            · <span class="ws-num">{{ preorder.total_price|int|iqd }}</span><br><small>{{ t('ws_pre_paid_card' if preorder.payment_method == 'card_credit' else ('ws_pre_paid_gift' if preorder.payment_method == 'gift' else 'ws_pre_pay_lounge')) }}</small></dd>{% endif %}
           {% if b.source == 'member' and b.member_id %}<dt>{{ t('ws_checkout_pay') }}</dt><dd>{{ t('ws_paid_card_credit') }}{% if b.discount_amount %} · {{ t('ws_you_saved').replace('{x}', b.discount_amount|int|iqd) }}{% endif %}</dd>{% endif %}
+          {% for g, paid in gift_paid %}<dt>{{ t('ws_checkout_pay') }}</dt><dd>{{ t('ws_paid_gift').replace('{number}', g.number) }}</dd>{% endfor %}
           <dt>{{ t('ws_conf_status') }}</dt><dd>{{ t('ws_status_' ~ b.status) }}</dd>
         </dl>
         {% if b.status == 'pending' %}

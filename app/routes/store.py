@@ -7,6 +7,7 @@ from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.utils.formatting import format_iqd
 from app.utils.rate_limit import rate_limit
+from app.services import site_extras
 
 store_bp = Blueprint('store', __name__)
 
@@ -327,7 +328,7 @@ def cart_count():
 def checkout():
     cart_items = _get_cart()
     if not cart_items:
-        return render_template('store/checkout.html', cart_items=[], total=0, subtotal=0, delivery_fee=_delivery_fee())
+        return render_template('store/checkout.html', cart_items=[], total=0, subtotal=0, delivery_fee=_delivery_fee(), gift_pay=site_extras.flag('x_gifts_on'))
 
     products = []
     total = 0
@@ -344,7 +345,7 @@ def checkout():
             })
             total += subtotal
 
-    return render_template('store/checkout.html', cart_items=products, total=total, subtotal=total, delivery_fee=_delivery_fee())
+    return render_template('store/checkout.html', cart_items=products, total=total, subtotal=total, delivery_fee=_delivery_fee(), gift_pay=site_extras.flag('x_gifts_on'))
 
 
 # -----------------------------
@@ -545,6 +546,19 @@ def place_order():
                       .replace('{total}', f"{int(need):,} IQD"), 'error')
                 return redirect(url_for('store.checkout'))
 
+        # Paying with a gift card: the code, and the gift must cover the whole order (delivery too)
+        gift = None
+        if request.form.get('payment') == 'gift':
+            from app.services import gift_service as gs
+            gift, err = gs.check_online(request.form.get('gift_code'), request.remote_addr)
+            if err:
+                flash(_msg(err), 'error')
+                return redirect(url_for('store.checkout'))
+            if subtotal + delivery_fee > float(gift.balance or 0) + 0.005:
+                flash(_msg('ws_gift_err_short').replace('{balance}', f"{int(gift.balance or 0):,} IQD")
+                      .replace('{total}', f"{int(subtotal + delivery_fee):,} IQD"), 'error')
+                return redirect(url_for('store.checkout'))
+
         total_price = subtotal - member_discount + delivery_fee
 
         order = Order(
@@ -557,7 +571,7 @@ def place_order():
             notes=notes,
             total_price=total_price,
             status='pending',
-            payment_method='card_credit' if member else None,
+            payment_method='card_credit' if member else ('gift' if gift is not None else None),
             member_id=member.id if member else None,
             member_discount=member_discount,
         )
@@ -585,6 +599,14 @@ def place_order():
             # taken in the same commit as the order: both happen or neither does
             ms.spend(member, total_price, f'Store order #{order.id}' + (f' (-{pct}% member discount)' if pct else ''),
                      check_pin_now=False, commit=False, order_id=order.id)
+        if gift is not None and total_price > 0:
+            try:   # taken in the same commit as the order: both happen or neither does
+                gs.pay_online(gift, total_price, f'Store order #{order.id}', order_id=order.id)
+            except gs.GiftError:
+                db.session.rollback()
+                flash(_msg('ws_gift_err_short').replace('{balance}', f"{int(gift.balance or 0):,} IQD")
+                      .replace('{total}', f"{int(total_price):,} IQD"), 'error')
+                return redirect(url_for('store.checkout'))
         db.session.commit()
 
         safe_notify_admins(
@@ -692,4 +714,7 @@ def order_success(order_id):
     wa_url = None
     if session.get('wa_order') == order_id:
         wa_url = _wa_order_url([(it.product, int(it.quantity or 1)) for it in order.items if it.product], order.id)
-    return render_template('store/order_success.html', order=order, delivery_fee=_delivery_fee(), wa_url=wa_url)
+    from app.services import gift_service as gs
+    gift_paid = gs.online_paid(order_id=order.id) if order.payment_method == 'gift' else []
+    return render_template('store/order_success.html', order=order, delivery_fee=_delivery_fee(), wa_url=wa_url,
+                           gift_paid=gift_paid)

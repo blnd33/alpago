@@ -1,0 +1,78 @@
+{% extends 'pos/base_pos.html' %}
+{% block title %}{{ t('receipt') }} {{ gift.number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .rc-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; max-width: 980px; margin: 0 auto; }
+  .rc-side h2 { font-size: clamp(30px, 3vw, 40px); font-weight: 300; margin: 10px 0 8px; }
+  .rc-side p { color: var(--alp-taupe-text); }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  @media (max-width: 767.98px) { .rc-wrap { grid-template-columns: 1fr; } }
+
+{% include 'partials/receipt_css.html' %}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set pay_labels = {'cash': t('cash'), 'card': t('card')} %}
+<div class="rc-wrap">
+  <div class="rc-side no-print">
+    <span class="alp-eyebrow">{{ t('gift_cancelled') if gift.status == 'cancelled' else t('paid') }}</span>
+    <h2>{{ t('receipt') }} <span class="alp-num">{{ gift.number }}</span></h2>
+    <p>{{ gift.to_name }} · {{ gift.amount|iqd }}</p>
+    <div class="rc-actions">
+      <button type="button" class="btn btn-primary btn-lg" onclick="window.print()"><i class="icon-printer"></i> {{ t('print') }}</button>
+      <a href="{{ back_url }}" class="btn btn-outline-primary btn-lg"><i class="icon-arrow-left"></i> {{ t('back') }}</a>
+    </div>
+    <div class="rc-actions">
+      <a href="{{ url_for('gift.gift_page', token=gift.token) }}" target="_blank" rel="noopener" class="alp-link">{{ t('gift_page') }} <span class="alp-arrow">→</span></a>
+    </div>
+  </div>
+
+  <article class="receipt" id="receipt" aria-label="{{ t('receipt') }}">
+    <header class="rc-head">
+      <div class="rc-logo">{{ site_name }}</div>
+      <div class="rc-sub">{{ (settings.address if settings and settings.address else 'Duhok') }}{% if settings and settings.phone %} · <bdi>{{ settings.phone }}</bdi>{% endif %}</div>
+    </header>
+
+    <table class="rc-meta">
+      <tr><td>{{ t('receipt') }}</td><td><bdi>{{ gift.number }}</bdi></td></tr>
+      <tr><td>{{ t('date') }}</td><td><bdi>{{ gift.paid_at.strftime('%Y-%m-%d') }}</bdi></td></tr>
+      <tr><td>{{ t('time') }}</td><td><bdi>{{ gift.paid_at|clock }}</bdi></td></tr>
+      {% if seller %}<tr><td>{{ t('gift_sold_by') }}</td><td><bdi>{{ seller.username }}</bdi></td></tr>{% endif %}
+    </table>
+
+    <div class="rc-sec">
+      <div class="rc-line"><span>{{ t('gift_card_item') }}</span><span><bdi>{{ gift.amount|iqd(unit=False) }}</bdi></span></div>
+      <div class="rc-line"><span>{{ t('gift_for') }}: {{ gift.to_name }}</span><span></span></div>
+      <div class="rc-line"><span>{{ t('gift_from') }}: {{ gift.from_name }}</span><span></span></div>
+      <div class="rc-line"><span>{{ t('gift_code_label') }}</span><span><bdi>····{{ gift.code[-4:] }}</bdi></span></div>
+      {% if gift.expires_on %}<div class="rc-line"><span>{{ t('gift_until') }}</span><span><bdi>{{ gift.expires_on.strftime('%Y-%m-%d') }}</bdi></span></div>{% endif %}
+    </div>
+
+    <table class="rc-total">
+      <tr class="rc-grand"><td>{{ t('net_total') }}</td><td><bdi>{{ gift.amount|iqd(unit=False) }} IQD</bdi></td></tr>
+      <tr><td>{{ t('gift_paid_by') }}</td><td>{{ pay_labels.get(gift.paid_method, gift.paid_method or '') }}</td></tr>
+    </table>
+
+    <footer class="rc-foot">
+      {{ t('gift_receipt_note') }}<br>
+      {{ t('thank_you') }}<br>
+      {% if settings and settings.instagram_url %}<bdi>{{ settings.instagram_url|replace('https://', '')|replace('www.', '') }}</bdi><br>{% endif %}
+      Developed by Coda Agency
+    </footer>
+  </article>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  if (new URLSearchParams(location.search).get('autoprint') !== '1') return;
+  window.addEventListener('afterprint', function () { location.replace({{ back_url|tojson }}); }, { once: true });
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+    setTimeout(function () { window.print(); }, 250);
+  });
+})();
+</script>
+{% endblock %}

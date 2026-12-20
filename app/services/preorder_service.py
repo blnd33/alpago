@@ -2,9 +2,9 @@
 
 Items come from categories marked "Can be pre-ordered with a booking" (Admin > Categories).
 The order is a normal store Order (pickup) linked to the booking (Order.booking_id), so it shows
-in Admin > Orders. Card bookings pay the drinks from the card too; everyone else pays at the lounge.
-When the booking is cancelled, cancel_for_booking() cancels the order, puts the stock back and
-returns any card credit it took.
+in Admin > Orders. Card bookings pay the drinks from the card too, and gift card bookings from the
+gift; everyone else pays at the lounge. When the booking is cancelled, cancel_for_booking() cancels
+the order, puts the stock back and returns any card credit or gift value it took.
 """
 from app import db
 from app.models.category import Category
@@ -65,8 +65,9 @@ def quote(raw_items, member=None, lang='en'):
     return lines, subtotal, pct, total
 
 
-def create(booking, lines, subtotal, pct, total, member=None, user_id=None):
-    """Save the order for this booking (one commit). Card bookings pay it from the card (PIN already checked)."""
+def create(booking, lines, subtotal, pct, total, member=None, user_id=None, gift=None):
+    """Save the order for this booking (one commit). Card bookings pay it from the card (PIN already
+    checked); bookings paid by gift card pay it from the same gift."""
     if not lines:
         return None
     from app.utils.formatting import format_hour
@@ -76,7 +77,7 @@ def create(booking, lines, subtotal, pct, total, member=None, user_id=None):
                   delivery_method='pickup', total_price=float(total), status='pending', booking_id=booking.id,
                   notes=f'Lounge pre-order with booking {booking.code}: ready at {when}'
                         f'{" · " + court if court else ""} on {booking.date.isoformat()}.',
-                  payment_method='card_credit' if member is not None else None,
+                  payment_method='card_credit' if member is not None else ('gift' if gift is not None and total > 0 else None),
                   member_id=member.id if member is not None else None,
                   member_discount=float(subtotal - total) if member is not None else 0)
     db.session.add(order)
@@ -89,6 +90,9 @@ def create(booking, lines, subtotal, pct, total, member=None, user_id=None):
         from app.services import membership_service as ms
         ms.spend(member, total, f'Lounge pre-order with {booking.code}' + (f' (-{pct}% member discount)' if pct else ''),
                  check_pin_now=False, booking_id=booking.id, user_id=user_id, commit=False, order_id=order.id)
+    elif gift is not None and total > 0:
+        from app.services import gift_service as gs
+        gs.pay_online(gift, total, f'Lounge pre-order #{order.id} with {booking.code}', order_id=order.id)
     db.session.commit()
     return order
 
@@ -103,6 +107,9 @@ def cancel_for_booking(booking, user_id=None):
     from app.models.membership import Member
     from app.services import membership_service as ms
     for order in orders:
+        if order.payment_method == 'gift':
+            from app.services import gift_service as gs
+            gs.give_back_online(order_id=order.id, reason=f'Lounge pre-order cancelled with {booking.code}', user_id=user_id)
         if order.payment_method == 'card_credit' and order.member_id:
             member = db.session.get(Member, order.member_id)
             held = ms.order_credit_paid(order.id)

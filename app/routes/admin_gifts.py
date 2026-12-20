@@ -7,7 +7,7 @@ Gifts are spent at the till (POS > Gift card), so the bill shows what they paid.
 here without a bill, giving such a use back, and giving money back to the buyer are for managers
 only (admin or super admin), always with a reason.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import render_template, request, redirect, url_for, flash, abort, session
 from flask_login import login_required, current_user
@@ -88,11 +88,11 @@ def gifts():
     counts = dict(db.session.query(GiftCard.status, db.func.count(GiftCard.id)).group_by(GiftCard.status).all())
     counts[EXPIRING] = len(expiring_ids)
     return render_template('admin/gifts.html', rows=rows, status=status, q=q, statuses=STATUSES, counts=counts,
-                           sold=sold, open_value=open_value, today=today, remind_days=gs.REMIND_DAYS[0],
+                           sold=sold, open_value=open_value, today=today, remind_days=gs.remind_window(),
                            gifts_on=site_extras.flag('x_gifts_on'), amounts=gs.amounts(), styles=gs.STYLES,
                            min_amount=gs.MIN_AMOUNT, max_amount=gs.MAX_AMOUNT,
                            open_sell=request.args.get('sell') == '1', new_id=request.args.get('new', type=int),
-                           is_manager=_is_manager())
+                           is_manager=_is_manager(), day=timedelta(days=1))
 
 
 @admin_bp.route('/gifts/sell', methods=['POST'])
@@ -114,8 +114,47 @@ def gift_sell():
         return redirect(url_for('admin.gifts', sell=1))
     _log('gift_paid', gift, 'Gift card sold at the counter', gift.amount, gift.paid_method)
     flash(f'{gift.number} sold: {int(gift.amount):,} IQD ({gift.paid_method}). Code {gift.code}. '
-          'Open its gift page to print it or send the link.', 'success')
+          'Print the receipt for the buyer, then open its gift page to print it or send the link.', 'success')
+    if f.get('print') == '1':
+        return redirect(url_for('admin.gift_receipt', gift_id=gift.id, autoprint=1))
     return redirect(url_for('admin.gifts', q=gift.code, new=gift.id) + f'#gift-{gift.id}')
+
+
+@admin_bp.route('/gifts/<int:gift_id>/receipt')
+@login_required
+@permission_required(PERM)
+def gift_receipt(gift_id):
+    """An 80mm till receipt for the buyer of a paid gift: what was paid, how, and until when it can be used."""
+    from app.models.settings import Settings
+    from app.models.user import User
+    gift = _gift_or_404(gift_id)
+    if not gift.paid_at:
+        flash('This gift is not paid yet, so it has no receipt.', 'warning')
+        return redirect(url_for('admin.gifts', q=gift.code) + f'#gift-{gift.id}')
+    seller = db.session.get(User, gift.paid_by_id) if gift.paid_by_id else None
+    return render_template('admin/gift_receipt.html', gift=gift, settings=Settings.query.first(), seller=seller,
+                           back_url=url_for('admin.gifts', q=gift.code, new=gift.id) + f'#gift-{gift.id}')
+
+
+@admin_bp.route('/gifts/<int:gift_id>/extend', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def gift_extend(gift_id):
+    """Move the use-by date later. Managers only, with a reason: it keeps value usable for longer."""
+    gift = _gift_or_404(gift_id)
+    if not _is_manager():
+        return _managers_only(gift)
+    reason = (request.form.get('reason') or '').strip()
+    try:
+        old = gs.extend(gift, request.form.get('until'), reason, user_id=current_user.id)
+    except gs.GiftError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    else:
+        _log('gift_extended', gift, f'Gift card extended to {gift.expires_on:%d/%m/%Y}: {reason}'[:200], gift.balance, 'system')
+        flash(f'{gift.number} can now be used until {gift.expires_on:%d %b %Y}'
+              + (f' (was {old:%d %b %Y}).' if old else '.'), 'success')
+    return _back(gift)
 
 
 @admin_bp.route('/gifts/<int:gift_id>/remind', methods=['POST'])

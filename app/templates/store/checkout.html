@@ -40,19 +40,32 @@
             <div class="bk-field is-wide"><label for="cNotes">{{ t('ws_checkout_notes') }}</label><textarea id="cNotes" name="notes" rows="3"></textarea></div>
           </div>
         </div>
-        {%- if module_on('members') %}
+        {%- if module_on('members') or gift_pay %}
         <div class="bk-step">
           <h2 class="bk-step__h"><span>03</span>{{ t('ws_checkout_pay') }}</h2>
           <div class="st-choice">
             <label><input type="radio" name="payment" value="later" checked>
               <span><strong>{{ t('ws_pay_later') }}</strong><small>{{ t('ws_pay_later_sub') }}</small></span></label>
+            {%- if module_on('members') %}
             <label><input type="radio" name="payment" value="card">
               <span><strong>{{ t('ws_pay_card') }}</strong><small>{{ t('ws_pay_card_sub') }}</small></span></label>
+            {%- endif %}
+            {%- if gift_pay %}
+            <label><input type="radio" name="payment" value="gift">
+              <span><strong>{{ t('ws_pay_gift') }}</strong><small>{{ t('ws_pay_gift_order_sub') }}</small></span></label>
+            {%- endif %}
           </div>
+          {%- if module_on('members') %}
           <div class="bk-fields" id="stCard" hidden style="margin-top: 16px">
             <div class="bk-field"><label for="cCard">{{ t('ws_card_number') }}</label><input id="cCard" name="card_number" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="ALP-M-XXXXXX"></div>
             <div class="bk-field"><label for="cPin">{{ t('ws_card_pin') }}</label><input id="cPin" name="card_pin" type="password" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8"></div>
           </div>
+          {%- endif %}
+          {%- if gift_pay %}
+          <div class="bk-fields" id="stGift" hidden style="margin-top: 16px">
+            <div class="bk-field"><label for="cGift">{{ t('ws_gift_code') }}</label><input id="cGift" name="gift_code" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="GIFT-XXXX-XXXX"></div>
+          </div>
+          {%- endif %}
         </div>
         {%- endif %}
       </div>
@@ -94,6 +107,8 @@
     form.area.required = delivery; form.address.required = delivery;
     var card = document.getElementById('stCard');
     if (card) { var byCard = form.payment.value === 'card'; card.hidden = !byCard; form.card_number.required = byCard; form.card_pin.required = byCard; }
+    var gift = document.getElementById('stGift');
+    if (gift) { var byGift = form.payment.value === 'gift'; gift.hidden = !byGift; form.gift_code.required = byGift; }
     total.textContent = delivery ? total.dataset.delivery : total.dataset.pickup;
   }
   form.addEventListener('change', sync); sync();

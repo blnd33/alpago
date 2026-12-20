@@ -43,7 +43,7 @@
           </tr>
           <tr>
             <td class="text-muted">{{ L('الملاحظات:') }}</td>
-            <td>{{ order.notes or '-' }}{% if order.payment_method == 'card_credit' %}<div class="mt-1"><span class="alp-pill alp-pill--success">Paid with membership card credit</span>{% if order.member_discount %} · member discount {{ '{:,.0f}'.format(order.member_discount) }} IQD{% endif %}{% if order.member_id %} · <a href="{{ url_for('admin.member_detail', member_id=order.member_id) }}">member</a>{% endif %}</div>{% endif %}</td>
+            <td>{{ order.notes or '-' }}{% if order.payment_method == 'card_credit' %}<div class="mt-1"><span class="alp-pill alp-pill--success">Paid with membership card credit</span>{% if order.member_discount %} · member discount {{ '{:,.0f}'.format(order.member_discount) }} IQD{% endif %}{% if order.member_id %} · <a href="{{ url_for('admin.member_detail', member_id=order.member_id) }}">member</a>{% endif %}</div>{% endif %}{% if order.payment_method == 'gift' %}<div class="mt-1"><span class="alp-pill alp-pill--success">Paid online with a gift card</span>{% for u in gift_uses %} · <a href="{{ url_for('admin.gifts', q=u.gift.number) }}#gift-{{ u.gift_id }}">{{ u.gift.number }}</a> {{ '−' if u.amount > 0 else '+' }}{{ (u.amount|abs|int)|iqd }}{% endfor %}</div>{% endif %}</td>
           </tr>
         </table>
       </div>

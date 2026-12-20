@@ -1,0 +1,34 @@
+{#- The printed receipt: 80mm thermal (72mm printable), black only. Used by POS bills and gift card sales. -#}
+  /* ---- The receipt itself: 80mm thermal (72mm printable), black only ---- */
+  .receipt {
+    width: 72mm; max-width: 100%; margin: 0 auto; padding: 6mm 4mm 8mm;
+    background: #fff; color: #000; border: 1px solid var(--alp-sand);
+    font-family: "Jost", "IBM Plex Sans Arabic", Arial, sans-serif; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+  }
+  [dir="rtl"] .receipt { font-family: "IBM Plex Sans Arabic", "Jost", Tahoma, sans-serif; }
+  .receipt * { color: #000 !important; }
+  .rc-head { text-align: center; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #000; }
+  .rc-logo { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 24px; letter-spacing: .34em; padding-inline-start: .34em; text-transform: uppercase; direction: ltr; }
+  .rc-sub { font-size: 10.5px; letter-spacing: .04em; margin-top: 1mm; }
+  .rc-meta { width: 100%; border-collapse: collapse; margin-bottom: 2mm; }
+  .rc-meta td { padding: .6mm 0; vertical-align: top; }
+  .rc-meta td:last-child, .rc-line span:last-child, .rc-total td:last-child { text-align: end; white-space: nowrap; }
+  .rc-sec { border-top: 1px dashed #000; padding-top: 2mm; margin-top: 2mm; }
+  .rc-sec-title { text-align: center; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 1mm; }
+  [dir="rtl"] .rc-sec-title { letter-spacing: 0; }
+  .rc-line { display: flex; justify-content: space-between; gap: 3mm; padding: .5mm 0; }
+  .rc-line span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .rc-total { width: 100%; border-collapse: collapse; margin-top: 3mm; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+  .rc-total td { padding: 1mm 0; }
+  .rc-total .rc-grand td { font-size: 17px; padding: 2mm 0; }
+  .rc-total .rc-grand.has-sep td { border-top: 1px solid #000; }
+  .rc-foot { text-align: center; font-size: 10.5px; margin-top: 4mm; }
+  bdi { unicode-bidi: isolate; direction: ltr; }
+
+  @media print {
+    @page { size: 80mm auto; margin: 0; }
+    html, body { width: 80mm; background: #fff !important; }
+    body.alp-pos * { visibility: hidden; }
+    .receipt, .receipt * { visibility: visible; }
+    .receipt { position: absolute; inset-inline-start: 0; top: 0; width: 72mm; margin: 0 4mm; padding: 2mm 0 6mm; border: 0; }
+  }

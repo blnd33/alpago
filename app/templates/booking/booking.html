@@ -91,17 +91,30 @@
               <textarea id="bkNotes" name="notes" rows="2" maxlength="300" placeholder="{{ t('ws_notes_hint') }}"></textarea>
             </div>
           </div>
-          {%- if card_pay %}
+          {%- if card_pay or gift_pay %}
           <div class="st-choice" style="margin-top: 20px" role="radiogroup" aria-label="{{ t('ws_checkout_pay') }}">
             <label><input type="radio" name="payment" value="later" checked>
               <span><strong>{{ t('ws_pay_venue') }}</strong><small>{{ t('ws_pay_venue_sub') }}</small></span></label>
+            {%- if card_pay %}
             <label><input type="radio" name="payment" value="card">
               <span><strong>{{ t('ws_pay_card') }}</strong><small>{{ t('ws_pay_card_book_sub') }}</small></span></label>
+            {%- endif %}
+            {%- if gift_pay %}
+            <label><input type="radio" name="payment" value="gift">
+              <span><strong>{{ t('ws_pay_gift') }}</strong><small>{{ t('ws_pay_gift_book_sub') }}</small></span></label>
+            {%- endif %}
           </div>
+          {%- if card_pay %}
           <div class="bk-fields" id="bkCard" hidden style="margin-top: 16px">
             <div class="bk-field"><label for="bkCardNo">{{ t('ws_card_number') }}</label><input id="bkCardNo" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="ALP-M-XXXXXX"></div>
             <div class="bk-field"><label for="bkPin">{{ t('ws_card_pin') }}</label><input id="bkPin" type="password" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8"></div>
           </div>
+          {%- endif %}
+          {%- if gift_pay %}
+          <div class="bk-fields" id="bkGift" hidden style="margin-top: 16px">
+            <div class="bk-field"><label for="bkGiftCode">{{ t('ws_gift_code') }}</label><input id="bkGiftCode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="GIFT-XXXX-XXXX"></div>
+          </div>
+          {%- endif %}
           {%- endif %}
         </section>
 
@@ -138,7 +151,7 @@
         <div class="bk-total"><small>{{ t('ws_total') }}</small><span><span class="bk-was ws-num" id="sWas" hidden></span><strong class="ws-num" id="sTotal">—</strong></span></div>
         <button type="submit" class="ws-btn ws-btn--block" id="bkSubmit" disabled>{{ t('ws_send_request') }}</button>
         <div class="bk-err" id="bkFormErr" role="alert" hidden></div>
-        <p class="bk-fine">{{ t('ws_booking_fine') }}</p>
+        <p class="bk-fine" id="bkFine">{{ t('ws_booking_fine') }}</p>
       </aside>
     </form>
 
@@ -160,7 +173,8 @@
     iqd: {{ (' IQD' if current_lang == 'en' else ' د.ع')|tojson }},
     taken: {{ t('ws_slot_taken')|tojson }}, closed: {{ t('ws_slot_closed')|tojson }}, past: {{ t('ws_slot_past')|tojson }},
     loading: {{ t('ws_loading')|tojson }}, none: {{ t('ws_no_times')|tojson }}, failed: {{ t('ws_load_failed')|tojson }},
-    pick: {{ t('ws_pick_court_day')|tojson }}, sending: {{ t('ws_sending')|tojson }}, send: {{ t('ws_send_request')|tojson }},
+    pick: {{ t('ws_pick_court_day')|tojson }}, sending: {{ t('ws_sending')|tojson }}, send: {{ t('ws_send_request')|tojson }}, sendReq: {{ t('ws_send_request')|tojson }}, payNow: {{ t('ws_book_pay_now')|tojson }},
+    fine: {{ t('ws_booking_fine')|tojson }}, finePaid: {{ t('ws_booking_fine_paid')|tojson }},
     hour: {{ t('ws_hour_one')|tojson }}, hours: {{ t('ws_hours_many')|tojson }}, tooLong: {{ t('ws_too_long')|tojson }},
     gone: {{ t('ws_slot_gone')|tojson }}, error: {{ t('ws_send_failed')|tojson }}, off: {{ t('ws_off')|tojson }}
   };
@@ -329,7 +343,9 @@
     phone.setAttribute('aria-invalid', String(phoneBad)); $('bkPhoneErr').hidden = !phoneBad;
     if (nameBad || phoneBad) { (nameBad ? name : phone).focus(); return; }
     var byCard = !!form.querySelector('input[name=payment][value=card]:checked');
+    var byGift = !!form.querySelector('input[name=payment][value=gift]:checked');
     if (byCard && (!$('bkCardNo').value.trim() || !$('bkPin').value.trim())) { (!$('bkCardNo').value.trim() ? $('bkCardNo') : $('bkPin')).focus(); return; }
+    if (byGift && !$('bkGiftCode').value.trim()) { $('bkGiftCode').focus(); return; }
     if (st.start === null) return;
     var btn = $('bkSubmit'), err = $('bkFormErr');
     btn.disabled = true; btn.textContent = T.sending; err.hidden = true;
@@ -337,7 +353,8 @@
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, alpSilent: true,
       body: JSON.stringify({ stadium_id: st.court, date: st.day, start_hour: st.slots[st.start].hour, duration_hours: st.hours,
                              customer_name: name.value.trim(), customer_phone: phone.value.trim(), notes: $('bkNotes').value.trim(),
-                             payment: byCard ? 'card' : 'later', card_number: byCard ? $('bkCardNo').value.trim() : '', card_pin: byCard ? $('bkPin').value.trim() : '',
+                             payment: byCard ? 'card' : (byGift ? 'gift' : 'later'), card_number: byCard ? $('bkCardNo').value.trim() : '', card_pin: byCard ? $('bkPin').value.trim() : '',
+                             gift_code: byGift ? $('bkGiftCode').value.trim() : '',
                              items: Object.keys(st.items).filter(function (k) { return st.items[k] > 0; }).map(function (k) { return { id: +k, qty: st.items[k] }; }) })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (res) {
@@ -348,7 +365,14 @@
       })
       .catch(function () { err.textContent = T.error; err.hidden = false; btn.disabled = false; btn.textContent = T.send; });
   });
-  form.querySelectorAll('input[name=payment]').forEach(function (r) { r.addEventListener('change', function () { $('bkCard').hidden = r.value !== 'card' || !r.checked; }); });
+  form.querySelectorAll('input[name=payment]').forEach(function (r) { r.addEventListener('change', function () {
+    var on = (form.querySelector('input[name=payment]:checked') || {}).value, paid = on === 'card' || on === 'gift';
+    if ($('bkCard')) $('bkCard').hidden = on !== 'card';
+    if ($('bkGift')) $('bkGift').hidden = on !== 'gift';
+    T.send = paid ? T.payNow : T.sendReq;
+    if ($('bkSubmit').textContent !== T.sending) $('bkSubmit').textContent = T.send;
+    $('bkFine').textContent = paid ? T.finePaid : T.fine;
+  }); });
   $('bBarGo').addEventListener('click', function (e) { e.preventDefault(); $('s5').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { $('bkName').focus({ preventScroll: true }); }, 450); });
 
   // ---- start: chosen or first court, chosen day or today ----

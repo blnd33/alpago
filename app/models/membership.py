@@ -168,7 +168,7 @@ class Member(db.Model):
 class CardTransaction(db.Model):
     __tablename__ = 'card_transaction'
 
-    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal', 'rank', 'perk', 'payout')   # payout: credit paid back in cash   # rank: moved up a tier, no money
+    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal', 'rank', 'perk', 'payout', 'gift')   # payout: credit paid back in cash   # rank: moved up a tier, no money   # gift: a paid gift card put on the card
 
     id = db.Column(db.Integer, primary_key=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='CASCADE'), nullable=False, index=True)

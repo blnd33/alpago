@@ -39,7 +39,7 @@
           <p class="gc-left"><span>{{ t('ws_gift_left') }}</span> <strong class="ws-num" dir="ltr">{{ (gift.balance|int)|iqd }}</strong></p>
           {% if gift.expires_on %}<p class="bk-note">{{ t('ws_gift_valid').replace('{date}', gift.expires_on.strftime('%d/%m/%Y')) }}</p>
             {% set left = gift.days_left(today) %}
-            {% if left <= 30 %}<p class="gc-soon"><strong>{{ t('ws_gift_last_day') if left == 0 else t('ws_gift_days_left').replace('{n}', left|string) }}</strong></p>{% endif %}
+            {% if left <= remind_days %}<p class="gc-soon"><strong>{{ t('ws_gift_last_day') if left == 0 else t('ws_gift_days_left').replace('{n}', left|string) }}</strong></p>{% endif %}
           {% endif %}
           <p>{{ t('ws_gift_how') }}</p>
           <div class="ws-actions" style="margin-top: 16px">

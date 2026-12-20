@@ -86,13 +86,22 @@ from app.services.waitlist_service import on_booking_freed  # noqa: E402
 
 def _refund_card(booking):
     """Booking cancelled: cancel its lounge pre-order, and if it was paid with card credit give the
-    credit (and free hour / stamp) back."""
+    credit (and free hour / stamp) back. Paid with a gift card: the value goes back on the gift."""
     try:
         from app.services.preorder_service import cancel_for_booking
         cancel_for_booking(booking, user_id=getattr(current_user, 'id', None))
     except Exception as exc:
         db.session.rollback()
         print('Pre-order cancel error:', exc)
+    try:
+        from app.services import gift_service as gs
+        if gs.give_back_online(booking_id=booking.id, reason=f'Booking {booking.code} cancelled',
+                               user_id=getattr(current_user, 'id', None), commit=True):
+            booking.notes = ((booking.notes or '') + '\nGift card value given back.').strip()[:1000]
+            db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        print('Gift give-back error:', exc)
     if not getattr(booking, 'member_id', None):
         return 0
     try:
@@ -793,6 +802,8 @@ def delete_booking(booking_id):
         from types import SimpleNamespace
         freed = SimpleNamespace(stadium_id=booking.stadium_id, date=booking.date, start_time=booking.start_time,
                                 duration_hours=booking.duration_hours) if held_slot else None
+        from app.models.gift_card import GiftUse   # keep the gift history, without a link to a booking that is gone
+        GiftUse.query.filter_by(booking_id=booking.id).update({'booking_id': None})
         db.session.delete(booking)
         db.session.commit()
         if freed is not None:
@@ -1434,7 +1445,10 @@ def manage_orders():
 @permission_required('can_manage_orders')
 def order_detail(order_id):
     order = Order.query.get_or_404(order_id)
-    return render_template('admin/order_detail.html', order=order)
+    from app.models.gift_card import GiftUse
+    gift_uses = (GiftUse.query.filter(GiftUse.order_id == order.id, GiftUse.kind.in_(('online', 'online_back')))
+                 .order_by(GiftUse.id).all() if order.payment_method == 'gift' else [])
+    return render_template('admin/order_detail.html', order=order, gift_uses=gift_uses)
 
 
 @admin_bp.route('/api/order/<int:order_id>/status', methods=['POST'])
@@ -1462,6 +1476,13 @@ def update_order_status(order_id):
         if member and held > 0:   # the card credit goes back in the same commit as the cancellation
             ms.post(member, 'refund', credit_change=held, note=f'Store order #{order.id} cancelled',
                     user_id=current_user.id, commit=False, order_id=order.id)
+    paid_by_gift = order.payment_method == 'gift'
+    if paid_by_gift and old_status == 'cancelled' and new_status != 'cancelled':
+        return jsonify({'success': False, 'message': 'This order was paid with a gift card and its value went back on '
+                        'the gift when it was cancelled. Ask the customer to order again instead.'}), 400
+    if paid_by_gift and new_status == 'cancelled' and old_status != 'cancelled':
+        from app.services import gift_service as gs   # the value goes back in the same commit as the cancellation
+        gs.give_back_online(order_id=order.id, reason=f'Store order #{order.id} cancelled', user_id=current_user.id)
     if new_status == 'cancelled' and old_status != 'cancelled':
         for item in order.items:
             if item.product and hasattr(item.product, "stock") and item.product.stock is not None:
@@ -1528,9 +1549,14 @@ def delete_order(order_id):
             for item in order.items:
                 if item.product:
                     item.product.stock += item.quantity
+            if order.payment_method == 'gift':   # paid by gift card: the value goes back on the gift
+                from app.services import gift_service as gs
+                gs.give_back_online(order_id=order.id, reason=f'Store order #{order.id} deleted', user_id=current_user.id)
         oid = order.id
         total = int(order.total_price or 0)
         OrderItem.query.filter_by(order_id=order_id).delete()
+        from app.models.gift_card import GiftUse   # keep the gift history, without a link to an order that is gone
+        GiftUse.query.filter_by(order_id=order_id).update({'order_id': None})
         db.session.delete(order)
         db.session.commit()
         try:

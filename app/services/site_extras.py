@@ -38,6 +38,8 @@ NUMBERS = {
     'x_wx_hot': ('“Too hot” message from (°C)', 35, 20, 55),
     'x_wx_cold': ('“Cold” message at or below (°C)', 5, -20, 20),
     'x_gift_months': ('Gift cards can be used for (months)', 12, 1, 36),
+    'x_gift_remind_first': ('Gift cards: first reminder, days before they expire (0 = off)', 30, 0, 90),
+    'x_gift_remind_last': ('Gift cards: last reminder, days before they expire (0 = off)', 7, 0, 60),
 }
 
 

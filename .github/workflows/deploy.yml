@@ -53,6 +53,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_gift_reminders.py
+      - name: Gift card extras (extend, receipt, online payments)
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_gift_extras.py
 
   deploy:
     needs: test

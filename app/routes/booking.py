@@ -133,6 +133,7 @@ def booking_page():
                            lounge=preorder_service.menu(), happy=site_extras.happy_hour(settings),
                            prices={s.id: court_price(s, settings) for s in stadiums},
                            card_pay=bool(settings and settings.module_on('members') and settings.member_online_booking),
+                           gift_pay=site_extras.flag('x_gifts_on'),
                            week_on=site_extras.flag('x_week_on'))
 
 
@@ -390,13 +391,13 @@ def _preorder_error(exc):
     return jsonify({'success': False, 'message': msg}), 400
 
 
-def _attach_preorder(booking, pre, member=None):
+def _attach_preorder(booking, pre, member=None, gift=None):
     """Save the lounge pre-order for a booking that is already saved; never undoes the booking."""
     if not pre or not pre[0]:
         return None
     from app.services import preorder_service
     try:
-        order = preorder_service.create(booking, *pre, member=member)
+        order = preorder_service.create(booking, *pre, member=member, gift=gift)
     except Exception as exc:
         db.session.rollback()
         print('Lounge pre-order error:', exc)
@@ -489,6 +490,12 @@ def create_booking():
 
         if data.get('payment') == 'card':
             return _book_with_card_credit(data, stadium, booking_date, start_hour, duration)
+        gift = None
+        if data.get('payment') == 'gift':   # paid now from a gift card: it must cover the court and any drinks
+            from app.services import gift_service as gs
+            gift, err = gs.check_online(data.get('gift_code'), request.remote_addr)
+            if err:
+                return jsonify({'success': False, 'message': _site_msg(err)}), 400
 
         from app.services import preorder_service
         try:
@@ -535,6 +542,11 @@ def create_booking():
         discount_amount = int(round(original_price - final_price))
         applied_discount = discount_percentage if discounted_hours > 0 else 0
 
+        if gift is not None and final_price + pre[3] > float(gift.balance or 0) + 0.005:
+            return jsonify({'success': False, 'message': _site_msg('ws_gift_err_short')
+                            .replace('{balance}', f"{int(gift.balance or 0):,} IQD")
+                            .replace('{total}', f"{int(final_price + pre[3]):,} IQD")}), 400
+
         new_booking = Booking(
             stadium_id=stadium_id,
             customer_name=data['customer_name'],
@@ -548,12 +560,25 @@ def create_booking():
             discount_percentage=applied_discount,
             discount_amount=discount_amount,
             final_price=final_price,
-            status='pending',
-            notes=data.get('notes', ''),
+            status='confirmed' if gift is not None else 'pending',
+            notes=((f'Paid with gift card {gift.number}. Do not charge the court at the club.\n' if gift is not None else '')
+                   + (data.get('notes') or ''))[:1000],
             source='website'
         )
+        if gift is not None:
+            new_booking.confirmed_at = datetime.utcnow()
 
         db.session.add(new_booking)
+        if gift is not None and final_price > 0:
+            db.session.flush()
+            try:   # taken in the same commit as the booking: both happen or neither does
+                gs.pay_online(gift, final_price, f'Court booking {new_booking.code} · {stadium.name} '
+                              f'{save_date:%d %b} {format_hour(start_hour)}', booking_id=new_booking.id)
+            except gs.GiftError:
+                db.session.rollback()
+                return jsonify({'success': False, 'message': _site_msg('ws_gift_err_short')
+                                .replace('{balance}', f"{int(gift.balance or 0):,} IQD")
+                                .replace('{total}', f"{int(final_price + pre[3]):,} IQD")}), 400
         db.session.commit()
 
         try:  # a guest booking the slot they were waiting for leaves the waitlist
@@ -561,7 +586,18 @@ def create_booking():
             mark_booked(new_booking)
         except Exception as exc:
             print('Waitlist update error:', exc)
-        _attach_preorder(new_booking, pre)
+        _attach_preorder(new_booking, pre, gift=gift)
+
+        if gift is not None:
+            safe_notify_admins(title='Court booked with a gift card',
+                               message=f'{new_booking.customer_name} · {new_booking.code} · {gift.number} · '
+                                       f'{int(final_price):,} IQD', url=f'/admin/booking/{new_booking.id}',
+                               ntype='booking_created')
+            return jsonify({
+                'success': True, 'status': 'confirmed', 'paid': int(final_price),
+                'booking_id': new_booking.id, 'booking_code': new_booking.booking_code,
+                'confirmation_url': url_for('booking.confirmation', booking_id=new_booking.id, code=new_booking.booking_code),
+            }), 201
 
         safe_notify_admins(
             title="New booking request",
@@ -605,8 +641,9 @@ def confirmation(booking_id):
     settings = Settings.query.first()
     from app.models.order import Order
     preorder = Order.query.filter(Order.booking_id == booking.id, Order.status != 'cancelled').first()
+    from app.services import gift_service as gs
     return render_template('booking/confirmation.html', booking=booking, settings=settings, preorder=preorder,
-                           again=next_week_slot(booking, settings))
+                           again=next_week_slot(booking, settings), gift_paid=gs.online_paid(booking_id=booking.id))
 
 
 def next_week_slot(booking, settings):
