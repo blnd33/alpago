@@ -60,7 +60,8 @@
         {% if current_lang == 'ar' %}مصادر الإيرادات{% elif current_lang == 'ku' %}ژێدەرێن داهاتی{% else %}Revenue Sources{% endif %}
     </h6>
     <div class="row g-3">
-        {% set src_col = 'col-md-4' if lesson_revenue else 'col-md-6' %}
+        {% set src_count = 2 + (1 if lesson_revenue else 0) + (1 if card_fee_revenue else 0) %}
+        {% set src_col = 'col-md-' ~ (12 // src_count) %}
         <!-- POS Revenue -->
         <div class="{{ src_col }}">
             <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-espresso); background: rgba(58, 46, 37, 0.06); border-radius: var(--alp-radius); padding: 16px;">
@@ -175,21 +176,39 @@
             </div>
         </div>
         {% endif %}
+
+        {% if card_fee_revenue %}
+        <!-- Membership card fees -->
+        <div class="{{ src_col }}">
+            <div class="revenue-source-card" style="border-inline-end: 5px solid var(--alp-success); background: var(--alp-success-tint); border-radius: var(--alp-radius); padding: 16px;">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="icon-sm me-2" style="width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius: var(--alp-radius); background: var(--alp-success-tint);">
+                        <i class="icon-wallet"></i>
+                    </div>
+                    <small class="text-muted fw-semibold">{{ t('card_fee_revenue') }}</small>
+                </div>
+                <h4 class="mb-0">{{ "{:,.0f}".format(card_fee_revenue) }} {{ t('iqd') }}</h4>
+                <small class="text-muted">{{ card_fee_count }} {{ t('card_fee_count') }} · {{ t('card_fee_hint') }}</small>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <!-- Visual revenue bar -->
-    {% set rev_total = pos_revenue + order_revenue + lesson_revenue %}
+    {% set rev_total = pos_revenue + order_revenue + lesson_revenue + card_fee_revenue %}
     {% if rev_total > 0 %}
     <div class="mt-3">
         <div class="d-flex rounded-pill overflow-hidden" style="height: 10px;">
             <div style="width: {{ (pos_revenue / rev_total * 100)|round }}%; background:var(--alp-espresso);" title="POS"></div>
             <div style="width: {{ (order_revenue / rev_total * 100)|round }}%; background:var(--alp-kummel);" title="Sales"></div>
             {% if lesson_revenue %}<div style="width: {{ (lesson_revenue / rev_total * 100)|round }}%; background:var(--alp-taupe);" title="{{ t('coach_lessons') }}"></div>{% endif %}
+            {% if card_fee_revenue %}<div style="width: {{ (card_fee_revenue / rev_total * 100)|round }}%; background:var(--alp-success);" title="{{ t('card_fee_revenue') }}"></div>{% endif %}
         </div>
         <div class="d-flex gap-3 mt-1">
             <small><span class="dot" style="background:var(--alp-espresso);"></span> POS {{ (pos_revenue / rev_total * 100)|round|int }}%</small>
             <small><span class="dot" style="background:var(--alp-kummel);"></span> {% if current_lang == 'ar' %}مبيعات{% else %}Sales{% endif %} {{ (order_revenue / rev_total * 100)|round|int }}%</small>
             {% if lesson_revenue %}<small><span class="dot" style="background:var(--alp-taupe);"></span> {{ t('coach_lessons') }} {{ (lesson_revenue / rev_total * 100)|round|int }}%</small>{% endif %}
+            {% if card_fee_revenue %}<small><span class="dot" style="background:var(--alp-success);"></span> {{ t('card_fee_revenue') }} {{ (card_fee_revenue / rev_total * 100)|round|int }}%</small>{% endif %}
         </div>
     </div>
     {% endif %}

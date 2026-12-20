@@ -7,6 +7,9 @@ Money vs credit
 - money_in   cash or card the venue actually received (card sales, top-ups, renewals).
 - credit     what the member can spend at Alpago. Spending credit is not new money:
              the POS bill or booking it pays for is where the revenue shows up.
+- card fee   the part of a card sale or renewal that is the card's price and not credit
+             (price minus included credit). It buys nothing later, so it is revenue the
+             day it is paid: see card_fee() and card_fee_rows().
 """
 import math
 from datetime import date, datetime, timedelta
@@ -85,6 +88,26 @@ def post(member, kind, credit_change=0, money_in=0, method=None, note=None, user
     if commit:
         db.session.commit()
     return tx
+
+
+def card_fee(tx):
+    """Revenue in one ledger row: what a card sale or renewal took beyond the credit it loaded.
+
+    A card that costs 25,000 and loads 10,000 credit earns 15,000 now; the 10,000 is counted
+    later, when it is spent on a bill or booking. Top-ups, bonuses and spends earn nothing here.
+    """
+    if tx.kind not in ('purchase', 'renewal'):
+        return 0.0
+    return max(0.0, float(tx.money_in or 0) - max(0.0, float(tx.credit_change or 0)))
+
+
+def card_fee_rows(start, end):
+    """[(ledger row, fee)] for card sales and renewals between two datetimes, fee > 0 only."""
+    rows = (CardTransaction.query
+            .filter(CardTransaction.created_at >= start, CardTransaction.created_at <= end,
+                    CardTransaction.kind.in_(('purchase', 'renewal')), CardTransaction.money_in > 0)
+            .order_by(CardTransaction.created_at).all())
+    return [(tx, fee) for tx in rows for fee in [card_fee(tx)] if fee > 0]
 
 
 def _require_usable(member):

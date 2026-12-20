@@ -86,11 +86,17 @@ def _money_totals(first, last, start, end):
                                        CoachLesson.paid_amount > 0).all()
     for x in lessons:
         daily[x.paid_at.date()] += x.paid_amount or 0
+    # Membership card fees: the card price beyond the credit it loads (credit counts when spent)
+    from app.services.membership_service import card_fee_rows
+    fees = card_fee_rows(start, end)
+    for tx, fee in fees:
+        daily[tx.created_at.date()] += fee
     by_source = {
         'bookings': sum(b.final_price or 0 for b in bookings),
         'pos': pos_net,
         'store': sum(o.total_price or 0 for o in orders),
         'lessons': sum(x.paid_amount or 0 for x in lessons),
+        'cards': sum(fee for _tx, fee in fees),
     }
     return by_source, daily, bookings, sessions, lessons
 
@@ -421,7 +427,8 @@ def build_pdf(data):
 
     row_pair('Revenue by source',
              [('Court bookings', vs(src['bookings'], prev['bookings'])), ('Till (lounge, court time, shop)', vs(src['pos'], prev['pos'])),
-              ('Online store', vs(src['store'], prev['store'])), ('Coach sessions', vs(src['lessons'], prev['lessons']))],
+              ('Online store', vs(src['store'], prev['store'])), ('Coach sessions', vs(src['lessons'], prev['lessons'])),
+              ('Membership card fees', vs(src['cards'], prev['cards']))],
              ('Total', iqd(data['revenue'])),
              'How guests paid at the till',
              [('Cash', iqd(data['methods']['cash'])), ('Card', iqd(data['methods']['card'])),

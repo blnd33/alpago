@@ -33,6 +33,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_gift_pos.py
+      - name: Membership card fees in revenue
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_card_fees.py
 
   deploy:
     needs: test

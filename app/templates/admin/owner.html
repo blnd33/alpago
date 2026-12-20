@@ -178,7 +178,7 @@
   var API = {{ url_for('admin.owner_live_api')|tojson }};
   var T = {
     iqd: 'IQD', vsLast: {{ t('ow_vs_last')|tojson }}, noPrev: {{ t('ow_no_prev')|tojson }}, prevFull: {{ t('ow_prev_full')|tojson }},
-    courts: {{ t('ow_src_courts')|tojson }}, till: {{ t('ow_src_till')|tojson }}, store: {{ t('ow_src_store')|tojson }}, lessons: {{ t('ow_src_lessons')|tojson }},
+    courts: {{ t('ow_src_courts')|tojson }}, till: {{ t('ow_src_till')|tojson }}, store: {{ t('ow_src_store')|tojson }}, lessons: {{ t('ow_src_lessons')|tojson }}, cards: {{ t('ow_src_cards')|tojson }},
     cash: {{ t('cash')|tojson }}, card: {{ t('card')|tojson }}, credit: {{ t('card_credit')|tojson }}, gift: {{ t('pay_gift_card')|tojson }}, debt: {{ t('ow_on_account')|tojson }}, split: {{ t('ow_split')|tojson }},
     openBills: {{ t('ow_open_bills')|tojson }}, later: {{ t('ow_later_tonight')|tojson }}, bills: {{ t('ow_bills')|tojson }},
     updated: {{ t('ow_updated')|tojson }}, stale: {{ t('ow_stale')|tojson }}, today: {{ t('ow_today')|tojson }},
@@ -260,10 +260,10 @@
       dl.appendChild(el('span', 'ow-sub', T.prevFull.replace('{day}', T.wd[td.weekday]).replace('{x}', fmt(td.prev_full))));
     } else { dl.appendChild(el('span', 'ow-sub', T.noPrev)); }
     var src = $('owSources'); src.textContent = '';
-    var max = Math.max.apply(null, ['courts', 'till', 'store', 'lessons'].map(function (k) { return td.sources[k]; })) || 1;
-    ['courts', 'till', 'lessons', 'store'].forEach(function (k) {
-      var v = td.sources[k];
-      if (!v && (k === 'store' || k === 'lessons')) return;
+    var max = Math.max.apply(null, ['courts', 'till', 'store', 'lessons', 'cards'].map(function (k) { return td.sources[k] || 0; })) || 1;
+    ['courts', 'till', 'lessons', 'store', 'cards'].forEach(function (k) {
+      var v = td.sources[k] || 0;
+      if (!v && (k === 'store' || k === 'lessons' || k === 'cards')) return;
       var li = el('li'); li.appendChild(el('span', null, T[k])); li.appendChild(el('span', 'ow-num', fmt(v)));
       var tr = el('div', 'track'), f = el('div', 'fill'); f.style.width = (v / max * 100) + '%'; tr.appendChild(f); li.appendChild(tr);
       src.appendChild(li);
@@ -347,6 +347,7 @@
       if (r.source === 'courts') what = r.kind || T.courts;
       else if (r.source === 'till') what = r.detail || T.quickSale;
       else if (r.source === 'store') what = T.order;
+      else if (r.source === 'cards') what = T.cards + ' · ' + r.detail;
       else what = T.lessons + ' · ' + r.kind;
       var mid = el('div', null, what);
       var sub = r.source === 'courts' ? r.detail : r.source === 'lessons' ? r.detail : r.source === 'store' ? r.detail : (r.method ? (T[r.method] || r.method) : '');

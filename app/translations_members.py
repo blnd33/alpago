@@ -320,7 +320,10 @@ MEMBER_STRINGS = {
 
     # ---- Reports ----
     'card_sales_topups': ('Card sales & top-ups', 'مبيعات البطاقات والشحن', 'فرۆتنا کارتان و پڕکرن'),
-    'card_sales_topups_hint': ('money received, counted as revenue when the credit is spent',
-                               'مبالغ مستلمة، تُحتسب إيراداً عند صرف الرصيد',
-                               'پارێ وەرگرتی، دەمێ بالانس دهێتە خەرجکرن وەک داهات دهێتە هژمارتن'),
+    'card_sales_topups_hint': ('money received; credit counts as revenue when it is spent, card fees count when paid',
+                               'مبالغ مستلمة؛ الرصيد يُحتسب إيراداً عند صرفه، ورسوم البطاقة عند دفعها',
+                               'پارێ وەرگرتی؛ بالانس دەمێ دهێتە خەرجکرن وەک داهات دهێتە هژمارتن، کرێیا کارتێ دەمێ دهێتە دان'),
+    'card_fee_revenue': ('Membership card fees', 'رسوم بطاقات العضوية', 'کرێیا کارتێن ئەندامیێ'),
+    'card_fee_count': ('cards sold or renewed', 'بطاقة مباعة أو مجددة', 'کارتێن فرۆتی یان نووکری'),
+    'card_fee_hint': ('card price beyond the credit it loads', 'سعر البطاقة عدا الرصيد المضاف عليها', 'بهایێ کارتێ ژبلی وی بالانسێ دهێتە سەر'),
 }

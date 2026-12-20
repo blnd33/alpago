@@ -16,6 +16,7 @@ OWNER_STRINGS = {
     'ow_src_till': ('Till (café, tables, gaming)', 'الكاشير (مقهى، طاولات، ألعاب)', 'کاشێر (کافێ، مێز، یاری)'),
     'ow_src_store': ('Online store', 'المتجر الإلكتروني', 'فرۆشگەها ئۆنلاین'),
     'ow_src_lessons': ('Coach sessions', 'جلسات المدربين', 'سێشنێن ڕاهێنەران'),
+    'ow_src_cards': ('Membership card fees', 'رسوم بطاقات العضوية', 'کرێیا کارتێن ئەندامیێ'),
     'ow_on_account': ('On account', 'دين', 'دەین'),
     'ow_split': ('Split', 'مقسّم', 'دابەشکری'),
     'ow_open_bills': ('{n} open bills now', '{n} فواتير مفتوحة الآن', '{n} پسوولێن ڤەکری نوکە'),

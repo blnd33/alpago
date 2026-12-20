@@ -84,6 +84,9 @@ def _money_events(day, s, until=None):
         events.append((o.created_at, 'store', float(o.total_price or 0), None, 'order', o.customer_name))
     for x in CoachLesson.query.filter(CoachLesson.paid_at >= start, CoachLesson.paid_at < end, CoachLesson.paid_amount > 0).all():
         events.append((x.paid_at, 'lessons', float(x.paid_amount or 0), x.paid_method, x.coach.name, x.player_name))
+    from app.services.membership_service import card_fee_rows
+    for tx, fee in card_fee_rows(start, end - timedelta(microseconds=1)):
+        events.append((tx.created_at, 'cards', float(fee), tx.method, tx.kind, tx.member.name if tx.member else ''))
     # normalise to 7-tuples
     out = [e if len(e) == 7 else e + (None,) for e in events]
     return hours, start, end, until, out
@@ -149,7 +152,7 @@ def _today_block(now, s):
         'day': day.isoformat(), 'weekday': day.weekday(),
         'total': round(total), 'prev_same_time': round(prev_same_time), 'prev_full': round(prev_full),
         'change': None if not prev_same_time else round((total - prev_same_time) / prev_same_time * 100),
-        'sources': {k: round(by_source.get(k, 0)) for k in ('courts', 'till', 'store', 'lessons')},
+        'sources': {k: round(by_source.get(k, 0)) for k in ('courts', 'till', 'store', 'lessons', 'cards')},
         'methods': {k: round(methods.get(k, 0)) for k in ('cash', 'card', 'credit', 'gift', 'debt')},
         'later_tonight': round(sum(e[2] for e in later)), 'later_count': len(later),
         'open_total': round(open_total), 'open_count': open_count,

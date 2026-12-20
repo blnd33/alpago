@@ -2408,7 +2408,12 @@ def reports():
     lesson_revenue = sum(x.paid_amount or 0 for x in paid_lessons)
     lesson_cash = sum(x.paid_amount or 0 for x in paid_lessons if x.paid_method != 'card')
     lesson_card = lesson_revenue - lesson_cash
-    total_revenue = booking_revenue + order_revenue + pos_revenue + lesson_revenue
+    # Membership card fees: the card price beyond the credit it loads (the credit counts when spent).
+    from app.services.membership_service import card_fee_rows
+    card_fees = card_fee_rows(start_datetime, end_datetime)
+    card_fee_revenue = sum(fee for _tx, fee in card_fees)
+    card_fee_count = len(card_fees)
+    total_revenue = booking_revenue + order_revenue + pos_revenue + lesson_revenue + card_fee_revenue
     # Membership cards: money received for card sales, renewals and top-ups. Not added to
     # revenue (that is counted when the credit is spent on a bill or booking); shown so the
     # cash drawer adds up.
@@ -2445,6 +2450,7 @@ def reports():
         pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit, pos_gift=pos_gift,
         card_money_cash=card_money_cash, card_money_card=card_money_card,
         lesson_count=lesson_count, lesson_revenue=lesson_revenue, lesson_cash=lesson_cash, lesson_card=lesson_card,
+        card_fee_revenue=card_fee_revenue, card_fee_count=card_fee_count,
         report_month=(date.today().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'),
         report_month_max=date.today().strftime('%Y-%m'),
         pos_gross_revenue=pos_gross_revenue, pos_refunded=pos_refunded,
