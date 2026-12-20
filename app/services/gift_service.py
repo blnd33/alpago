@@ -174,12 +174,13 @@ def undo(row, user_id=None):
     db.session.commit()
 
 
-def cancel(gift, reason=None, user_id=None, today=None):
+def cancel(gift, reason=None, user_id=None, today=None, method=None):
     """Close a gift. Returns the IQD to give back to the buyer.
 
     Unpaid: just drop it (0). Paid: the buyer gets back what is left on it, even when part was
     used; that is written as a 'refund' use, so the reports count what was really given back.
     A paid gift needs a reason. An expired or used-up gift has nothing to give back.
+    method: cash | card, how the buyer gets the money; by default the way the gift was paid.
     """
     from datetime import datetime
     if gift.status == 'unpaid':
@@ -195,8 +196,12 @@ def cancel(gift, reason=None, user_id=None, today=None):
     reason = (reason or '').strip()
     if len(reason) < 3:
         raise GiftError('Write why the money is given back.')
+    method = method or gift.paid_method or 'cash'
+    if method not in ('cash', 'card'):
+        raise GiftError('Choose cash or card for the money given back.')
     refund = int(gift.balance)
-    db.session.add(GiftUse(gift_id=gift.id, amount=refund, kind='refund', note=f'Refunded: {reason}'[:200], user_id=user_id))
+    db.session.add(GiftUse(gift_id=gift.id, amount=refund, kind='refund', method=method,
+                           note=f'Refunded: {reason}'[:200], user_id=user_id))
     gift.status, gift.balance, gift.cancelled_at = 'cancelled', 0, datetime.now()
     db.session.commit()
     return refund
@@ -312,15 +317,15 @@ def money_report(start, end, today=None):
 
     Selling a gift is money received but not revenue yet, like a card top-up: the revenue shows
     up when the gift pays a bill. A paid gift cancelled later gives back what was left on it, on
-    the day it is cancelled (assumed the same way it was paid).
+    the day it is cancelled, in cash or card as staff chose.
     """
     paid = GiftCard.query.filter(GiftCard.paid_at >= start, GiftCard.paid_at <= end).all()
     uses = GiftUse.query.filter(GiftUse.created_at >= start, GiftUse.created_at <= end).all()
-    # Money given back: each refund row, by the way the gift was paid. A paid gift cancelled
-    # before refund rows existed gave back its whole amount.
-    back = [(u.gift, float(u.amount or 0)) for u in uses if u.kind == 'refund']
+    # Money given back: each refund row, the way staff gave it (else the way the gift was paid).
+    # A paid gift cancelled before refund rows existed gave back its whole amount.
+    back = [(u.method or u.gift.paid_method or 'cash', float(u.amount or 0)) for u in uses if u.kind == 'refund']
     refunded_ids = {u.gift_id for u in GiftUse.query.filter_by(kind='refund').all()}
-    back += [(g, float(g.amount or 0)) for g in GiftCard.query.filter(
+    back += [(g.paid_method or 'cash', float(g.amount or 0)) for g in GiftCard.query.filter(
         GiftCard.cancelled_at >= start, GiftCard.cancelled_at <= end, GiftCard.paid_at.isnot(None)).all()
         if g.id not in refunded_ids]
     today = today or site_extras.now().date()
@@ -332,7 +337,7 @@ def money_report(start, end, today=None):
         return sum(float(g.amount or 0) for g in rows if (g.paid_method or 'cash') == method)
 
     def back_by(method):
-        return sum(amount for g, amount in back if (g.paid_method or 'cash') == method)
+        return sum(amount for how, amount in back if how == method)
 
     out = {
         'sold': len(paid),

@@ -134,10 +134,13 @@
             {% endif %}
             {% if is_manager and g.balance > 0 %}
             <details class="mt-2"><summary class="small text-danger">{{ t('gift_refund_rest') }}</summary>
-            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-flex gap-2 align-items-center mt-1"
+            <form method="post" action="{{ url_for('admin.gift_cancel', gift_id=g.id) }}" class="d-flex flex-wrap gap-2 align-items-center mt-1"
                   onsubmit="return confirm({{ t('gift_refund_confirm')|tojson|forceescape }}.replace('{amount}', {{ ((g.balance|int)|iqd)|tojson|forceescape }}))">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">
-              <input class="form-control form-control-sm" name="reason" maxlength="150" minlength="3" required placeholder="{{ t('gift_refund_reason_ph') }}" aria-label="{{ t('gift_refund_reason_ph') }}">
+              <input class="form-control form-control-sm w-100" name="reason" maxlength="150" minlength="3" required placeholder="{{ t('gift_refund_reason_ph') }}" aria-label="{{ t('gift_refund_reason_ph') }}">
+              <select name="method" class="form-select form-select-sm" style="max-width: 100px" aria-label="{{ t('gift_refund_how') }}">
+                {% for m in ('cash', 'card') %}<option value="{{ m }}" {{ 'selected' if (g.paid_method or 'cash') == m }}>{{ t(m) }}</option>{% endfor %}
+              </select>
               <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">{{ t('gift_refund_give') }} <span class="alp-num">{{ (g.balance|int)|iqd }}</span></button>
             </form></details>
             {% endif %}
@@ -147,7 +150,7 @@
               <ul class="list-unstyled small mb-0 mt-1">
               {% for u in g.uses %}
                 <li class="d-flex justify-content-between gap-2">
-                  <span>{{ u.created_at.strftime('%d %b %H:%M') if u.created_at }} · <span class="alp-num">{{ '−' if u.amount > 0 else '+' }}{{ (u.amount|abs|int)|iqd }}</span> {% if u.pos_session_id %}<a href="{{ url_for('admin.invoice_detail', session_id=u.pos_session_id) }}">{{ u.note or (t('gift_pos_bill') ~ ' #' ~ u.pos_session_id) }}</a>{% else %}{{ u.note or '' }}{% endif %}{% if u.user %} · {{ u.user.username }}{% endif %}</span>
+                  <span>{{ u.created_at.strftime('%d %b %H:%M') if u.created_at }} · <span class="alp-num">{{ '−' if u.amount > 0 else '+' }}{{ (u.amount|abs|int)|iqd }}</span>{% if u.kind == 'refund' and u.method %} ({{ t(u.method) }}){% endif %} {% if u.pos_session_id %}<a href="{{ url_for('admin.invoice_detail', session_id=u.pos_session_id) }}">{{ u.note or (t('gift_pos_bill') ~ ' #' ~ u.pos_session_id) }}</a>{% else %}{{ u.note or '' }}{% endif %}{% if u.user %} · {{ u.user.username }}{% endif %}</span>
                   {% if is_manager and u.kind == 'counter' and u.amount > 0 %}
                   <form method="post" action="{{ url_for('admin.gift_use_undo', use_id=u.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_status" value="{{ status or '' }}"><input type="hidden" name="back_q" value="{{ q }}">

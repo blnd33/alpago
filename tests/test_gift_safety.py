@@ -176,6 +176,25 @@ with app.app_context():
     check(rep['used_counter'] - base['used_counter'] == 25000, 'the part used still counts as used')
     check(gs.open_value() == sum(float(x.balance) for x in GiftCard.query.filter_by(status='active').all()
                                  if not x.is_expired(today)), 'nothing left open on the refunded gift')
+    check(refund[0].method == 'card', 'by default it goes back the way it was paid (card)')
+
+    # the manager chooses cash for a gift paid by card
+    base2 = gs.money_report(start, end)
+    g8 = gift(50000, 'card')
+    gs.use(g8, 10000, note='Court')
+    body = boss.get('/admin/gifts').get_data(as_text=True)
+    check('name="method"' in body and '<option value="card" selected>' in body, 'refund form offers cash or card, set to how it was paid')
+    r = boss.post(f'/admin/gifts/{g8.id}/cancel', data={'reason': 'No card machine', 'method': 'cash'})
+    row = [u for u in fresh(GiftCard, g8.id).uses if u.kind == 'refund'][0]
+    check(row.method == 'cash' and row.amount == 40000, 'the manager can give it back in cash instead')
+    check('40,000 IQD back in cash' in boss.get(r.headers['Location']).get_data(as_text=True), 'manager told to give cash')
+    rep2 = gs.money_report(start, end)
+    check(rep2['refunded_cash'] - base2['refunded_cash'] == 40000 and rep2['refunded_card'] == base2['refunded_card'],
+          'report counts it as cash given back, not card')
+    g9 = gift(20000)
+    boss.post(f'/admin/gifts/{g9.id}/cancel', data={'reason': 'Odd method', 'method': 'gift'})
+    check(fresh(GiftCard, g9.id).status == 'active', 'only cash or card')
+
     boss.post(f'/admin/gifts/{g3.id}/cancel', data={'reason': 'Again'})
     check(len([u for u in fresh(GiftCard, g3.id).uses if u.kind == 'refund']) == 1, 'cannot be refunded twice')
 

@@ -196,13 +196,15 @@ def gift_cancel(gift_id):
         return _managers_only(gift)
     reason = (request.form.get('reason') or '').strip()
     try:
-        refund = gs.cancel(gift, reason, user_id=current_user.id)
+        refund = gs.cancel(gift, reason, user_id=current_user.id, method=request.form.get('method') or None)
     except gs.GiftError as exc:
         db.session.rollback()
         flash(str(exc), 'warning')
     else:
+        row = GiftUse.query.filter_by(gift_id=gift.id, kind='refund').first() if refund else None
+        how = row.method if row else None
         _log('gift_cancelled', gift, ('Gift card refunded: ' + reason)[:200] if refund else 'Gift card cancelled (unpaid)',
-             -refund if refund else None, gift.paid_method or 'system')
-        flash(f'{gift.number} cancelled.' + (f' Give the buyer {refund:,} IQD back ({gift.paid_method}).' if refund else ''),
+             -refund if refund else None, how or 'system')
+        flash(f'{gift.number} cancelled.' + (f' Give the buyer {refund:,} IQD back in {how}.' if refund else ''),
               'success')
     return _back(gift)

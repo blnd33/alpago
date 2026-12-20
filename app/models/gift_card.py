@@ -78,6 +78,7 @@ class GiftUse(db.Model):
     # refund: the gift was cancelled and what was left went back to the buyer as money
     pos_session_id = db.Column(db.Integer, db.ForeignKey('pos_session.id', ondelete='SET NULL'), nullable=True, index=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True)
+    method = db.Column(db.String(20))                      # refund only: cash | card, how the buyer got the money
     note = db.Column(db.String(200))
     user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)

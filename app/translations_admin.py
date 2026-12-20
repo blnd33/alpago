@@ -71,6 +71,7 @@ ADMIN_STRINGS = {
     'gift_refund_rest': ('Refund the rest', 'استرداد الباقي', 'یا مای بزڤڕینە'),
     'gift_refund_reason_ph': ('Why (required)', 'السبب (مطلوب)', 'بۆچی (پێدڤی)'),
     'gift_refund_give': ('Refund', 'استرداد', 'پارێ بزڤڕینە'),
+    'gift_refund_how': ('Give back in', 'طريقة الإرجاع', 'ب چ بزڤڕینە'),
     'gift_refund_confirm': ('Give {amount} back to the buyer and close this gift? This cannot be undone.',
                             'إرجاع {amount} للمشتري وإغلاق هذه الهدية؟ لا يمكن التراجع عن ذلك.',
                             '{amount} بۆ کڕیاری بزڤڕینە و ڤێ دیاریێ بگرە؟ ئەڤە ناهێتە ڤەگەڕاندن.'),
