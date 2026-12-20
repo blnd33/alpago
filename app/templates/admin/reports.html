@@ -101,6 +101,26 @@
                     </div>
                 </div>
                 {% endif %}
+                {% if gift_money and (gift_money.money_in or gift_money.refunded) %}
+                <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="icon-gift me-1"></i>{{ t('gift_money_sold') }} ({{ gift_money.sold }})</span>
+                        <span class="fw-bold">{{ "{:,.0f}".format(gift_money.net_in) }}</span>
+                    </div>
+                    <div class="text-muted">
+                        <i class="fas fa-money-bill-wave me-1 text-success"></i>{{ "{:,.0f}".format(gift_money.net_cash) }}
+                        &nbsp;|&nbsp;
+                        <i class="fas fa-credit-card me-1 text-info"></i>{{ "{:,.0f}".format(gift_money.net_card) }}
+                        · {{ t('gift_money_hint') }}
+                    </div>
+                    {% if gift_money.refunded %}
+                    <div class="d-flex justify-content-between text-danger">
+                        <span>{{ t('gift_money_refunded') }} ({{ gift_money.refunded_count }})</span>
+                        <span class="fw-bold">-{{ "{:,.0f}".format(gift_money.refunded) }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
 
                 {% if (pos_refunded|default(0)) > 0 or (pos_exchanged|default(0)) > 0 %}
                 <div class="mt-2 pt-2" style="border-top:1px dashed rgba(58, 46, 37, 0.25); font-size:12px;">

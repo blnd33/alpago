@@ -51,6 +51,7 @@ class GiftCard(db.Model):
     paid_at = db.Column(db.DateTime)
     paid_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     expires_on = db.Column(db.Date)
+    cancelled_at = db.Column(db.DateTime)                  # a paid gift cancelled then: its money went back to the buyer
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)
 
     uses = db.relationship('GiftUse', backref='gift', lazy=True, order_by='GiftUse.id', cascade='all, delete-orphan')

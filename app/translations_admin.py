@@ -62,6 +62,12 @@ ADMIN_STRINGS = {
     'paid_from_gift': ('Paid by gift card', 'مدفوع ببطاقة هدية', 'ب کارتا دیاریێ هاتە دان'),
     'gift_left_on': ('Left on the gift', 'المتبقي على الهدية', 'ل سەر دیاریێ مای'),
     'gift_pos_bill': ('POS bill', 'فاتورة نقطة البيع', 'پسوولا POS'),
+    # Gift card money in Reports
+    'gift_money_sold': ('Gift cards sold', 'بطاقات هدايا مباعة', 'کارتێن دیاریێ یێن فرۆتی'),
+    'gift_money_hint': ('money received; counted as revenue when the gift is spent',
+                        'مبالغ مستلمة، تُحتسب إيراداً عند استخدام الهدية',
+                        'پارێ وەرگرتی، دەمێ دیاری دهێتە بکارئینان وەک داهات دهێتە هژمارتن'),
+    'gift_money_refunded': ('Given back on cancelled gifts', 'مُرجع عن هدايا ملغاة', 'زڤڕاندی بۆ دیاریێن هەلوەشیای'),
     'gift_none': ('No gift cards yet.', 'لا توجد بطاقات هدايا بعد.', 'هێشتا چ کارتێن دیاریێ نینن.'),
     'gift_left': ('Left', 'المتبقي', 'مای'),
     'gift_until': ('Use by', 'صالحة حتى', 'هەتا'),

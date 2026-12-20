@@ -151,8 +151,9 @@ def undo(row, user_id=None):
 def cancel(gift):
     """Unpaid: just drop it. Paid and nothing taken from it (or all given back): the buyer gets the money back."""
     if gift.status == 'unpaid' or (gift.status == 'active' and gift.balance >= gift.amount):
+        from datetime import datetime
         refund = gift.status == 'active'
-        gift.status, gift.balance = 'cancelled', 0
+        gift.status, gift.balance, gift.cancelled_at = 'cancelled', 0, datetime.now()
         db.session.commit()
         return refund
     raise GiftError('A gift that has been used cannot be cancelled.')
@@ -258,3 +259,50 @@ def settle_pos_return(session_obj, amount, note, user_id=None):
             if need <= 0:
                 break
     return amount
+
+
+# ---------------------------------------------------------------------------
+# Money for the reports
+# ---------------------------------------------------------------------------
+def money_report(start, end, today=None):
+    """Gift card money between two datetimes, for the cash drawer and the monthly report.
+
+    Selling a gift is money received but not revenue yet, like a card top-up: the revenue shows
+    up when the gift pays a bill. A paid gift cancelled later gives its money back on the day it
+    is cancelled (assumed the same way it was paid).
+    """
+    paid = GiftCard.query.filter(GiftCard.paid_at >= start, GiftCard.paid_at <= end).all()
+    back = GiftCard.query.filter(GiftCard.cancelled_at >= start, GiftCard.cancelled_at <= end,
+                                 GiftCard.paid_at.isnot(None)).all()
+    uses = GiftUse.query.filter(GiftUse.created_at >= start, GiftUse.created_at <= end).all()
+    today = today or site_extras.now().date()
+    expired = GiftCard.query.filter(GiftCard.status == 'active', GiftCard.balance > 0,
+                                    GiftCard.expires_on >= start.date(), GiftCard.expires_on <= end.date(),
+                                    GiftCard.expires_on < today).all()
+
+    def by(rows, method):
+        return sum(float(g.amount or 0) for g in rows if (g.paid_method or 'cash') == method)
+
+    out = {
+        'sold': len(paid),
+        'money_in': sum(float(g.amount or 0) for g in paid),
+        'cash': by(paid, 'cash'), 'card': by(paid, 'card'),
+        'refunded_count': len(back),
+        'refunded': sum(float(g.amount or 0) for g in back),
+        'refunded_cash': by(back, 'cash'), 'refunded_card': by(back, 'card'),
+        'used_till': sum(float(u.amount or 0) for u in uses if u.kind in ('pos', 'pos_back')),
+        'used_counter': sum(float(u.amount or 0) for u in uses if u.kind in ('counter', 'undo')),
+        'to_cards': sum(float(u.amount or 0) for u in uses if u.kind == 'card'),
+        'expired_unused': sum(float(g.balance or 0) for g in expired),
+    }
+    out['net_in'] = out['money_in'] - out['refunded']
+    out['net_cash'] = out['cash'] - out['refunded_cash']
+    out['net_card'] = out['card'] - out['refunded_card']
+    return out
+
+
+def open_value(today=None):
+    """What is still on gifts that can be used: value already paid for, owed in play and drinks."""
+    today = today or site_extras.now().date()
+    rows = GiftCard.query.filter(GiftCard.status == 'active', GiftCard.balance > 0).all()
+    return sum(float(g.balance or 0) for g in rows if not g.is_expired(today))

@@ -182,6 +182,10 @@ def collect(year, month):
         'total': Member.query.count(),
     }
 
+    from app.services import gift_service
+    gifts = gift_service.money_report(start, end)
+    money_held = {'cards': members['outstanding'], 'gifts': gift_service.open_value()}
+
     debts = ManualDebt.query.all()
     open_debt = sum(max(0, (d.amount or 0) - (d.paid_amount or 0)) for d in debts)
 
@@ -218,7 +222,7 @@ def collect(year, month):
             'coaches': coach_hours.most_common(4),
         },
         'top_products': [(n, q, v) for n, (q, v) in top_products],
-        'members': members,
+        'members': members, 'gifts': gifts, 'held': money_held,
         'open_debt': open_debt, 'open_debt_count': sum(1 for d in debts if (d.amount or 0) > (d.paid_amount or 0)),
         'generated': datetime.now(),
     }
@@ -464,13 +468,28 @@ def build_pdf(data):
               ('Credit still on cards today', iqd(m['outstanding']))],
              ('Members', f'{m["total"]:,}'))
 
+    gf, held = data['gifts'], data['held']
+    gift_rows = [('Gift cards sold', f'{gf["sold"]}'),
+                 ('Money in (cash / card)', f'{iqd(gf["cash"])} / {iqd(gf["card"])}')]
+    if gf['refunded']:
+        gift_rows.append((f'Given back on {gf["refunded_count"]} cancelled', '−' + iqd(gf['refunded'])))
+    gift_rows += [('Paid bills at the till', iqd(gf['used_till'])), ('Used at the counter', iqd(gf['used_counter'])),
+                  ('Moved onto member cards', iqd(gf['to_cards']))]
+    if gf['expired_unused']:
+        gift_rows.append(('Expired unused', iqd(gf['expired_unused'])))
+    row_pair('Gift cards', gift_rows, ('Net money in', iqd(gf['net_in'])),
+             'Money held for guests today',
+             [('Credit on membership cards', iqd(held['cards'])), ('Left on gift cards (not expired)', iqd(held['gifts']))],
+             ('Owed in play and drinks', iqd(held['cards'] + held['gifts'])))
+
     notes = []
     if data['busy_weekday'] is not None:
         notes.append(f'Busiest day of the week: {WEEKDAYS[data["busy_weekday"]]}.')
     if data['open_debt']:
         notes.append(f'Open debts today: {iqd(data["open_debt"])} across {data["open_debt_count"]} people (see Reports, Debts).')
-    if m['outstanding']:
-        notes.append('Credit on membership cards is money already received; it becomes revenue when members spend it.')
+    if m['outstanding'] or held['gifts']:
+        notes.append('Credit on membership cards and value left on gift cards is money already received; '
+                     'it becomes revenue when it is spent.')
     if notes:
         if pdf.get_y() > pdf.h - 40:
             pdf.add_page()

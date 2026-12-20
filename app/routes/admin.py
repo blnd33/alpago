@@ -2423,6 +2423,10 @@ def reports():
                                              CardTransaction.money_in > 0).all()
     card_money_cash = sum(t.money_in or 0 for t in card_rows if t.method == 'cash')
     card_money_card = sum(t.money_in or 0 for t in card_rows if t.method == 'card')
+    # Gift cards: money received when a gift is marked paid (and given back when a paid one is
+    # cancelled). Not revenue: that shows up when the gift pays a bill. Shown so the drawer adds up.
+    from app.services import gift_service
+    gift_money = gift_service.money_report(start_datetime, end_datetime)
     manual_debts = ManualDebt.query.filter(ManualDebt.date >= from_date, ManualDebt.date <= to_date).order_by(ManualDebt.date.desc(), ManualDebt.id.desc()).all()
     manual_debt_count = len(manual_debts)
     manual_debt_total = sum((d.amount or 0) for d in manual_debts)
@@ -2450,7 +2454,7 @@ def reports():
         pos_revenue=pos_revenue, pos_cash=pos_cash, pos_card=pos_card, pos_credit=pos_credit, pos_gift=pos_gift,
         card_money_cash=card_money_cash, card_money_card=card_money_card,
         lesson_count=lesson_count, lesson_revenue=lesson_revenue, lesson_cash=lesson_cash, lesson_card=lesson_card,
-        card_fee_revenue=card_fee_revenue, card_fee_count=card_fee_count,
+        card_fee_revenue=card_fee_revenue, card_fee_count=card_fee_count, gift_money=gift_money,
         report_month=(date.today().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'),
         report_month_max=date.today().strftime('%Y-%m'),
         pos_gross_revenue=pos_gross_revenue, pos_refunded=pos_refunded,

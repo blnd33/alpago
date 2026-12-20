@@ -37,6 +37,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_card_fees.py
+      - name: Gift card money in reports
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_gift_money.py
 
   deploy:
     needs: test
