@@ -57,6 +57,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_gift_extras.py
+      - name: Membership card safety (managers, reminders, receipts, lost card, PIN reset)
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_member_extras.py
 
   deploy:
     needs: test

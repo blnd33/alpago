@@ -13,7 +13,8 @@
   .mc-wallet__btn:hover { background: #333; color: #fff; }
   .mc-sec > h2 { font-size: 22px; font-weight: 400; margin: 0 0 12px; }
   .mc-balance { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-  .mc-balance strong { font-family: var(--alp-font-display); font-size: clamp(40px, 11vw, 56px); font-weight: 300; line-height: 1; }
+  .mc-days { display: inline-block; margin-top: 4px; font-weight: 600; color: #8a5a00; }
+  .mc-balance strong.alp-num { font-family: var(--alp-font-display); font-size: clamp(40px, 11vw, 56px); font-weight: 300; line-height: 1; }
   .mc-codes { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
   .mc-codes .qr svg { width: 132px; height: 132px; display: block; }
   .mc-codes .bar svg { width: 100%; height: 64px; display: block; }
@@ -49,8 +50,15 @@
       <div class="text-end small alp-muted">
         {{ m.plan.name if m.plan else '' }}<br>
         {% if m.expires_on %}{{ t('valid_until') }} {{ m.expires_on.strftime('%d %b %Y') }}{% else %}{{ t('no_expiry') }}{% endif %}
+        {% if st == 'active' and days_left is not none and 0 <= days_left <= remind_days %}<br><strong class="mc-days">{{ t('card_last_day') if days_left == 0 else t('card_days_left').replace('{n}', days_left|string) }}</strong>{% endif %}
       </div>
     </div>
+    {% if st == 'active' and m.expires_on %}
+    <div class="text-end">
+      <button type="button" class="btn btn-sm btn-link p-0" id="mcRemindBtn" hidden>{{ t('card_remind_me') }}</button>
+      <p class="small alp-muted mb-0" id="mcRemindState" role="status"></p>
+    </div>
+    {% endif %}
     <hr>
     <div class="mc-codes">
       <div class="qr" aria-label="QR code">{{ qr|safe }}</div>
@@ -155,6 +163,7 @@
         <div class="col-sm-6">
           <label class="form-label" for="b-pin">{{ t('card_pin') }}</label>
           <input type="password" id="b-pin" class="form-control" inputmode="numeric" maxlength="6" autocomplete="off">
+          {% if venue_wa %}<a class="small" href="{{ venue_wa }}?text={{ t('pin_forgot_wa').replace('{n}', m.card_number[-4:])|urlencode }}" target="_blank" rel="noopener">{{ t('pin_forgot') }}</a>{% endif %}
         </div>
         {% endif %}
       </div>
@@ -199,6 +208,39 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if m.display_status == 'active' and m.expires_on %}
+<script>
+(function () {
+  var btn = document.getElementById('mcRemindBtn'), state = document.getElementById('mcRemindState');
+  if (!btn || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  if (Notification.permission === 'denied') return;
+  btn.hidden = false;
+  function b64(s) {
+    var pad = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+  }
+  function key(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error({{ t('card_remind_blocked')|tojson }});
+      return Promise.all([navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }),
+                          fetch('{{ url_for('booking.customer_vapid_key') }}').then(function (r) { return r.json(); })]);
+    }).then(function (res) {
+      return res[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(res[1].key) });
+    }).then(function (sub) {
+      return fetch('{{ url_for('public.card_push_subscribe', token=m.token) }}', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: sub.endpoint, p256dh: key(sub.getKey('p256dh')), auth: key(sub.getKey('auth')) })
+      });
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success) throw new Error(d.message);
+      btn.hidden = true; state.textContent = d.message;
+    }).catch(function (err) { btn.disabled = false; state.textContent = err.message || {{ t('card_remind_blocked')|tojson }}; });
+  });
+})();
+</script>
+{% endif %}
 {% if online and m.display_status == 'active' and courts %}
 <script>
 (function () {

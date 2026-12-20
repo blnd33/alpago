@@ -138,6 +138,10 @@ def member_lookup():
     """Card summary for the quick-sale screen (code, scan or phone)."""
     member = ms.find_member(request.args.get('q'))
     if not member:
+        lost = ms.replaced_by(request.args.get('q'))
+        if lost:
+            return jsonify({'success': False, 'message': f'This card was replaced (reported lost). {lost.name} has a new card: '
+                                                         'ask for it, or look them up by phone.'}), 409
         return jsonify({'success': False, 'message': 'No membership card found for that code or phone number.'}), 404
     if not member.can_use:
         state = 'frozen' if member.display_status == 'frozen' else 'expired'
@@ -161,7 +165,11 @@ def cards():
         member = db.session.get(Member, _int(request.args.get('id')))
     elif q:
         member = ms.find_member(q)
-        if not member:
+        lost = None if member else ms.replaced_by(q)
+        if lost:
+            flash(f'This card was replaced (reported lost). {lost.name} has a new card: ask for it, '
+                  'or look them up by phone.', 'danger')
+        elif not member:
             flash('No membership card found for that code or phone number.', 'warning')
     day_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     # created_at is stored in local time, like POS payments
@@ -211,6 +219,9 @@ def card_sell():
         return redirect(url_for('pos.cards'))
     _log('sell_card', m, 'Sold membership card', plan.price, paid)
     flash(f'Card {m.card_number} created for {m.name}. Balance: {m.balance:,.0f} IQD.', 'success')
+    if f.get('print') == '1':
+        tx = ms.last_receipt(m, ('purchase',))
+        return redirect(url_for('admin.member_receipt', member_id=m.id, tx_id=tx.id, autoprint=1, back='pos'))
     return redirect(url_for('pos.cards', id=m.id, new=1))
 
 
@@ -248,6 +259,11 @@ def card_topup(member_id):
         _log('card_topup', m, 'Card top-up', added - bonus, method)
         flash(f'{added:,.0f} IQD added' + (f', including a {bonus:,} IQD bonus' if bonus else '')
               + f'. New balance: {m.balance:,.0f} IQD.', 'success')
+        if request.form.get('print') == '1':
+            back = request.form.get('back_session')
+            tx = ms.last_receipt(m, ('topup',))
+            return redirect(url_for('admin.member_receipt', member_id=m.id, tx_id=tx.id, autoprint=1,
+                                    back=f'session-{back}' if back and back.isdigit() else 'pos'))
     back = request.form.get('back_session')
     if back and back.isdigit():
         return redirect(url_for('pos.session_detail', session_id=int(back)))

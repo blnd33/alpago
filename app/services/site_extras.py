@@ -40,6 +40,8 @@ NUMBERS = {
     'x_gift_months': ('Gift cards can be used for (months)', 12, 1, 36),
     'x_gift_remind_first': ('Gift cards: first reminder, days before they expire (0 = off)', 30, 0, 90),
     'x_gift_remind_last': ('Gift cards: last reminder, days before they expire (0 = off)', 7, 0, 60),
+    'x_card_remind_first': ('Membership cards: first reminder, days before they expire (0 = off)', 30, 0, 90),
+    'x_card_remind_last': ('Membership cards: last reminder, days before they expire (0 = off)', 7, 0, 60),
 }
 
 

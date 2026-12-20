@@ -100,6 +100,10 @@ class Member(db.Model):
     nfc_uid = db.Column(db.String(64), unique=True, index=True)   # NFC tag / card linked to this card
     perk_month = db.Column(db.String(7))          # 'YYYY-MM' of the last monthly perks given
     last_contacted_at = db.Column(db.DateTime)    # last "we miss you" message from the Inactive list
+    reminder_stage = db.Column(db.Integer, nullable=False, default=0, server_default='0')   # expiry reminders sent: 0, 1 (first), 2 (last)
+    reminded_at = db.Column(db.DateTime)          # staff last messaged the member that the card expires soon
+    pin_reset_hash = db.Column(db.String(64))     # sha256 of a one-time PIN reset link sent to the member's phone
+    pin_reset_until = db.Column(db.DateTime)      # that link works until then (local time)
     design_seed = db.Column(db.Integer, nullable=False, default=lambda: secrets.randbelow(2 ** 31))
     created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
 
@@ -120,6 +124,9 @@ class Member(db.Model):
     @property
     def is_expired(self):
         return bool(self.expires_on and self.expires_on < date.today())
+
+    def days_left(self, today=None):
+        return (self.expires_on - (today or date.today())).days if self.expires_on else None
 
     @property
     def display_status(self):
@@ -168,7 +175,7 @@ class Member(db.Model):
 class CardTransaction(db.Model):
     __tablename__ = 'card_transaction'
 
-    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal', 'rank', 'perk', 'payout', 'gift')   # payout: credit paid back in cash   # rank: moved up a tier, no money   # gift: a paid gift card put on the card
+    KINDS = ('purchase', 'topup', 'bonus', 'spend', 'refund', 'adjust', 'reward', 'renewal', 'rank', 'perk', 'payout', 'gift', 'replaced')   # payout: credit paid back in cash   # rank: moved up a tier, no money   # gift: a paid gift card put on the card   # replaced: new number for a lost card (money_in = fee)
 
     id = db.Column(db.Integer, primary_key=True)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='CASCADE'), nullable=False, index=True)

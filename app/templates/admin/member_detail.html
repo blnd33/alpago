@@ -100,6 +100,7 @@
           <div class="card-footer bg-transparent text-end"><button class="btn btn-primary" type="submit" {{ 'disabled' if st != 'active' }}><i class="icon-plus"></i> {{ t('add_credit') }}</button></div>
         </form>
       </div>
+      {%- if is_manager %}
       <div class="col-md-6">
         <form class="card h-100" method="post" action="{{ url_for('admin.member_adjust', member_id=m.id) }}"
               data-alp-confirm="{{ t('adjust_confirm') }}" data-alp-ok="{{ t('save') }}">
@@ -135,6 +136,14 @@
           <div class="card-footer bg-transparent text-end"><button class="btn btn-outline-danger" type="submit" {{ 'disabled' if not m.balance }}>{{ t('payout') }}</button></div>
         </form>
       </div>
+      {%- else %}
+      <div class="col-md-6">
+        <div class="card h-100"><div class="card-body">
+          <h2 class="h5">{{ t('correct_balance') }} · {{ t('payout') }}</h2>
+          <p class="small alp-muted mb-0">{{ t('member_managers_only') }}</p>
+        </div></div>
+      </div>
+      {%- endif %}
       <div class="col-md-6">
         <div class="card h-100"><div class="card-body">
           <h2 class="h5"><i class="icon-wallet" aria-hidden="true"></i> {{ t('nfc_tag') }}</h2>
@@ -164,10 +173,12 @@
         <select name="method" class="form-select form-select-sm" aria-label="{{ t('payment') }}"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select>
         <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit"><i class="icon-refresh-cw"></i> {{ t('renew') }}</button>
       </form>
+{%- if is_manager %}
       <form method="post" action="{{ url_for('admin.member_reward', member_id=m.id) }}" data-alp-confirm="{{ t('give_free_hour_confirm') }}" data-alp-ok="{{ t('give_free_hour') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="icon-gift"></i> {{ t('give_free_hour') }}</button>
       </form>
+      {%- endif %}
       <form method="post" action="{{ url_for('admin.member_status', member_id=m.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="status" value="{{ 'active' if m.status == 'frozen' else 'frozen' }}">
@@ -181,6 +192,24 @@
       <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editModal"><i class="icon-pen-line"></i> {{ t('edit') }}</button>
     </div>
 
+    <details class="mt-3">
+      <summary class="small text-primary" style="cursor: pointer"><i class="icon-id-card" aria-hidden="true"></i> {{ t('replace_card') }}</summary>
+      <form class="card card-body mt-2" method="post" action="{{ url_for('admin.member_replace', member_id=m.id) }}"
+            data-alp-confirm="{{ t('replace_card_confirm') }}" data-alp-danger data-alp-ok="{{ t('replace_card') }}" style="max-width: 560px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="small alp-muted">{{ t('replace_card_hint') }}</p>
+        <label class="form-label small" for="rp-reason">{{ t('reason') }}</label>
+        <input id="rp-reason" name="reason" class="form-control" maxlength="150" minlength="3" placeholder="{{ t('replace_reason_ph') }}" required>
+        <div class="d-flex gap-2 mt-2">
+          <div><label class="form-label small" for="rp-fee">{{ t('replace_fee') }}</label>
+            <input id="rp-fee" name="fee" type="number" min="0" step="1000" value="0" class="form-control alp-num"></div>
+          <div><label class="form-label small" for="rp-method">{{ t('paid_with') }}</label>
+            <select id="rp-method" name="method" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select></div>
+        </div>
+        <div class="text-end mt-3"><button class="btn btn-outline-danger" type="submit">{{ t('replace_card') }}</button></div>
+      </form>
+    </details>
+
     <form class="d-flex flex-wrap gap-2 align-items-center mt-3" method="post" action="{{ url_for('admin.member_pin', member_id=m.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <span class="small alp-muted">{{ t('card_pin') }}: <strong>{{ t('pin_on') if m.has_pin else t('pin_off') }}</strong></span>
@@ -188,6 +217,11 @@
       <input id="pin" name="pin" class="form-control form-control-sm" style="width: 110px" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="1234">
       <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="set">{{ t('set_pin') }}</button>
       {% if m.has_pin %}<button class="btn btn-sm btn-link" type="submit" name="action" value="clear">{{ t('remove') }}</button>{% endif %}
+    </form>
+    <form class="mt-2" method="post" action="{{ url_for('admin.member_pin_link', member_id=m.id) }}" target="_blank">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-link p-0" type="submit"><i class="icon-send" aria-hidden="true"></i> {{ t('pin_reset_send') }}</button>
+      <span class="small alp-muted">{{ t('pin_reset_send_hint') }}</span>
     </form>
 
     {% set avail = rewards|selectattr('status', 'equalto', 'available')|list %}
@@ -215,7 +249,7 @@
       {% for tx in ledger %}
         <tr>
           <td class="small alp-num text-nowrap">{{ tx.created_at|clock('%d %b %Y') }}<div class="alp-muted">{{ tx.user.username if tx.user else '' }}</div></td>
-          <td>{{ t('tx_' ~ tx.kind) }}</td>
+          <td>{{ t('tx_' ~ tx.kind) }}{% if tx.kind in receipt_kinds %}<div><a class="small" href="{{ url_for('admin.member_receipt', member_id=m.id, tx_id=tx.id) }}"><i class="icon-printer" aria-hidden="true"></i> {{ t('receipt') }}</a></div>{% endif %}</td>
           <td class="small">{{ tx.note or '' }}
             {% if tx.booking_id %}<a href="{{ url_for('admin.booking_detail', booking_id=tx.booking_id) }}">→</a>{% endif %}
             {% if tx.pos_session_id %}<a href="{{ url_for('admin.invoice_detail', session_id=tx.pos_session_id) }}">#{{ '%05d' % tx.pos_session_id }}</a>{% endif %}</td>
@@ -223,7 +257,7 @@
           <td class="text-end alp-num {{ 'text-success' if tx.credit_change > 0 }}">{{ ('+' if tx.credit_change > 0 else '') ~ (tx.credit_change|iqd(unit=False)) if tx.credit_change else '—' }}</td>
           <td class="text-end alp-num">{{ tx.balance_after|iqd(unit=False) }}
             {% set left = refundable.get(tx.id, 0) %}
-            {% if left > 0 %}
+            {% if left > 0 and is_manager %}
             <details class="mt-1 text-start"><summary class="small text-primary" style="cursor: pointer">{{ t('refund') }}</summary>
               <form method="post" action="{{ url_for('admin.member_refund', member_id=m.id, tx_id=tx.id) }}" class="mt-2" style="min-width: 200px">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

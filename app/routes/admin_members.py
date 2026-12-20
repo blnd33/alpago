@@ -6,7 +6,7 @@ gated by the Members module and the "Members & cards" permission.
 from datetime import date, datetime, timedelta
 from urllib.parse import quote
 
-from flask import render_template, request, redirect, url_for, flash, abort, jsonify
+from flask import render_template, request, redirect, url_for, flash, abort, jsonify, session
 from flask_login import login_required, current_user
 from sqlalchemy import func, or_
 
@@ -15,6 +15,7 @@ from app.models.membership import Member, MembershipPlan, CardTransaction, Membe
 from app.models.settings import Settings
 from app.routes.admin import admin_bp
 from app.services import membership_service as ms
+from app.services import site_extras
 from app.services.activity_service import log_activity
 from app.services.card_design import card_svg, qr_svg, STYLE_NAMES
 from app.utils.permissions import permission_required
@@ -47,6 +48,17 @@ def _log(action, mid, title, note='', amount=None, method='system'):
                      amount=int(amount) if amount else None, payment_method=method)
     except Exception as exc:
         print('Activity log error:', exc)
+
+
+def _is_manager():
+    return bool(getattr(current_user, 'is_admin_role', False))
+
+
+def _managers_only(m):
+    """Changing credit by hand, paying it out, refunding a charge or giving a free hour moves value
+    without a sale: managers only. Staff can still sell, top up and renew."""
+    flash('Only a manager can do this. Ask a manager to change credit, pay it out, refund or give a free hour.', 'danger')
+    return redirect(url_for('admin.member_detail', member_id=m.id))
 
 
 def _member_or_404(member_id):
@@ -97,8 +109,12 @@ def members():
         like = f'%{q}%'
         query = query.filter(or_(Member.name.ilike(like), Member.phone.ilike(like), Member.card_number.ilike(like)))
     rows = query.order_by(Member.joined_at.desc()).all()
+    today = site_extras.now().date()
+    expiring_ids = [m.id for m in ms.expiring_cards(today=today)]
     if status in ('active', 'frozen', 'expired'):
         rows = [m for m in rows if m.display_status == status]
+    elif status == 'expiring':
+        rows = sorted((m for m in rows if m.id in expiring_ids), key=lambda m: (m.expires_on, m.id))
     month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)   # created_at is local time
     month = CardTransaction.query.filter(CardTransaction.created_at >= month_start)
     stats = {
@@ -109,7 +125,8 @@ def members():
         'cards_month': month.filter(CardTransaction.kind == 'purchase').count(),
     }
     return render_template('admin/members.html', members=rows, q=q, status=status, stats=stats,
-                           plans=_plans(active_only=True), today=date.today())
+                           plans=_plans(active_only=True), today=today, expiring_count=len(expiring_ids),
+                           remind_days=ms.card_remind_window())
 
 
 @admin_bp.route('/members', methods=['POST'])
@@ -163,8 +180,50 @@ def member_detail(member_id):
         sessions=POSSession.query.filter_by(member_id=m.id).order_by(POSSession.id.desc()).limit(20).all(),
         court=ms.court_progress(m), lounge=ms.lounge_progress(m), plans=_plans(), offers=ms.running_offers(m),
         court_pct=ms.court_discount(m)[0], lounge_pct=ms.lounge_discount(m)[0], bonus_pct=bonus_pct,
-        bonus_offer=bonus_offer, is_new=request.args.get('new') == '1', rank=ms.rank_info(m),
+        bonus_offer=bonus_offer, is_new=request.args.get('new') == '1', rank=ms.rank_info(m), is_manager=_is_manager(),
+        receipt_kinds=ms.RECEIPT_KINDS,
         refundable={tx.id: ms.refundable(tx) for tx in m.transactions.filter_by(kind='spend').limit(100)})
+
+
+@admin_bp.route('/members/<int:member_id>/receipt/<int:tx_id>')
+@login_required
+def member_receipt(member_id, tx_id):
+    """An 80mm till receipt for a card sale, top-up, renewal, pay-out or replacement.
+    Open to card staff and to the till (POS users sell and top up cards there)."""
+    if not (current_user.has_perm(PERM) or current_user.has_perm('can_use_pos')):
+        abort(403)
+    m = _member_or_404(member_id)
+    tx = db.session.get(CardTransaction, tx_id)
+    if not tx or tx.member_id != m.id:
+        abort(404)
+    rows = ms.receipt_rows(tx)
+    if rows is None:
+        abort(404)
+    back = request.args.get('back') or ''
+    if back == 'pos':
+        back_url = url_for('pos.cards', id=m.id)
+    elif back.startswith('session-') and back[8:].isdigit():
+        back_url = url_for('pos.session_detail', session_id=int(back[8:]))
+    else:
+        back_url = url_for('admin.member_detail', member_id=m.id) if current_user.has_perm(PERM) else url_for('pos.cards', id=m.id)
+    return render_template('admin/card_receipt.html', m=m, tx=tx, rows=rows, settings=Settings.query.first(),
+                           paid=sum(r.money_in or 0 for r in rows), back_url=back_url)
+
+
+@admin_bp.route('/members/<int:member_id>/remind', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_remind(member_id):
+    """Open WhatsApp to the member with a reminder that the card expires soon, and note it was sent."""
+    m = _member_or_404(member_id)
+    url = ms.card_whatsapp_reminder_url(m, session.get('lang', 'en'), card_link(m)) if m.can_use else None
+    if not url:
+        flash('This card has no phone to message, no end date, or cannot be used.', 'warning')
+        return redirect(request.referrer or url_for('admin.member_detail', member_id=m.id))
+    m.reminded_at = datetime.now()
+    db.session.commit()
+    _log('card_reminded', m.id, 'Member reminded on WhatsApp that the card expires soon', f'{m.name} | {m.card_number}')
+    return redirect(url)
 
 
 @admin_bp.route('/members/<int:member_id>/topup', methods=['POST'])
@@ -191,6 +250,8 @@ def member_topup(member_id):
 @permission_required(PERM)
 def member_adjust(member_id):
     m = _member_or_404(member_id)
+    if not _is_manager():
+        return _managers_only(m)
     try:
         ms.adjust(m, _int(request.form.get('amount'), 0), request.form.get('note'), user_id=current_user.id)
     except ms.CardError as exc:
@@ -240,6 +301,44 @@ def member_rotate_link(member_id):
     _log('card_new_link', m.id, 'New card link', f'{m.name} | {m.card_number}')
     flash('New card link made. The old link no longer works: send the new one to the member.', 'success')
     return redirect(url_for('admin.member_detail', member_id=m.id))
+
+
+@admin_bp.route('/members/<int:member_id>/replace', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_replace(member_id):
+    """A lost or broken card: new number and link, same member, balance and rewards."""
+    m = _member_or_404(member_id)
+    method = request.form.get('method') if request.form.get('method') in ('cash', 'card') else 'cash'
+    try:
+        old = ms.replace_card(m, request.form.get('reason'), _int(request.form.get('fee'), 0, 0), method,
+                              user_id=current_user.id)
+    except ms.CardError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+        return redirect(url_for('admin.member_detail', member_id=m.id))
+    tx = ms.last_receipt(m, ('replaced',))
+    _log('card_replaced', m.id, 'Card replaced (lost)', f'{m.name} | {old} -> {m.card_number} | {request.form.get("reason")}',
+         tx.money_in or None, method if tx.money_in else 'system')
+    flash(f'New card {m.card_number} for {m.name}. The old card {old}, its link and NFC tag no longer work. '
+          'Send the member the new card link.', 'success')
+    return redirect(url_for('admin.member_detail', member_id=m.id))
+
+
+@admin_bp.route('/members/<int:member_id>/pin-link', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def member_pin_link(member_id):
+    """Forgotten PIN: send a one-time link to the member's own phone, where they choose a new PIN."""
+    m = _member_or_404(member_id)
+    raw = ms.make_pin_reset(m)
+    link = url_for('public.card_pin_reset', token=m.token, key=raw, _external=True)
+    url = ms.pin_reset_whatsapp_url(m, link, session.get('lang', 'en'))
+    _log('card_pin_link', m.id, 'PIN reset link sent to the member', f'{m.name} | {m.card_number}')
+    if not url:
+        flash('This member has no phone number to send the link to. Set the PIN here with them instead.', 'warning')
+        return redirect(url_for('admin.member_detail', member_id=m.id))
+    return redirect(url)
 
 
 @admin_bp.route('/members/<int:member_id>/pin', methods=['POST'])
@@ -301,6 +400,8 @@ def member_reward(member_id):
             r.status = 'revoked'
             db.session.commit()
             flash('Free hour cancelled.', 'success')
+    elif not _is_manager():
+        return _managers_only(m)
     else:
         db.session.add(LoyaltyReward(member_id=m.id, kind='court_hour', note=f'Given by {current_user.username}'))
         db.session.commit()
@@ -596,6 +697,8 @@ def member_contacted(member_id):
 @permission_required(PERM)
 def member_refund(member_id, tx_id):
     m = _member_or_404(member_id)
+    if not _is_manager():
+        return _managers_only(m)
     tx = db.session.get(CardTransaction, tx_id)
     if not tx or tx.member_id != m.id:
         abort(404)
@@ -615,6 +718,8 @@ def member_refund(member_id, tx_id):
 @permission_required(PERM)
 def member_payout(member_id):
     m = _member_or_404(member_id)
+    if not _is_manager():
+        return _managers_only(m)
     method = request.form.get('method') if request.form.get('method') in ('cash', 'card') else 'cash'
     try:
         row = ms.pay_out(m, _int(request.form.get('amount'), 0, 0), method, request.form.get('note'), user_id=current_user.id)

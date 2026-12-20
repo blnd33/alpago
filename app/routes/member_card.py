@@ -53,7 +53,8 @@ def card(token):
         today=today, online=bool(s.member_online_booking), venue_wa=_venue_whatsapp(), rank=ms.rank_info(m),
         last_day=ms.last_book_day(m, today), perks=ms.plan_perks(m.plan),
         apple_wallet=wallet.apple_configured(), google_wallet=wallet.google_configured(),
-        phone_tap=wallet.apple_tap_on() or wallet.google_tap_on()))
+        phone_tap=wallet.apple_tap_on() or wallet.google_tap_on(),
+        days_left=m.days_left(today), remind_days=ms.card_remind_window()))
     resp.headers['Cache-Control'] = 'no-store'
     resp.headers['X-Robots-Tag'] = 'noindex'
     return resp
@@ -84,6 +85,53 @@ def _book_args():
         day = None
     stadium = db.session.get(Stadium, int(d['stadium_id'])) if str(d.get('stadium_id', '')).isdigit() else None
     return d, day, stadium
+
+
+@public_bp.route('/card/<token>/pin/<key>', methods=['GET', 'POST'])
+@rate_limit(limit=10, per_seconds=600, scope='card_pin_reset')
+def card_pin_reset(token, key):
+    """The member opens the one-time link the club sent to their phone and picks a new PIN."""
+    m = _member(token)
+    error, done = None, False
+    if request.method == 'POST':
+        try:
+            ms.use_pin_reset(m, key, request.form.get('pin'), request.form.get('pin_again'))
+            done = True
+        except ms.CardError as exc:
+            from flask import session
+            db.session.rollback()
+            error = ms._txt(str(exc), session.get('lang', 'en'))
+    ok = done or ms.pin_reset_ok(m, key)
+    resp = current_app.make_response(render_template('public/card_pin.html', m=m, key=key, ok=ok, done=done,
+                                                     error=error, venue_wa=_venue_whatsapp()))
+    resp.headers['Cache-Control'] = 'no-store'
+    resp.headers['X-Robots-Tag'] = 'noindex'
+    resp.headers['Referrer-Policy'] = 'no-referrer'
+    return resp
+
+
+@public_bp.route('/card/<token>/push', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='card_push')
+def card_push_subscribe(token):
+    """The card holder asks this device to be reminded before the card expires."""
+    from flask import session
+    from app.models.customer_push_subscription import CustomerPushSubscription
+    m = _member(token)
+    if not m.can_use or not m.expires_on:
+        return jsonify({'success': False, 'message': 'This card has no end date to remind you about.'}), 400
+    data = request.get_json(silent=True) or {}
+    endpoint, p256dh, auth = data.get('endpoint'), data.get('p256dh'), data.get('auth')
+    if not (endpoint and p256dh and auth) or len(endpoint) > 1000 or not endpoint.startswith('https://'):
+        return jsonify({'success': False, 'message': 'Missing subscription'}), 400
+    lang = session.get('lang', 'en')
+    sub = CustomerPushSubscription.query.filter_by(endpoint=endpoint).first()
+    if sub:
+        sub.p256dh, sub.auth, sub.member_id, sub.lang = p256dh, auth, m.id, lang
+    else:
+        db.session.add(CustomerPushSubscription(endpoint=endpoint, p256dh=p256dh, auth=auth, member_id=m.id,
+                                                lang=lang, customer_name=m.name))
+    db.session.commit()
+    return jsonify({'success': True, 'message': ms._txt('card_remind_on', lang)})
 
 
 @public_bp.route('/card/<token>/quote', methods=['POST'])

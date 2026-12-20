@@ -96,16 +96,16 @@ def card_fee(tx):
     A card that costs 25,000 and loads 10,000 credit earns 15,000 now; the 10,000 is counted
     later, when it is spent on a bill or booking. Top-ups, bonuses and spends earn nothing here.
     """
-    if tx.kind not in ('purchase', 'renewal'):
+    if tx.kind not in ('purchase', 'renewal', 'replaced'):   # replaced: the fee for a new card after a lost one
         return 0.0
     return max(0.0, float(tx.money_in or 0) - max(0.0, float(tx.credit_change or 0)))
 
 
 def card_fee_rows(start, end):
-    """[(ledger row, fee)] for card sales and renewals between two datetimes, fee > 0 only."""
+    """[(ledger row, fee)] for card sales, renewals and replacement fees between two datetimes, fee > 0 only."""
     rows = (CardTransaction.query
             .filter(CardTransaction.created_at >= start, CardTransaction.created_at <= end,
-                    CardTransaction.kind.in_(('purchase', 'renewal')), CardTransaction.money_in > 0)
+                    CardTransaction.kind.in_(('purchase', 'renewal', 'replaced')), CardTransaction.money_in > 0)
             .order_by(CardTransaction.created_at).all())
     return [(tx, fee) for tx in rows for fee in [card_fee(tx)] if fee > 0]
 
@@ -363,6 +363,7 @@ def renew(member, method='cash', user_id=None):
     plan = member.plan or default_plan()
     start = max(date.today(), member.expires_on or date.today())
     member.expires_on = start + timedelta(days=plan.validity_days) if plan.validity_days else None
+    member.reminder_stage = 0                     # a new end date: its reminders start again
     if member.status == 'frozen':
         member.status = 'active'
     post(member, 'renewal', credit_change=plan.included_credit or 0, money_in=plan.price or 0, method=method,
@@ -835,3 +836,243 @@ def book_with_card(member, stadium, day, start_hour, hours, pin=None, use_free_h
     except Exception as exc:
         print('Notify error:', exc)
     return booking
+
+
+# ---------------------------------------------------------------------------
+# Expiry reminders: before a card expires, its holder hears about it (push) and staff are told
+# (a note listing the cards, a WhatsApp button per member in Admin > Members > Expiring soon).
+# ---------------------------------------------------------------------------
+def card_remind_days():
+    """(first, last) days before expiry; 0 switches that reminder off (Admin > Website > Extras)."""
+    from app.services import site_extras
+    return site_extras.number('x_card_remind_first'), site_extras.number('x_card_remind_last')
+
+
+def card_remind_window():
+    return max(card_remind_days()) or 30
+
+
+def expiring_cards(days=None, today=None):
+    """Active cards with an end date from today to `days` ahead, soonest first."""
+    from app.services import site_extras
+    today = today or site_extras.now().date()
+    days = card_remind_window() if days is None else days
+    return (Member.query.filter(Member.status == 'active', Member.expires_on.isnot(None),
+                                Member.expires_on >= today, Member.expires_on <= today + timedelta(days=days))
+            .order_by(Member.expires_on, Member.id).all())
+
+
+def due_card_reminders(today=None):
+    """[(member, stage)] for cards whose next reminder is due. Stage 1 = first, 2 = last."""
+    first, last = card_remind_days()
+    if not (first or last):
+        return []
+    out = []
+    for member in expiring_cards(max(first, last), today):
+        left = member.days_left(today)
+        stage = 2 if last and left <= last else 1 if first and left <= first else 0
+        if stage and (member.reminder_stage or 0) < stage:
+            out.append((member, stage))
+    return out
+
+
+def _txt(key, lang):
+    from app.services import site_content
+    from app.translations import get_translation
+    return site_content.text(key, lang) or get_translation(key, lang)
+
+
+def card_push_text(member, lang, today=None):
+    from app.services import site_extras
+    left = member.days_left(today or site_extras.now().date())
+    title = _txt('card_remind_title_today', lang) if left <= 0 else _txt('card_remind_title', lang).replace('{n}', str(left))
+    body = (_txt('card_remind_body', lang).replace('{balance}', f'{int(member.balance or 0):,} IQD')
+            .replace('{date}', member.expires_on.strftime('%d/%m/%Y')))
+    return title, body
+
+
+def send_card_expiry_reminders(today=None):
+    """Send each due reminder once: a push to the devices that asked on the card page, and one note
+    to the staff listing the cards. Returns {'cards': n, 'pushed': n}; safe to run again."""
+    from flask import url_for
+    from app.services import site_extras
+    from app.services.push_service import send_push_to_subscriptions, send_push_to_admins
+    s = settings()
+    if not s.module_on('members'):
+        return {'cards': 0, 'pushed': 0}
+    today = today or site_extras.now().date()
+    due = due_card_reminders(today)
+    pushed = 0
+    for member, stage in due:
+        by_lang = {}
+        for sub in member.push_subscriptions:
+            by_lang.setdefault(sub.lang or 'en', []).append(sub)
+        for lang, subs in by_lang.items():
+            title, body = card_push_text(member, lang, today)
+            try:
+                url = url_for('public.card', token=member.token)
+            except RuntimeError:
+                url = f'/card/{member.token}'
+            pushed += send_push_to_subscriptions(subs, title, body, url)
+        member.reminder_stage = stage
+    db.session.commit()
+    if due:
+        title = f'{len(due)} membership card{"s" if len(due) != 1 else ""} expire soon'
+        names = ', '.join(f'{m.name} ({m.days_left(today)}d)' for m, _ in due[:6]) + (' …' if len(due) > 6 else '')
+        message = f'{names}. Remind them to renew.'
+        try:
+            from app.services.notify import notify_admins
+            notify_admins(title=title, message=message, url='/admin/members?status=expiring', ntype='card_expiring')
+        except Exception as exc:
+            db.session.rollback()
+            print('Card reminder notify error:', exc)
+        send_push_to_admins(title, message, url='/admin/members?status=expiring')
+    return {'cards': len(due), 'pushed': pushed}
+
+
+def card_whatsapp_reminder_url(member, lang='en', link=''):
+    """wa.me link to the member with a ready reminder, or None without a usable phone."""
+    from urllib.parse import quote
+    digits = ''.join(ch for ch in (member.phone or '') if ch.isdigit())
+    if len(digits) < 7 or not member.expires_on:
+        return None
+    if digits.startswith('00'):
+        digits = digits[2:]
+    elif digits.startswith('0'):
+        digits = '964' + digits[1:]
+    text = (_txt('card_remind_wa', lang).replace('{name}', member.first_name or member.name)
+            .replace('{date}', member.expires_on.strftime('%d/%m/%Y'))
+            .replace('{balance}', f'{int(member.balance or 0):,} IQD').replace('{link}', link))
+    return f'https://wa.me/{digits}?text={quote(text)}'
+
+
+# ---------------------------------------------------------------------------
+# Receipts: one printed slip per counter event (card sale, top-up, renewal, pay-out, replacement)
+# ---------------------------------------------------------------------------
+RECEIPT_KINDS = ('purchase', 'topup', 'renewal', 'payout', 'replaced')
+
+
+def receipt_rows(tx):
+    """The ledger rows one receipt covers: the main row and the rows the same action wrote right
+    after it (a card sale's first top-up, a top-up bonus, a move up a rank). None if no receipt."""
+    if tx is None or tx.kind not in RECEIPT_KINDS:
+        return None
+    rows = [tx]
+    follow = {'purchase': ('topup', 'bonus', 'rank'), 'topup': ('bonus', 'rank')}.get(tx.kind, ())
+    if follow:
+        later = (CardTransaction.query.filter(CardTransaction.member_id == tx.member_id, CardTransaction.id > tx.id)
+                 .order_by(CardTransaction.id).limit(4).all())
+        for row in later:
+            close = tx.created_at and row.created_at and abs((row.created_at - tx.created_at).total_seconds()) <= 60
+            if row.kind not in follow or not close or row.user_id != tx.user_id:
+                break
+            if row.kind == 'topup' and any(r.kind == 'topup' for r in rows):
+                break
+            rows.append(row)
+    return rows
+
+
+def last_receipt(member, kinds=RECEIPT_KINDS):
+    """The newest ledger row of this card that has a receipt (for "print" right after an action)."""
+    return (CardTransaction.query.filter(CardTransaction.member_id == member.id, CardTransaction.kind.in_(kinds))
+            .order_by(CardTransaction.id.desc()).first())
+
+
+# ---------------------------------------------------------------------------
+# A lost card: a new number and link for the same member, with everything on it
+# ---------------------------------------------------------------------------
+def replace_card(member, reason, fee=0, method='cash', user_id=None):
+    """Give the member a new card number and private link. Balance, stamps, rewards, rank and end
+    date stay; the old number, old link and NFC tag stop working. An optional fee is taken.
+    Returns the old card number."""
+    from app.models.membership import _new_card_number
+    reason = (reason or '').strip()
+    if len(reason) < 3:
+        raise CardError('Write why the card is replaced (for example: lost, stolen, broken).')
+    fee = float(fee or 0)
+    if fee < 0 or fee > 1000000:
+        raise CardError('Enter a fee of 0 or more.')
+    old = member.card_number
+    member.card_number = _new_card_number()
+    member.rotate_token()
+    member.nfc_uid = None
+    post(member, 'replaced', credit_change=0, money_in=fee, method=method if method in ('cash', 'card') else 'cash',
+         note=f'New card {member.card_number} for lost card {old}: {reason}'[:300], user_id=user_id)
+    return old
+
+
+def replaced_by(query):
+    """The member whose old, replaced card number this is (to tell staff the card was reported lost)."""
+    code = (query or '').strip().upper().replace(' ', '')
+    if not code:
+        return None
+    if not code.startswith('ALP-M-'):
+        code = 'ALP-M-' + code.replace('ALP-M', '').lstrip('-')
+    if len(code) < 12:
+        return None
+    tx = (CardTransaction.query.filter(CardTransaction.kind == 'replaced', CardTransaction.note.like(f'% lost card {code}:%'))
+          .order_by(CardTransaction.id.desc()).first())
+    return tx.member if tx else None
+
+
+# ---------------------------------------------------------------------------
+# Forgotten PIN: staff send a one-time link to the member's own phone; the member picks a new PIN.
+# Staff never see it, and the link works once, for a short time.
+# ---------------------------------------------------------------------------
+PIN_RESET_MINUTES = 60
+
+
+def _reset_hash(raw):
+    import hashlib
+    return hashlib.sha256((raw or '').encode()).hexdigest()
+
+
+def make_pin_reset(member, minutes=PIN_RESET_MINUTES):
+    """A new one-time reset key for this card (any older one stops working). Returns the raw key."""
+    import secrets
+    raw = secrets.token_urlsafe(24)
+    member.pin_reset_hash = _reset_hash(raw)
+    member.pin_reset_until = datetime.now() + timedelta(minutes=minutes)
+    db.session.commit()
+    return raw
+
+
+def pin_reset_ok(member, raw):
+    import hmac
+    return bool(member and raw and member.pin_reset_hash and member.pin_reset_until
+                and member.pin_reset_until >= datetime.now()
+                and hmac.compare_digest(member.pin_reset_hash, _reset_hash(raw)))
+
+
+def use_pin_reset(member, raw, pin, pin_again):
+    """Set the PIN the member chose and spend the link. CardError carries a text key saying what is wrong."""
+    if not pin_reset_ok(member, raw):
+        raise CardError('pin_link_expired')
+    pin, pin_again = (pin or '').strip(), (pin_again or '').strip()
+    if not pin.isdigit() or not 4 <= len(pin) <= 6:
+        raise CardError('pin_err_digits')
+    if pin != pin_again:
+        raise CardError('pin_err_same')
+    if len(set(pin)) == 1 or pin in '0123456789' or pin in '9876543210':
+        raise CardError('pin_err_easy')
+    member.set_pin(pin)
+    member.pin_reset_hash = member.pin_reset_until = None
+    db.session.commit()
+    from app.services import card_auth
+    card_auth._CARD_FAILS.pop(('card', member.id), None)   # wrong tries before the reset no longer count
+    return True
+
+
+def pin_reset_whatsapp_url(member, link, lang='en'):
+    """wa.me link to the member's phone with the reset link, or None without a usable phone."""
+    from urllib.parse import quote
+    digits = ''.join(ch for ch in (member.phone or '') if ch.isdigit())
+    if len(digits) < 7:
+        return None
+    if digits.startswith('00'):
+        digits = digits[2:]
+    elif digits.startswith('0'):
+        digits = '964' + digits[1:]
+    text = (_txt('pin_reset_wa', lang).replace('{name}', member.first_name or member.name).replace('{link}', link)
+            .replace('{minutes}', str(PIN_RESET_MINUTES)))
+    return f'https://wa.me/{digits}?text={quote(text)}'

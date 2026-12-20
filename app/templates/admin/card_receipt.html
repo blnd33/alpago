@@ -1,0 +1,87 @@
+{% extends 'pos/base_pos.html' %}
+{% block title %}{{ t('receipt') }} M{{ '%05d' % tx.id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .rc-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; max-width: 980px; margin: 0 auto; }
+  .rc-side h2 { font-size: clamp(30px, 3vw, 40px); font-weight: 300; margin: 10px 0 8px; }
+  .rc-side p { color: var(--alp-taupe-text); }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  @media (max-width: 767.98px) { .rc-wrap { grid-template-columns: 1fr; } }
+
+{% include 'partials/receipt_css.html' %}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set pay_labels = {'cash': t('cash'), 'card': t('card')} %}
+{% set last = rows[-1] %}
+{% set method = (rows|selectattr('money_in')|map(attribute='method')|first) or '' %}
+<div class="rc-wrap">
+  <div class="rc-side no-print">
+    <span class="alp-eyebrow">{{ t('tx_' ~ tx.kind) }}</span>
+    <h2>{{ t('receipt') }} <span class="alp-num">M{{ '%05d' % tx.id }}</span></h2>
+    <p>{{ m.name }} · {{ (paid|abs)|iqd }}</p>
+    <div class="rc-actions">
+      <button type="button" class="btn btn-primary btn-lg" onclick="window.print()"><i class="icon-printer"></i> {{ t('print') }}</button>
+      <a href="{{ back_url }}" class="btn btn-outline-primary btn-lg"><i class="icon-arrow-left"></i> {{ t('back') }}</a>
+    </div>
+  </div>
+
+  <article class="receipt" id="receipt" aria-label="{{ t('receipt') }}">
+    <header class="rc-head">
+      <div class="rc-logo">{{ site_name }}</div>
+      <div class="rc-sub">{{ (settings.address if settings and settings.address else 'Duhok') }}{% if settings and settings.phone %} · <bdi>{{ settings.phone }}</bdi>{% endif %}</div>
+    </header>
+
+    <table class="rc-meta">
+      <tr><td>{{ t('receipt') }}</td><td><bdi>M{{ '%05d' % tx.id }}</bdi></td></tr>
+      <tr><td>{{ t('date') }}</td><td><bdi>{{ tx.created_at.strftime('%Y-%m-%d') }}</bdi></td></tr>
+      <tr><td>{{ t('time') }}</td><td><bdi>{{ tx.created_at|clock }}</bdi></td></tr>
+      {% if tx.user %}<tr><td>{{ t('gift_sold_by') }}</td><td><bdi>{{ tx.user.username }}</bdi></td></tr>{% endif %}
+      <tr><td>{{ t('member') }}</td><td>{{ m.name }}</td></tr>
+      <tr><td>{{ t('card_id') }}</td><td><bdi>····{{ m.card_number[-4:] }}</bdi></td></tr>
+    </table>
+
+    <div class="rc-sec">
+      {% for r in rows %}
+      <div class="rc-line"><span>{{ t('tx_' ~ r.kind) }}{% if r.kind in ('purchase', 'renewal') and m.plan %} · {{ m.plan.name }}{% endif %}</span>
+        <span><bdi>{% if r.money_in %}{{ (r.money_in|abs)|iqd(unit=False) }}{% endif %}</bdi></span></div>
+      {% if r.credit_change and (r.kind != 'topup' or r.credit_change != r.money_in) and r.kind != 'payout' %}
+      <div class="rc-line"><span>&nbsp;&nbsp;{{ t('credit_balance') }}</span><span><bdi>{{ '+' if r.credit_change > 0 }}{{ r.credit_change|iqd(unit=False) }}</bdi></span></div>
+      {% endif %}
+      {% endfor %}
+    </div>
+
+    <table class="rc-total">
+      {% if tx.kind == 'payout' %}
+      <tr class="rc-grand"><td>{{ t('money_paid_back') }}</td><td><bdi>{{ (paid|abs)|iqd(unit=False) }} IQD</bdi></td></tr>
+      {% else %}
+      <tr class="rc-grand"><td>{{ t('net_total') }}</td><td><bdi>{{ paid|iqd(unit=False) }} IQD</bdi></td></tr>
+      {% endif %}
+      {% if method %}<tr><td>{{ t('paid_with') }}</td><td>{{ pay_labels.get(method, method) }}</td></tr>{% endif %}
+      <tr><td>{{ t('credit_balance') }}</td><td><bdi>{{ last.balance_after|iqd(unit=False) }}</bdi></td></tr>
+      {% if m.expires_on %}<tr><td>{{ t('valid_until') }}</td><td><bdi>{{ m.expires_on.strftime('%Y-%m-%d') }}</bdi></td></tr>{% endif %}
+    </table>
+
+    <footer class="rc-foot">
+      {{ t('card_receipt_note') }}<br>
+      {{ t('thank_you') }}<br>
+      {% if settings and settings.instagram_url %}<bdi>{{ settings.instagram_url|replace('https://', '')|replace('www.', '') }}</bdi><br>{% endif %}
+      Developed by Coda Agency
+    </footer>
+  </article>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  if (new URLSearchParams(location.search).get('autoprint') !== '1') return;
+  window.addEventListener('afterprint', function () { location.replace({{ back_url|tojson }}); }, { once: true });
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+    setTimeout(function () { window.print(); }, 250);
+  });
+})();
+</script>
+{% endblock %}

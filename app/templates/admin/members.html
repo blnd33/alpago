@@ -30,6 +30,7 @@
   {% for key in ('all', 'active', 'frozen', 'expired') %}
   <a class="btn btn-sm {{ 'btn-primary' if status == key else 'btn-outline-secondary' }}" href="{{ url_for('admin.members', status=key, q=q or None) }}">{{ t('card_status_' ~ key) }}</a>
   {% endfor %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == 'expiring' else 'btn-outline-warning' }}" href="{{ url_for('admin.members', status='expiring', q=q or None) }}">{{ t('card_expiring') }}{% if expiring_count %} <span class="badge text-bg-warning">{{ expiring_count }}</span>{% endif %}</a>
 </form>
 
 <div class="card">
@@ -46,7 +47,16 @@
           <td class="small">{{ t('court_short') }} {{ m.court_stamps }} · {{ t('lounge_short') }} {{ m.lounge_stamps }}
             {% set fr = m.available_rewards('court_hour')|length %}{% if fr %}<span class="alp-pill alp-pill--success ms-1">{{ fr }} {{ t('free_hour') }}</span>{% endif %}</td>
           <td><span class="alp-pill alp-pill--{{ {'active': 'active', 'frozen': 'inactive', 'expired': 'warning'}[st] }}">{{ t('card_status_' ~ st) }}</span>
-            {% if m.expires_on %}<div class="small alp-muted">{{ m.expires_on.strftime('%d %b %Y') }}</div>{% endif %}</td>
+            {% if m.expires_on %}<div class="small alp-muted">{{ m.expires_on.strftime('%d %b %Y') }}</div>{% endif %}
+            {% set left = m.days_left(today) %}
+            {% if st == 'active' and left is not none and 0 <= left <= remind_days %}
+            <span class="alp-pill alp-pill--warning mt-1">{{ t('card_last_day') if left == 0 else t('card_days_left').replace('{n}', left|string) }}</span>
+            <form method="post" action="{{ url_for('admin.member_remind', member_id=m.id) }}" class="d-inline" target="_blank">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-link p-0 ms-1" type="submit">{{ t('card_remind_wa_btn') }}</button>
+            </form>
+            {% if m.reminded_at %}<div class="small alp-muted">{{ t('card_reminded').replace('{date}', m.reminded_at.strftime('%d %b')) }}</div>{% endif %}
+            {% endif %}</td>
         </tr>
       {% else %}
         <tr><td colspan="5"><div class="alp-empty"><i class="icon-id-card"></i>{{ t('no_members') }}</div></td></tr>

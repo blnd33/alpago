@@ -122,6 +122,8 @@
         {% if bonus[0] %}
         <div class="col-12 small" style="color: var(--success)">{{ bonus[1].title }}: +{{ bonus[0] }}% {{ t('bonus_credit') }}</div>
         {% endif %}
+        <div class="col-12 form-check ms-1"><input class="form-check-input" type="checkbox" name="print" value="1" id="tPrint" checked>
+          <label class="form-check-label small" for="tPrint">{{ t('print_receipt') }}</label></div>
         <div class="col-12"><button type="submit" class="btn btn-primary w-100"><i class="icon-plus"></i> {{ t('add_credit') }}</button></div>
       </form>
       {% else %}
@@ -163,6 +165,8 @@
           <select id="sPaid" name="paid_method" class="form-select"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select></div>
         <div class="col-sm-6"><label class="form-label" for="sPin">{{ t('card_pin') }} <span class="alp-muted small">({{ t('optional') }})</span></label>
           <input id="sPin" name="pin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" autocomplete="off"></div>
+        <div class="col-12 form-check ms-1"><input class="form-check-input" type="checkbox" name="print" value="1" id="sPrint" checked>
+          <label class="form-check-label small" for="sPrint">{{ t('print_receipt') }}</label></div>
         <div class="col-12"><button type="submit" class="btn btn-primary w-100">{{ t('create_card') }}</button></div>
         <p class="small alp-muted mb-0">{{ t('pos_sell_hint') }}</p>
       </form>
