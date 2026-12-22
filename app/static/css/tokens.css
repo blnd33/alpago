@@ -57,7 +57,9 @@
   --alp-s5: 24px; --alp-s6: 32px; --alp-s7: 48px; --alp-s8: 64px; --alp-s9: 96px;
 
   /* Shape & motion */
-  --alp-radius: 2px;
+  --alp-radius: 14px;      /* cards, panels, tables, dialogs */
+  --alp-radius-sm: 10px;   /* buttons, fields, small boxes */
+  --alp-radius-xs: 5px;    /* tick boxes, tiny marks */
   --alp-radius-pill: 999px;
   --alp-hairline: 1px solid var(--alp-sand);
   --alp-ease: cubic-bezier(.22, .61, .36, 1);

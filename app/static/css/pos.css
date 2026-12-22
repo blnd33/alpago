@@ -17,7 +17,7 @@
   --info: var(--alp-espresso); --info-bg: var(--alp-cream); --info-border: var(--alp-sand);
   --red: var(--alp-danger); --green: var(--alp-success); --blue: var(--alp-espresso); --gold: var(--alp-warning);
   --purple: var(--alp-espresso); --purple-dark: var(--alp-ink); --purple-soft: var(--alp-ivory-deep); --purple-mid: var(--alp-cream);
-  --radius: var(--alp-radius); --radius-sm: var(--alp-radius); --radius-lg: var(--alp-radius); --shadow: none; --shadow-hover: none;
+  --radius: var(--alp-radius); --radius-sm: var(--alp-radius-sm); --radius-lg: var(--alp-radius); --shadow: none; --shadow-hover: none;
   --pos-bar-h: 64px;
 }
 
@@ -32,7 +32,7 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
   background: var(--alp-espresso); color: var(--alp-ivory);
 }
 .pos-install { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; background: none;
-  color: var(--alp-kummel-light); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; border-radius: var(--alp-radius); }
+  color: var(--alp-kummel-light); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; border-radius: var(--alp-radius-sm); }
 .pos-install[hidden] { display: none; }
 .pos-install:hover { color: var(--alp-ivory); background: rgba(247,243,236,.06); }
 .pos-install i { font-size: 17px; }
@@ -43,7 +43,7 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
 .pos-bar__nav a, .pos-bar__right a, .pos-bar__right span {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
   color: rgba(247, 243, 236, .72); text-decoration: none; font-size: 11px; font-weight: 500;
-  text-transform: uppercase; letter-spacing: .16em; white-space: nowrap; border-radius: var(--alp-radius);
+  text-transform: uppercase; letter-spacing: .16em; white-space: nowrap; border-radius: var(--alp-radius-sm);
 }
 [dir="rtl"] .pos-bar__nav a, [dir="rtl"] .pos-bar__right a { text-transform: none; letter-spacing: 0; font-size: 14px; }
 .pos-bar__nav a i, .pos-bar__right a i { font-size: 17px; }
@@ -185,3 +185,6 @@ body.alp-pos { background: var(--alp-ivory); min-height: 100vh; padding-bottom: 
   .pos-bar__brand small, .pos-bar__right .pos-label { display: none !important; }
   .pos-bar__brand { margin-inline-end: 8px; }
 }
+
+/* Quick sale cart: keep its contents off the rounded edge */
+.stat-card.cart-container { padding: 16px 18px 18px !important; }

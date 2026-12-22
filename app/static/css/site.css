@@ -282,7 +282,7 @@ a:hover > .ws-media img, a:hover > .ws-media .ws-art, .ws-tile:hover .ws-media i
             max-width: var(--ws-max); margin: 0 auto; padding: clamp(28px, 5vw, 64px) var(--ws-pad) 0; }
 @media (min-width: 900px) { .ws-doors { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: clamp(28px, 3vw, 44px); } }
 .ws-door { display: block; text-decoration: none; color: var(--alp-espresso); }
-.ws-door .ws-ratio { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 2px; }
+.ws-door .ws-ratio { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--alp-radius); }
 .ws-door .ws-label { margin-top: 14px; }
 .ws-door strong { display: block; font-size: clamp(20px, 2.1vw, 28px); margin-top: 6px; }
 .ws-door .ws-arr { display: inline-block; transition: transform var(--alp-dur) var(--alp-ease); }
@@ -404,7 +404,7 @@ a:hover > .ws-media img, a:hover > .ws-media .ws-art, .ws-tile:hover .ws-media i
 .bk-field label { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--alp-taupe-text); margin-bottom: 8px; font-weight: 500; }
 [dir="rtl"] .bk-field label { letter-spacing: 0; font-size: 13px; }
 .bk-field input, .bk-field textarea, .bk-field select { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid var(--alp-sand); background: var(--alp-white);
-                                      font: 400 16px/1.4 var(--alp-font-body); color: var(--alp-ink); border-radius: 0; }
+                                      font: 400 16px/1.4 var(--alp-font-body); color: var(--alp-ink); border-radius: var(--alp-radius-sm); }
 [dir="rtl"] .bk-field input, [dir="rtl"] .bk-field textarea, [dir="rtl"] .bk-field select { font-family: var(--alp-font-ar-body); }
 .bk-field input:focus, .bk-field textarea:focus, .bk-field select:focus { outline: none; border-color: var(--alp-espresso); box-shadow: inset 0 0 0 1px var(--alp-espresso); }
 .bk-field [aria-invalid="true"] { border-color: var(--alp-danger); }
@@ -548,7 +548,7 @@ a:hover > .ws-media img, a:hover > .ws-media .ws-art, .ws-tile:hover .ws-media i
 .st-choice input { accent-color: var(--ws-primary); margin-top: 4px; }
 .st-choice strong { display: block; font-weight: 500; color: var(--ws-dark); }
 .st-choice small { color: var(--alp-taupe-text); font-size: 13px; }
-.bk-field select { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid var(--alp-sand); background: var(--alp-white); font: 400 16px/1.4 var(--alp-font-body); color: var(--alp-ink); border-radius: 0; }
+.bk-field select { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid var(--alp-sand); background: var(--alp-white); font: 400 16px/1.4 var(--alp-font-body); color: var(--alp-ink); border-radius: var(--alp-radius-sm); }
 .bk-summary .st-mini { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; font-size: 15px; }
 .bk-summary .st-mini li { display: flex; justify-content: space-between; gap: 12px; }
 .bk-summary .st-mini span:first-child { color: var(--alp-taupe-text); }
@@ -865,3 +865,15 @@ a.wk-c:hover, a.wk-c:focus-visible { transform: scale(1.06); background: var(--w
 .ws-manage__times input:focus-visible + span { outline: 2px solid var(--alp-espresso); outline-offset: 2px; }
 .ws-btn--danger { background: transparent; color: var(--alp-danger-ink) !important; border-color: var(--alp-danger); }
 .ws-btn--danger:hover { background: var(--alp-danger); color: var(--alp-white) !important; }
+
+/* Rounded corners across the website (boxes, chips and fields that set their own border) */
+.ws-btn, .bk-chip, .st-filter a, .st-qty, .st-choice label, .bk-qty, .gc-chip span, .gc-other, .wk-tabs a,
+.ws-manage__times span, .gm-level { border-radius: var(--alp-radius-sm); }
+.ws-plan, .bk-court, .bk-summary, .ws-ticket, .pub-card, .bk-lounge li, .gm-card, .gm-seats li, .gm-empty, .ws-again,
+.ws-manage__msg { border-radius: var(--alp-radius); }
+.bk-legend i { border-radius: var(--alp-radius-xs); }
+.ws-ticket { border-radius: var(--alp-radius) var(--alp-radius) 0 0; }
+.ws-stub { border-radius: 0 0 var(--alp-radius) var(--alp-radius); }
+.lc-coach, .cs-item, .tb-match { border-radius: var(--alp-radius); }
+.cs-week div { border-radius: var(--alp-radius-sm); }
+.lc-chip { border-radius: var(--alp-radius-pill); }

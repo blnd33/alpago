@@ -31,7 +31,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 [dir="rtl"] .alp-nav-group__label { text-transform: none; letter-spacing: 0; font-size: 12px; }
 .alp-nav-link {
   position: relative; display: flex; align-items: center; gap: 12px;
-  min-height: 40px; padding: 8px 12px; border-radius: var(--alp-radius);
+  min-height: 40px; padding: 8px 12px; border-radius: var(--alp-radius-sm);
   color: rgba(247, 243, 236, .72); text-decoration: none; font-size: 14px; line-height: 1.3;
   transition: color var(--alp-dur-fast) var(--alp-ease), background var(--alp-dur-fast) var(--alp-ease);
 }
@@ -75,7 +75,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .alp-topbar__actions { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; }
 .alp-iconbtn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-width: 40px; height: 40px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--alp-radius);
+  min-width: 40px; height: 40px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--alp-radius-sm);
   background: transparent; color: var(--alp-espresso); font-size: 18px; text-decoration: none;
   transition: background var(--alp-dur-fast) var(--alp-ease), border-color var(--alp-dur-fast) var(--alp-ease);
 }
@@ -85,7 +85,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .alp-iconbtn.is-on { border-color: var(--alp-sand); }
 .alp-iconbtn.is-on i { color: var(--alp-kummel); }
 .alp-iconbtn .alp-count { position: absolute; top: 3px; inset-inline-end: 1px; min-width: 17px; height: 17px; font-size: 10px; padding: 0 4px; }
-.alp-langs { display: inline-flex; border: 1px solid var(--alp-sand); border-radius: var(--alp-radius); overflow: hidden; }
+.alp-langs { display: inline-flex; border: 1px solid var(--alp-sand); border-radius: var(--alp-radius-sm); overflow: hidden; }
 .alp-langs a {
   padding: 6px 10px; font-size: 11px; color: var(--alp-taupe-text); text-decoration: none; line-height: 1.4;
 }
@@ -162,7 +162,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .alp-timeline__block {
   margin: 8px 3px; padding: 8px 10px; min-width: 0; overflow: hidden; z-index: 1;
   border: 1px solid var(--alp-espresso); background: var(--alp-espresso); color: var(--alp-ivory);
-  border-radius: var(--alp-radius); text-decoration: none; font-size: 12.5px; line-height: 1.35; align-self: stretch;
+  border-radius: var(--alp-radius-sm); text-decoration: none; font-size: 12.5px; line-height: 1.35; align-self: stretch;
   display: flex; flex-direction: column; justify-content: center;
   transition: background var(--alp-dur-fast) var(--alp-ease);
 }
@@ -299,3 +299,12 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .alp-timeline__court, .alp-timeline__corner { position: sticky; inset-inline-start: 0; z-index: 2; background: var(--alp-white); }
 .alp-timeline__court { box-shadow: 1px 0 0 var(--alp-sand); }
 [dir="rtl"] .alp-timeline__court { box-shadow: -1px 0 0 var(--alp-sand); }
+
+/* Rounded corners for the admin's own boxes */
+.alp-stats, .alp-timeline, .alp-court-card { border-radius: var(--alp-radius); overflow: hidden; }
+.alp-timeline { overflow-x: auto; }
+.alp-seg { border-radius: var(--alp-radius-sm); overflow: hidden; }
+.alp-timeline__legend i, .alp-month__pend { border-radius: var(--alp-radius-xs); }
+.ws-admin-text, .ws-admin-swatch, .ws-admin-sponsor, .alp-photo__img { border-radius: var(--alp-radius); }
+.filter-btn { border-radius: var(--alp-radius-pill); }
+.tb-match { border-radius: var(--alp-radius); }
