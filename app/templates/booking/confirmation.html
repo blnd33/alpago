@@ -51,6 +51,67 @@
           <p class="bk-fine" data-ws-again-err hidden>{{ t('ws_rebook_err') }}</p>
         </div>
         {% endif %}
+        {% if manage and (manage.cancel or manage.request or manage.undo or manage.move or manage.move_why or done or err) %}
+        {#- Guests change their own booking: the code in the link proves it is theirs. -#}
+        <div class="ws-manage" id="manage">
+          <h2>{{ t('ws_mng_title') }}</h2>
+          {% if done %}<p class="ws-manage__msg" role="status">{{ t('ws_mng_done_' ~ done) }}</p>{% endif %}
+          {% if err %}<p class="ws-manage__msg is-err" role="alert">{{ t(err) }}</p>{% endif %}
+
+          {% if manage.cancel or manage.request %}
+          <form method="post" action="{{ url_for('booking.manage_cancel', booking_id=b.id) }}"
+                onsubmit="return confirm({{ t('ws_mng_cancel_confirm')|tojson|forceescape }})">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="code" value="{{ b.booking_code }}">
+            <p class="bk-note" style="margin-top: 0">
+              {% if b.status == 'pending' %}{{ t('ws_mng_withdraw_hint') }}
+              {% elif manage.cancel %}{{ t('ws_mng_cancel_hint').replace('{h}', manage.cancel_hours|string) }}
+              {% else %}{{ t('ws_mng_request_hint').replace('{h}', manage.cancel_hours|string) }}{% endif %}
+              {% if manage.cancel and manage.paid > 0 %}<br>{{ t('ws_mng_refund_note').replace('{x}', manage.paid|int|iqd) }}{% endif %}
+            </p>
+            <div class="bk-field" style="margin-top: 12px"><label for="mReason">{{ t('ws_mng_reason_ph') }}</label>
+              <input id="mReason" name="reason" maxlength="200" autocomplete="off"></div>
+            <button class="ws-btn ws-btn--danger" type="submit" style="margin-top: 12px">{{ t('ws_mng_cancel_btn' if manage.cancel else 'ws_mng_request_btn') }}</button>
+          </form>
+          {% endif %}
+
+          {% if manage.undo %}
+          <form method="post" action="{{ url_for('booking.manage_keep', booking_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="code" value="{{ b.booking_code }}">
+            <p class="bk-note" style="margin-top: 0">{{ t('ws_mng_undo_hint') }}</p>
+            <button class="ws-btn ws-btn--line" type="submit" style="margin-top: 12px">{{ t('ws_mng_undo_btn') }}</button>
+          </form>
+          {% endif %}
+
+          {% if manage.move %}
+          <details {{ 'open' if err in ('ws_mng_err_taken', 'ws_mng_err_court') }}>
+            <summary class="ws-btn ws-btn--line">{{ t('ws_mng_move_btn') }}</summary>
+            <form method="post" action="{{ url_for('booking.manage_move', booking_id=b.id) }}" data-ws-move
+                  data-times="{{ url_for('booking.manage_times', booking_id=b.id, code=b.booking_code) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="code" value="{{ b.booking_code }}">
+              <p class="bk-note" style="margin-top: 0">{{ t('ws_mng_move_hint').replace('{n}', manage.moves_left|string).replace('{h}', manage.move_hours|string) }}
+                {% if manage.paid > 0 %}<br>{{ t('ws_mng_move_paid') }}{% endif %}</p>
+              <div class="bk-fields" style="margin-top: 14px">
+                <div class="bk-field"><label for="mCourt">{{ t('ws_sum_court') }}</label>
+                  <select id="mCourt" name="court">{% for c in move_courts %}<option value="{{ c.id }}" {{ 'selected' if c.id == b.stadium_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+                <div class="bk-field"><label for="mDay">{{ t('ws_sum_day') }}</label>
+                  <select id="mDay" name="day">{% for d in move_days %}<option value="{{ d.isoformat() }}" {{ 'selected' if d == (b.display_date or b.date) }}>{{ t('weekday_' ~ d.weekday()) }} {{ d.day }}/{{ d.month }}</option>{% endfor %}</select></div>
+              </div>
+              <fieldset class="ws-manage__times" style="margin-top: 16px" aria-live="polite">
+                <legend class="bk-field" style="padding: 0"><label style="margin: 0 0 8px">{{ t('ws_mng_move_pick') }}</label></legend>
+                <div data-ws-move-times style="display: contents"></div>
+              </fieldset>
+              <p class="bk-note" data-ws-move-none hidden>{{ t('ws_mng_move_none') }}</p>
+              <button class="ws-btn" type="submit" style="margin-top: 16px" data-ws-move-save disabled>{{ t('ws_mng_move_save') }}</button>
+            </form>
+          </details>
+          {% elif manage.move_why %}
+          <p class="bk-note">{{ t(manage.move_why) }}</p>
+          {% endif %}
+        </div>
+        {% endif %}
         <p class="bk-fine" style="text-align: center; margin-top: 26px">{{ t('ws_conf_keep') }}</p>
       </div>
     </div>
@@ -80,6 +141,35 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+// Move my booking: free start times for the chosen court and day.
+(function () {
+  var form = document.querySelector('[data-ws-move]');
+  if (!form) return;
+  var court = form.querySelector('[name=court]'), day = form.querySelector('[name=day]'),
+      box = form.querySelector('[data-ws-move-times]'), none = form.querySelector('[data-ws-move-none]'),
+      save = form.querySelector('[data-ws-move-save]'), seq = 0;
+  function load() {
+    var mine = ++seq; box.innerHTML = ''; none.hidden = true; save.disabled = true;
+    var url = form.dataset.times + '&court=' + encodeURIComponent(court.value) + '&day=' + encodeURIComponent(day.value);
+    fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+      if (mine !== seq) return;
+      (d.hours || []).forEach(function (h) {
+        var lab = document.createElement('label'), inp = document.createElement('input'), sp = document.createElement('span');
+        inp.type = 'radio'; inp.name = 'hour'; inp.value = h.hour; inp.required = true;
+        inp.addEventListener('change', function () { save.disabled = false; });
+        sp.className = 'ws-num'; sp.dir = 'ltr'; sp.textContent = h.label; lab.title = h.label + ' – ' + h.until;
+        lab.appendChild(inp); lab.appendChild(sp); box.appendChild(lab);
+      });
+      none.hidden = (d.hours || []).length > 0;
+    }).catch(function () { if (mine === seq) none.hidden = false; });
+  }
+  court.addEventListener('change', load); day.addEventListener('change', load);
+  var opened = form.closest('details');
+  if (opened && !opened.open) opened.addEventListener('toggle', function once() { if (opened.open) { load(); opened.removeEventListener('toggle', once); } });
+  else load();
+})();
+</script>
 <script>
 // Ticket: tear the stub off, and "Save to phone" draws the ticket as a picture.
 (function () {

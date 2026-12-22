@@ -87,30 +87,8 @@ from app.services.waitlist_service import on_booking_freed  # noqa: E402
 def _refund_card(booking):
     """Booking cancelled: cancel its lounge pre-order, and if it was paid with card credit give the
     credit (and free hour / stamp) back. Paid with a gift card: the value goes back on the gift."""
-    try:
-        from app.services.preorder_service import cancel_for_booking
-        cancel_for_booking(booking, user_id=getattr(current_user, 'id', None))
-    except Exception as exc:
-        db.session.rollback()
-        print('Pre-order cancel error:', exc)
-    try:
-        from app.services import gift_service as gs
-        if gs.give_back_online(booking_id=booking.id, reason=f'Booking {booking.code} cancelled',
-                               user_id=getattr(current_user, 'id', None), commit=True):
-            booking.notes = ((booking.notes or '') + '\nGift card value given back.').strip()[:1000]
-            db.session.commit()
-    except Exception as exc:
-        db.session.rollback()
-        print('Gift give-back error:', exc)
-    if not getattr(booking, 'member_id', None):
-        return 0
-    try:
-        from app.services.membership_service import refund_booking
-        return refund_booking(booking)
-    except Exception as exc:
-        db.session.rollback()
-        print('Card refund error:', exc)
-        return 0
+    from app.services.booking_changes import release_money
+    return release_money(booking, user_id=getattr(current_user, 'id', None))
 
 
 UPLOAD_FOLDER = 'app/static/images/products'
@@ -518,7 +496,8 @@ def _notify_customer(booking, status):
     """Push to the customer if they subscribed; always return a WhatsApp fallback link."""
     settings = Settings.query.first()
     site = (settings.site_name if settings else None) or 'Alpago'
-    titles = {'confirmed': f'{site}: booking confirmed', 'cancelled': f'{site}: booking not confirmed'}
+    titles = {'confirmed': f'{site}: booking confirmed', 'cancelled': f'{site}: booking not confirmed',
+              'cancel_accepted': f'{site}: booking cancelled', 'cancel_declined': f'{site}: booking kept'}
     when = format_clock(booking.start_time) if booking.start_time else ''
     body = f"{booking.code} · {booking.stadium.name if booking.stadium else ''} · {booking.display_date_str} {when}"
     pushed = send_push_to_booking_customer(booking, titles.get(status, site), body, url='/')
@@ -537,7 +516,10 @@ def pending_bookings():
         Booking.status == 'pending'
     ).order_by(Booking.created_at.desc()).all()
     stadiums = Stadium.query.all()
-    return render_template('admin/pending_bookings.html', bookings=bookings, stadiums=stadiums)
+    cancel_requests = Booking.query.filter(Booking.status == 'pending_cancel') \
+        .order_by(Booking.date, Booking.start_time).all()
+    return render_template('admin/pending_bookings.html', bookings=bookings, stadiums=stadiums,
+                           cancel_requests=cancel_requests)
 
 
 
@@ -771,7 +753,10 @@ def update_booking_status(booking_id):
     if new_status != old_status and new_status in ('confirmed', 'cancelled') \
             and old_status in ('pending', 'confirmed', 'pending_cancel'):
         try:
-            customer = _notify_customer(booking, new_status)
+            told = new_status
+            if old_status == 'pending_cancel':   # the guest asked to cancel: tell them what was decided
+                told = 'cancel_accepted' if new_status == 'cancelled' else 'cancel_declined'
+            customer = _notify_customer(booking, told)
         except Exception as e:
             print("Customer notify error:", e)
 

@@ -11,6 +11,7 @@
     <h1 class="ws-display ws-h1">{{ t('ws_booking_title') }}</h1>
     <p class="ws-lead">{{ t('ws_booking_lead') }}</p>
     {% if week_on and stadiums %}<p style="margin-top: 14px"><a class="ws-link" href="{{ url_for('booking.week') }}">{{ t('ws_week_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
+    {% if manage_on %}<p style="margin-top: 10px"><a class="ws-link" href="{{ url_for('booking.find_booking') }}">{{ t('ws_find_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
     {% if happy %}<div class="ws-live ws-live--page">{% include 'partials/happy_hour.html' %}</div>{% endif %}
   </header>
 

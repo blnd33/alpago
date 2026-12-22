@@ -61,6 +61,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_member_extras.py
+      - name: Guests cancel or move their own booking
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_guest_booking.py
 
   deploy:
     needs: test

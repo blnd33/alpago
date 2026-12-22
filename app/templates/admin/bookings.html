@@ -22,6 +22,7 @@
                 <option value="all" {% if not current_status or current_status == 'all' %}selected{% endif %}>{{ t('all') }}</option>
                 <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>{{ t('pending') }}</option>
                 <option value="confirmed" {% if current_status == 'confirmed' %}selected{% endif %}>{{ t('confirmed') }}</option>
+                <option value="pending_cancel" {% if current_status == 'pending_cancel' %}selected{% endif %}>{{ t('cancel_requests') }}</option>
                 <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{{ t('completed') }}</option>
                 <option value="cancelled" {% if current_status == 'cancelled' %}selected{% endif %}>{{ t('cancelled') }}</option>
             </select>
@@ -125,6 +126,8 @@
                                 <span class="badge badge-cancelled">{{ t('cancelled') }}</span>
                             {% elif booking.status == 'completed' %}
                                 <span class="badge badge-completed">{{ t('completed') }}</span>
+                            {% elif booking.status == 'pending_cancel' %}
+                                <span class="badge badge-warning">{{ t('cancel_request') }}</span>
                             {% else %}
                                 <span class="badge bg-secondary">{{ booking.status or '-' }}</span>
                             {% endif %}
@@ -150,7 +153,7 @@
                                 </button>
                                 {% endif %}
 
-                                {% if booking.status == 'confirmed' %}
+                                {% if booking.status in ('confirmed', 'pending_cancel') %}
                                 <button type="button" class="btn btn-outline-danger"
                                         onclick="cancelBooking({{ booking.id }}, this); return false;"
                                         title="{{ t('cancel') }}">

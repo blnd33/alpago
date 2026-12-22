@@ -46,6 +46,8 @@ class Booking(db.Model):
     # Membership card: who booked, and how much was paid from card credit (refunded if cancelled)
     member_id = db.Column(db.Integer, db.ForeignKey('member.id', ondelete='SET NULL'), nullable=True, index=True)
     paid_from_credit = db.Column(db.Float, nullable=False, default=0, server_default='0')
+    # How many times the guest moved it online (Admin > Website > Extras sets the limit)
+    move_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     external_booking_id = db.Column(db.String(120), nullable=True, index=True)
     external_status = db.Column(db.String(50), nullable=True)
     last_synced_at = db.Column(db.DateTime, nullable=True)

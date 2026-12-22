@@ -154,6 +154,11 @@ def booking_whatsapp_url(booking, status: str, site_name: str = 'Alpago'):
         msg = f"{site_name}: your booking {booking.code} ({court}, {when}) is confirmed. See you on court."
     elif status == 'cancelled':
         msg = f"{site_name}: we're sorry, your booking {booking.code} ({court}, {when}) could not be confirmed."
+    elif status == 'cancel_accepted':
+        msg = f"{site_name}: as you asked, your booking {booking.code} ({court}, {when}) is cancelled."
+    elif status == 'cancel_declined':
+        msg = (f"{site_name}: we could not cancel your booking {booking.code} ({court}, {when}) this close to the start. "
+               f"It stays booked. Message us if you need help.")
     else:
         msg = f"{site_name}: update on your booking {booking.code} ({court}, {when}): {status}."
     return f"https://wa.me/{phone}?text={quote(msg)}"

@@ -32,6 +32,7 @@ FLAGS = {
     'x_rebook_on': ('“Same time next week?” on the booking confirmation', '1'),
     'x_week_on': ('Week calendar: every free hour of the week in one grid (/booking/week)', '1'),
     'x_gifts_on': ('Gift cards (bought on the website, paid at the club)', '1'),
+    'x_guest_manage_on': ('Guests can cancel or move their own booking from the booking page', '1'),
 }
 # Option key -> (label, default, min, max)
 NUMBERS = {
@@ -42,6 +43,9 @@ NUMBERS = {
     'x_gift_remind_last': ('Gift cards: last reminder, days before they expire (0 = off)', 7, 0, 60),
     'x_card_remind_first': ('Membership cards: first reminder, days before they expire (0 = off)', 30, 0, 90),
     'x_card_remind_last': ('Membership cards: last reminder, days before they expire (0 = off)', 7, 0, 60),
+    'x_guest_cancel_hours': ('Guests cancel online until this many hours before (later they send a request)', 24, 0, 168),
+    'x_guest_move_hours': ('Guests move a booking online until this many hours before', 24, 0, 168),
+    'x_guest_moves': ('How many times a guest may move one booking online (0 = moving off)', 2, 0, 5),
 }
 
 

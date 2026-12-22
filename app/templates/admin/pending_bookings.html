@@ -148,6 +148,26 @@
         </div>
     </div>
 
+    {% if cancel_requests %}
+    <div class="table-card mb-4">
+        <h5 class="mb-3"><span class="badge badge-warning me-2">{{ cancel_requests|length }}</span>{{ t('cancel_requests') }}</h5>
+        <p class="small text-muted">{{ t('cancel_request_hint') }}</p>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                {% for b in cancel_requests %}
+                    <tr>
+                        <td><strong>{{ b.code }}</strong><br><small class="text-muted">{{ b.customer_name }} · {{ b.customer_phone }}</small></td>
+                        <td>{{ b.stadium.name if b.stadium else '' }}<br><small class="text-muted">{{ b.date }} {{ b.start_time|clock }}</small></td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.booking_detail', booking_id=b.id) }}">{{ t('view') }}</a></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
     {% if bookings %}
     <div class="bookings-list">
         {% for booking in bookings %}

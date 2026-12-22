@@ -134,7 +134,8 @@ def booking_page():
                            prices={s.id: court_price(s, settings) for s in stadiums},
                            card_pay=bool(settings and settings.module_on('members') and settings.member_online_booking),
                            gift_pay=site_extras.flag('x_gifts_on'),
-                           week_on=site_extras.flag('x_week_on'))
+                           week_on=site_extras.flag('x_week_on'),
+                           manage_on=site_extras.flag('x_guest_manage_on'))
 
 
 @booking_bp.route('/week')
@@ -642,8 +643,16 @@ def confirmation(booking_id):
     from app.models.order import Order
     preorder = Order.query.filter(Order.booking_id == booking.id, Order.status != 'cancelled').first()
     from app.services import gift_service as gs
+    from app.services import booking_changes as bc
+    manage = bc.options(booking)
+    done = request.args.get('done')
+    err = request.args.get('err') or ''
     return render_template('booking/confirmation.html', booking=booking, settings=settings, preorder=preorder,
-                           again=next_week_slot(booking, settings), gift_paid=gs.online_paid(booking_id=booking.id))
+                           again=next_week_slot(booking, settings), gift_paid=gs.online_paid(booking_id=booking.id),
+                           manage=manage, done=done if done in ('cancelled', 'requested', 'kept', 'moved') else None,
+                           err=err if err.startswith('ws_mng_err_') and err.replace('_', '').isalnum() else None,
+                           move_courts=bc.courts() if manage['move'] else [],
+                           move_days=bc.days() if manage['move'] else [])
 
 
 def next_week_slot(booking, settings):
@@ -718,3 +727,111 @@ def customer_push_subscribe():
         db.session.add(sub)
     db.session.commit()
     return jsonify({'success': True})
+
+# -----------------------------
+# Guests change their own booking (cancel, ask to cancel, move)
+# -----------------------------
+def _managed(booking_id):
+    from app.services import booking_changes as bc
+    b = bc.find(booking_id, request.values.get('code'))
+    if not b:
+        abort(404)
+    return b
+
+
+def _back(b, done=None, err=None):
+    from flask import redirect
+    args = {'booking_id': b.id, 'code': b.booking_code}
+    if done:
+        args['done'] = done
+    url = url_for('booking.confirmation', **args)
+    if err:
+        url += ('&' if '?' in url else '?') + 'err=' + err
+    return redirect(url + '#manage')
+
+
+def _private(resp):
+    resp.headers['Cache-Control'] = 'no-store'
+    resp.headers['Referrer-Policy'] = 'no-referrer'
+    return resp
+
+
+@booking_bp.route('/manage/<int:booking_id>/cancel', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='booking_manage')
+def manage_cancel(booking_id):
+    from app.services import booking_changes as bc
+    b = _managed(booking_id)
+    try:
+        done, _back_credit = bc.cancel(b, request.form.get('reason'))
+    except bc.ChangeError as exc:
+        return _back(b, err=exc.key)
+    return _back(b, done)
+
+
+@booking_bp.route('/manage/<int:booking_id>/keep', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='booking_manage')
+def manage_keep(booking_id):
+    from app.services import booking_changes as bc
+    b = _managed(booking_id)
+    try:
+        bc.undo_request(b)
+    except bc.ChangeError as exc:
+        return _back(b, err=exc.key)
+    return _back(b, 'kept')
+
+
+@booking_bp.route('/manage/<int:booking_id>/times')
+@rate_limit(limit=60, per_seconds=600, scope='booking_manage_times')
+def manage_times(booking_id):
+    """Free start hours for this booking on one court and venue day (JSON for the move form)."""
+    from app.services import booking_changes as bc
+    from app.utils.formatting import format_hour
+    b = _managed(booking_id)
+    court = db.session.get(Stadium, request.args.get('court', type=int) or 0)
+    try:
+        day = datetime.strptime(request.args.get('day') or '', '%Y-%m-%d').date()
+    except ValueError:
+        return _private(jsonify({'hours': []}))
+    if not bc.options(b)['move'] or not court or not court.is_active or not court.show_in_booking:
+        return _private(jsonify({'hours': []}))
+    settings = Settings.query.first()
+    hours = max(1, int(b.duration_hours or 1))
+    out = []
+    for h in bc.free_starts(b, court, day):
+        price = bc._price(court, h, hours, settings)[1]
+        out.append({'hour': h, 'label': format_hour(h), 'until': format_hour((h + hours) % 24), 'price': int(price)})
+    return _private(jsonify({'hours': out}))
+
+
+@booking_bp.route('/manage/<int:booking_id>/move', methods=['POST'])
+@rate_limit(limit=10, per_seconds=600, scope='booking_manage')
+def manage_move(booking_id):
+    from app.services import booking_changes as bc
+    b = _managed(booking_id)
+    try:
+        day = datetime.strptime(request.form.get('day') or '', '%Y-%m-%d').date()
+        hour = int(request.form.get('hour'))
+    except (TypeError, ValueError):
+        return _back(b, err='ws_mng_err_taken')
+    try:
+        bc.move(b, request.form.get('court'), day, hour)
+    except bc.ChangeError as exc:
+        return _back(b, err=exc.key)
+    return _back(b, 'moved')
+
+
+@booking_bp.route('/find', methods=['GET', 'POST'])
+@rate_limit(limit=20, per_seconds=600, scope='booking_find')
+def find_booking():
+    """Lost the link? The booking code and the last 4 digits of the phone open it again."""
+    from flask import redirect
+    from app.services import booking_changes as bc
+    error = False
+    if request.method == 'POST':
+        b = bc.find_by_code_phone(request.form.get('code'), request.form.get('phone'))
+        if b:
+            return redirect(url_for('booking.confirmation', booking_id=b.id, code=b.booking_code) + '#manage')
+        error = True
+    resp = render_template('booking/find.html', error=error, code=(request.form.get('code') or '')[:16])
+    from flask import make_response
+    return _private(make_response(resp))

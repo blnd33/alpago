@@ -1,0 +1,30 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_find_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_conf_label') }}</span>
+    <h1 class="ws-display ws-h2">{{ t('ws_find_title') }}</h1>
+    <p class="ws-lead">{{ t('ws_find_intro') }}</p>
+  </header>
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap" style="max-width: 620px">
+      <form method="post" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="bk-fields">
+          <div class="bk-field"><label for="fCode">{{ t('ws_find_code') }}</label>
+            <input id="fCode" name="code" dir="ltr" autocapitalize="characters" placeholder="ALP-XXXXXX" required maxlength="16" value="{{ code }}"
+                   {% if error %}aria-invalid="true" aria-describedby="fErr"{% endif %}></div>
+          <div class="bk-field"><label for="fPhone">{{ t('ws_find_phone') }}</label>
+            <input id="fPhone" name="phone" dir="ltr" inputmode="numeric" pattern="[0-9 ]*" placeholder="1234" required maxlength="20"
+                   {% if error %}aria-invalid="true" aria-describedby="fErr"{% endif %}></div>
+        </div>
+        {% if error %}<p class="bk-err" id="fErr" role="alert">{{ t('ws_find_err') }}</p>{% endif %}
+        <button class="ws-btn" type="submit" style="margin-top: 18px">{{ t('ws_find_btn') }}</button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}

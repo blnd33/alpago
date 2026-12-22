@@ -40,9 +40,12 @@
                             <span class="badge badge-confirmed">{{ t('confirmed') }}</span>
                         {% elif booking.status == 'cancelled' %}
                             <span class="badge badge-cancelled">{{ t('cancelled') }}</span>
+                        {% elif booking.status == 'pending_cancel' %}
+                            <span class="badge badge-warning">{{ t('cancel_request') }}</span>
                         {% else %}
                             <span class="badge badge-completed">{{ t('completed') }}</span>
                         {% endif %}
+                        {% if booking.move_count %}<small class="text-muted ms-2">{{ t('moved_by_guest').replace('{n}', booking.move_count|string) }}</small>{% endif %}
                     </h6>
                 </div>
 
@@ -153,6 +156,15 @@
             </button>
             <button class="btn btn-danger w-100 mb-2" id="btn-cancel">
                 <i class="fas fa-times me-2"></i>{{ t('cancel') }}
+            </button>
+
+            {% elif booking.status == 'pending_cancel' %}
+            <p class="small text-muted">{{ t('cancel_request_hint') }}</p>
+            <button class="btn btn-danger w-100 mb-2" id="btn-cancel">
+                <i class="fas fa-times me-2"></i>{{ t('cancel_request_accept') }}
+            </button>
+            <button class="btn btn-outline-success w-100 mb-2" id="btn-confirm">
+                <i class="fas fa-check me-2"></i>{{ t('cancel_request_decline') }}
             </button>
             {% endif %}
 
