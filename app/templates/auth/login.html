@@ -40,29 +40,93 @@
     .login__quote { max-width: 30ch; font-family: var(--alp-font-display); font-weight: 300; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.25; }
     .login__quote span { display: block; margin-top: 16px; font-family: var(--alp-font-body); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--alp-ivory-muted); }
 
-    .login__form { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(28px, 6vw, 96px); background: var(--alp-ivory); }
-    .login__form-inner { width: 100%; max-width: 380px; margin: 0 auto; }
-    .login__form h1 { font-size: clamp(36px, 3.6vw, 48px); font-weight: 300; margin: 16px 0 10px; }
-    .login__form p.lead { color: var(--alp-taupe-text); margin: 0 0 40px; }
-    .login__row { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 32px; font-size: 14px; }
-    .login__row label { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; color: var(--alp-taupe-text); }
-    .login__row input { width: 16px; height: 16px; accent-color: var(--alp-espresso); }
-    .pw-toggle { position: absolute; inset-inline-end: 0; top: 18px; background: none; border: 0; color: var(--alp-taupe); padding: 6px; font-size: 17px; }
+    /* Form side: warm glow and faint court lines behind a raised card */
+    .login__form { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 48px clamp(20px, 5vw, 72px); background:
+        radial-gradient(60% 50% at 85% 10%, rgba(196, 140, 95, .18), transparent 70%),
+        radial-gradient(50% 45% at 10% 95%, rgba(58, 46, 37, .08), transparent 70%),
+        var(--alp-ivory); }
+    .login__form::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+      background-image: linear-gradient(var(--alp-sand) 1px, transparent 1px), linear-gradient(90deg, var(--alp-sand) 1px, transparent 1px);
+      background-size: 56px 56px; opacity: .35; -webkit-mask-image: radial-gradient(70% 60% at 50% 50%, transparent 40%, #000 100%);
+      mask-image: radial-gradient(70% 60% at 50% 50%, transparent 40%, #000 100%); }
+    .login__form-inner { position: relative; width: 100%; max-width: 440px; }
+    .login__card { background: var(--alp-white); border: 1px solid var(--alp-sand); border-radius: 24px; padding: clamp(28px, 4vw, 44px);
+      box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 40px 80px -40px rgba(58, 46, 37, .45), 0 12px 24px -16px rgba(58, 46, 37, .18); }
+    .login__head { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+    .login__badge { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 22px;
+      background: linear-gradient(145deg, #4A3B30, var(--alp-espresso)); color: var(--alp-kummel-light);
+      box-shadow: 0 10px 20px -10px rgba(58, 46, 37, .7); }
+    .login__head .alp-eyebrow { margin: 0; }
+    .login__head .alp-eyebrow::before { display: none; }
+    .login__status { display: block; margin-top: 4px; font-size: 12.5px; color: var(--alp-taupe-text); }
+    .login__status i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6E9F62; margin-inline-end: 6px;
+      box-shadow: 0 0 0 3px rgba(110, 159, 98, .18); vertical-align: 1px; }
+    .login__card h1 { font-size: clamp(34px, 3.4vw, 44px); font-weight: 300; margin: 0 0 8px; line-height: 1.05; }
+    .login__card p.lead { color: var(--alp-taupe-text); margin: 0 0 30px; font-size: 15px; }
+
+    .lg-field { margin-bottom: 18px; }
+    .lg-field > label { display: block; margin-bottom: 8px; font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--alp-taupe-text); }
+    [dir="rtl"] .lg-field > label { letter-spacing: 0; font-size: 13px; }
+    .lg-box { position: relative; display: flex; align-items: center; height: 56px; border: 1px solid var(--alp-sand); border-radius: 14px;
+      background: var(--alp-ivory); transition: border-color .2s, box-shadow .2s, background .2s; }
+    .lg-box:hover { border-color: #CDBDA6; }
+    .lg-box:focus-within { border-color: var(--alp-espresso); background: var(--alp-white); box-shadow: 0 0 0 4px rgba(196, 140, 95, .2); }
+    .lg-box > i { flex: none; width: 48px; text-align: center; font-size: 18px; color: var(--alp-taupe); transition: color .2s; }
+    .lg-box:focus-within > i { color: var(--alp-kummel); }
+    .lg-box input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 14px 0 0; font: inherit; font-size: 16px; color: var(--alp-ink); outline: none; }
+    [dir="rtl"] .lg-box input { padding: 0 0 0 14px; }
+    .lg-box input::placeholder { color: #B3A592; }
+    .lg-box input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--alp-ivory) inset; -webkit-text-fill-color: var(--alp-ink); }
+    .pw-toggle { flex: none; width: 48px; height: 100%; display: grid; place-items: center; background: none; border: 0; color: var(--alp-taupe); font-size: 18px; cursor: pointer; border-radius: 0 14px 14px 0; }
+    [dir="rtl"] .pw-toggle { border-radius: 14px 0 0 14px; }
     .pw-toggle:hover { color: var(--alp-espresso); }
-    .login__langs { display: flex; gap: 16px; margin-top: 48px; font-size: 12px; }
-    .login__langs a { color: var(--alp-taupe-text); text-decoration: none; }
-    .login__langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
-    .login__foot { margin-top: 24px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe); }
+    .pw-toggle:focus-visible { outline: 2px solid var(--alp-espresso); outline-offset: -4px; }
+    .lg-caps { display: none; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--alp-warning-ink, #8A5A12); }
+    .lg-caps.is-on { display: flex; }
+
+    .login__row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 26px; font-size: 14px; }
+    .login__row label { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; color: var(--alp-ink); }
+    .login__row input { width: 18px; height: 18px; accent-color: var(--alp-espresso); }
+    .login__help { color: var(--alp-taupe-text); font-size: 13px; }
+    .login__submit { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 58px;
+      border: 0; border-radius: 16px; cursor: pointer; font: 500 12.5px/1 var(--alp-font-body); letter-spacing: .2em; text-transform: uppercase;
+      color: var(--alp-ivory); background: linear-gradient(180deg, #4A3B30, var(--alp-espresso));
+      box-shadow: 0 14px 28px -14px rgba(58, 46, 37, .8); transition: transform .15s, box-shadow .2s, filter .2s; }
+    [dir="rtl"] .login__submit { letter-spacing: 0; font-size: 15px; }
+    .login__submit:hover { filter: brightness(1.08); box-shadow: 0 18px 32px -14px rgba(58, 46, 37, .85); }
+    .login__submit:active { transform: translateY(1px); }
+    .login__submit:focus-visible { outline: 3px solid var(--alp-kummel); outline-offset: 3px; }
+    .login__submit .arrow { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--alp-kummel); color: #fff; font-size: 15px; transition: transform .2s; }
+    .login__submit:hover .arrow { transform: translateX(4px); }
+    [dir="rtl"] .login__submit:hover .arrow { transform: translateX(-4px); }
+    .login__submit[aria-busy="true"] { pointer-events: none; filter: saturate(.7); }
+    .login__submit[aria-busy="true"] .arrow i { display: none; }
+    .login__submit[aria-busy="true"] .arrow::after { content: ""; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: lgspin .7s linear infinite; }
+    @keyframes lgspin { to { transform: rotate(360deg); } }
+
+    .login__error { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 22px; padding: 12px 14px; border: 1px solid rgba(154, 74, 60, .25);
+      border-radius: 12px; background: var(--alp-danger-tint); color: var(--alp-danger-ink); font-size: 14px; }
+    .login__error i { margin-top: 2px; }
+
+    .login__below { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-top: 22px; padding: 0 6px; }
+    .login__langs { display: inline-flex; padding: 4px; gap: 2px; border: 1px solid var(--alp-sand); border-radius: 999px; background: rgba(255,255,255,.6); }
+    .login__langs a { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--alp-taupe-text); text-decoration: none; }
+    .login__langs a:hover { color: var(--alp-espresso); }
+    .login__langs a[aria-current] { background: var(--alp-espresso); color: var(--alp-ivory); }
+    .login__foot { margin: 0; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe); }
     .login__foot a { color: inherit; text-decoration: none; }
     .login__foot a:hover { color: var(--alp-espresso); text-decoration: underline; }
-    .login__error { margin: -16px 0 28px; padding: 12px 14px; border-inline-start: 2px solid var(--alp-danger); background: var(--alp-danger-tint); color: var(--alp-danger-ink); font-size: 14px; }
+    @media (prefers-reduced-motion: reduce) { .login__submit, .login__submit .arrow, .lg-box { transition: none; } }
 
     @media (max-width: 899.98px) {
       .login { grid-template-columns: 1fr; }
-      .login__art { min-height: 220px; padding: 28px 24px; }
-      .login__art svg.court { width: 70%; opacity: .55; }
+      .login__art { min-height: 132px; padding: 26px 24px; }
+      .login__art svg.court { width: 38%; max-width: 200px; opacity: .45; inset: 50% 24px auto auto; transform: translateY(-50%); }
+      [dir="rtl"] .login__art svg.court { inset: 50% auto auto 24px; transform: translateY(-50%); }
       .login__quote { display: none; }
-      .login__form { padding: 40px 24px 48px; }
+      .login__form { padding: 28px 16px 40px; }
+      .login__below { justify-content: center; }
     }
   </style>
 </head>
@@ -71,7 +135,7 @@
   <aside class="login__art" aria-hidden="true">
     <div class="login__brand">
       {% include 'partials/wordmark.html' %}
-      <small>Venue admin · POS</small>
+      <small>{{ t('lg_venue_admin') }}</small>
     </div>
     <svg class="court" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid meet">
       <rect class="glass" x="4" y="4" width="192" height="92"/>
@@ -81,51 +145,86 @@
       <line class="ln" x1="160" y1="10" x2="160" y2="90"/>
       <line class="ln" x1="40" y1="50" x2="160" y2="50"/>
     </svg>
-    <p class="login__quote">The quiet work behind every good match.<span>Duhok · Kurdistan</span></p>
+    <p class="login__quote">{{ t('lg_quote') }}<span>{{ t('lg_place') }}</span></p>
   </aside>
 
   <main class="login__form">
     <div class="login__form-inner alp-fade">
-      <span class="alp-eyebrow">Staff access</span>
-      <h1>Welcome back.</h1>
-      <p class="lead">Sign in to manage bookings, courts and the point of sale.</p>
-
-      {% with messages = get_flashed_messages(with_categories=True) %}
-        {% for category, message in messages %}
-          {% if category == 'danger' %}<div class="login__error" role="alert">{{ message }}</div>
-          {% else %}<span data-alp-flash="{{ category }}" hidden>{{ message }}</span>{% endif %}
-        {% endfor %}
-      {% endwith %}
-
-      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="alp-field">
-          <input id="username" name="username" type="text" placeholder=" " autocomplete="username"
-                 autocapitalize="none" spellcheck="false" required value="{{ username or '' }}" autofocus>
-          <label for="username">Username</label>
+      <div class="login__card">
+        <div class="login__head">
+          <span class="login__badge" aria-hidden="true"><i class="icon-lock"></i></span>
+          <div>
+            <span class="alp-eyebrow">{{ t('lg_staff_access') }}</span>
+            <span class="login__status"><i aria-hidden="true"></i>{{ site_name }} · {{ t('lg_subtitle') }}</span>
+          </div>
         </div>
-        <div class="alp-field">
-          <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required>
-          <label for="password">Password</label>
-          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"
-                  onclick="var i=document.getElementById('password'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.firstElementChild.className=s?'icon-eye-off':'icon-eye';">
-            <i class="icon-eye"></i>
-          </button>
-        </div>
-        <div class="login__row">
-          <label><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
-        </div>
-        <button class="alp-btn alp-btn--block alp-btn--lg" type="submit">Sign in <span aria-hidden="true">→</span></button>
-      </form>
+        <h1>{{ t('lg_welcome') }}</h1>
+        <p class="lead">{{ t('lg_lead') }}</p>
 
-      <nav class="login__langs" aria-label="Language">
-        {% for code in languages %}
-          <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_full_names[code] }}</a>
-        {% endfor %}
-      </nav>
-      <p class="login__foot"><a href="https://coda-agency.net" target="_blank" rel="noopener">Developed by Coda Agency</a></p>
+        {% with messages = get_flashed_messages(with_categories=True) %}
+          {% for category, message in messages %}
+            {% if category == 'danger' %}<div class="login__error" role="alert"><i class="icon-triangle-alert" aria-hidden="true"></i><span>{{ message }}</span></div>
+            {% else %}<span data-alp-flash="{{ category }}" hidden>{{ message }}</span>{% endif %}
+          {% endfor %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate id="loginForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="lg-field">
+            <label for="username">{{ t('lg_username') }}</label>
+            <div class="lg-box">
+              <i class="icon-user-round" aria-hidden="true"></i>
+              <input id="username" name="username" type="text" placeholder="{{ t('lg_username_ph') }}" autocomplete="username"
+                     autocapitalize="none" spellcheck="false" required value="{{ username or '' }}" {{ '' if username else 'autofocus' }}>
+            </div>
+          </div>
+          <div class="lg-field">
+            <label for="password">{{ t('lg_password') }}</label>
+            <div class="lg-box">
+              <i class="icon-lock" aria-hidden="true"></i>
+              <input id="password" name="password" type="password" placeholder="{{ t('lg_password_ph') }}" autocomplete="current-password" required
+                     aria-describedby="capsNote" {{ 'autofocus' if username else '' }}>
+              <button type="button" class="pw-toggle" aria-label="{{ t('lg_show_pw') }}" aria-pressed="false" data-show="{{ t('lg_show_pw') }}" data-hide="{{ t('lg_hide_pw') }}"
+                      onclick="var i=document.getElementById('password'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?this.dataset.hide:this.dataset.show);this.firstElementChild.className=s?'icon-eye-off':'icon-eye';">
+                <i class="icon-eye"></i>
+              </button>
+            </div>
+            <div class="lg-caps" id="capsNote" aria-live="polite"><i class="icon-triangle-alert" aria-hidden="true"></i><span>{{ t('lg_caps') }}</span></div>
+          </div>
+          <div class="login__row">
+            <label><input type="checkbox" name="remember" value="1"> {{ t('lg_keep') }}</label>
+            <span class="login__help">{{ t('lg_forgot') }}</span>
+          </div>
+          <button class="login__submit" type="submit"><span class="label">{{ t('lg_sign_in') }}</span><span class="arrow" aria-hidden="true"><i class="icon-arrow-right"></i></span></button>
+        </form>
+      </div>
+
+      <div class="login__below">
+        <nav class="login__langs" aria-label="Language">
+          {% for code in languages %}
+            <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_full_names[code] }}</a>
+          {% endfor %}
+        </nav>
+        <p class="login__foot"><a href="https://coda-agency.net" target="_blank" rel="noopener">Developed by Coda Agency</a></p>
+      </div>
     </div>
   </main>
+<script>
+(function () {
+  var pw = document.getElementById('password'), note = document.getElementById('capsNote'), form = document.getElementById('loginForm');
+  function caps(e) { if (e.getModifierState) note.classList.toggle('is-on', e.getModifierState('CapsLock')); }
+  pw.addEventListener('keydown', caps); pw.addEventListener('keyup', caps);
+  pw.addEventListener('blur', function () { note.classList.remove('is-on'); });
+  form.addEventListener('submit', function () {
+    var b = form.querySelector('.login__submit');
+    b.setAttribute('aria-busy', 'true'); b.querySelector('.label').textContent = {{ t('lg_signing_in')|tojson }};
+  });
+  // Coming back with the browser's back button must not leave the button spinning
+  window.addEventListener('pageshow', function () {
+    var b = form.querySelector('.login__submit'); b.removeAttribute('aria-busy'); b.querySelector('.label').textContent = {{ t('lg_sign_in')|tojson }};
+  });
+})();
+</script>
 </div>
 </body>
 </html>

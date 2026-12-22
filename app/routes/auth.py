@@ -20,6 +20,13 @@ def _safe_next(target):
     return target
 
 
+def _msg(key):
+    """A sign-in message in the visitor's language."""
+    from flask import session
+    from app.translations import get_translation
+    return get_translation(key, session.get('lang', 'en'))
+
+
 def _home_for(user):
     endpoint = first_allowed_endpoint(user)
     return url_for(endpoint) if endpoint else None
@@ -42,18 +49,18 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
             if not user.is_active:
-                flash('This account is disabled. Contact the venue manager.', 'danger')
+                flash(_msg('lg_disabled'), 'danger')
                 return render_template('auth/login.html', username=username), 403
 
             home = _home_for(user)
             if not home:
-                flash('Your account has no permissions yet. Ask the super admin to grant access.', 'danger')
+                flash(_msg('lg_no_perms'), 'danger')
                 return render_template('auth/login.html', username=username), 403
 
             login_user(user, remember=remember)
             return redirect(_safe_next(request.args.get('next')) or home)
 
-        flash('Incorrect username or password.', 'danger')
+        flash(_msg('lg_bad_login'), 'danger')
         return render_template('auth/login.html', username=username), 401
 
     return render_template('auth/login.html')
