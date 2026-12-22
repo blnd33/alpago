@@ -881,3 +881,39 @@ a.wk-c:hover, a.wk-c:focus-visible { transform: scale(1.06); background: var(--w
 /* "Developed by Coda Agency" in the footer links to the agency's website */
 .ws-foot__credit { color: inherit; text-decoration: none; }
 .ws-foot__credit:hover, .ws-foot__credit:focus-visible { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+
+/* My bookings (/booking/mine) */
+.mb-wrap { max-width: 760px; }
+.mb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--alp-sand); border-radius: var(--alp-radius); background: var(--alp-white); overflow: hidden; margin-bottom: 40px; }
+.mb-stats > div { padding: 18px 16px; display: grid; gap: 6px; border-inline-end: 1px solid var(--alp-sand); min-width: 0; }
+.mb-stats > div:last-child { border-inline-end: 0; }
+.mb-stats strong { font: 300 clamp(22px, 3vw, 30px)/1.1 var(--alp-font-display); color: var(--ws-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-stats span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe-text); }
+[dir="rtl"] .mb-stats span { letter-spacing: 0; font-size: 13px; }
+@media (max-width: 600px) { .mb-stats { grid-template-columns: 1fr 1fr; } .mb-stats > div:nth-child(2) { border-inline-end: 0; } .mb-stats > div:nth-child(-n+2) { border-bottom: 1px solid var(--alp-sand); } }
+.mb-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.mb-head h2, .mb-h { margin: 0; }
+.mb-h { margin: 40px 0 16px; }
+.mb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mb-card { position: relative; border: 1px solid var(--alp-sand); border-radius: var(--alp-radius); background: var(--alp-white); transition: border-color .2s, box-shadow .2s; }
+.mb-card:hover { border-color: var(--ws-dark); }
+.mb-card--next { border-inline-start: 4px solid var(--ws-primary); box-shadow: 0 14px 30px -22px rgba(58, 46, 37, .6); }
+.mb-card__link { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 16px 18px; color: inherit; text-decoration: none; }
+.mb-card__day { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 500; color: var(--ws-dark); }
+.mb-card__court { grid-column: 1; color: var(--alp-taupe-text); font-size: 14px; }
+.mb-status { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+  background: var(--alp-ivory); color: var(--alp-taupe-text); border: 1px solid var(--alp-sand); }
+.mb-status--confirmed { background: #EEF4EA; color: #3F6B35; border-color: #CFE0C7; }
+.mb-status--completed { background: var(--alp-ivory); color: var(--ws-dark); }
+.mb-status--pending, .mb-status--pending_cancel { background: #FBF3E4; color: #8A5A12; border-color: #EFD9AE; }
+.mb-status--cancelled, .mb-status--rejected { background: #F7ECE9; color: #8E3B2E; border-color: #E8CFC9; }
+.mb-card__open { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ws-primary); }
+[dir="rtl"] .mb-card__open { letter-spacing: 0; font-size: 13px; }
+.mb-again { position: absolute; inset-inline-end: 18px; bottom: 14px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ws-primary); text-decoration: none; }
+.mb-again:hover { text-decoration: underline; }
+[dir="rtl"] .mb-again { letter-spacing: 0; font-size: 13px; }
+.mb-empty { color: var(--alp-taupe-text); padding: 18px; border: 1px dashed var(--alp-sand); border-radius: var(--alp-radius); margin: 0; }
+.mb-forget { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--alp-sand); font-size: 14px; color: var(--alp-taupe-text); }
+.mb-forget button { background: none; border: 0; padding: 0; cursor: pointer; }
+.mb-ask { max-width: 620px; }
+.mb-card__open .ws-arr { display: inline-block; }

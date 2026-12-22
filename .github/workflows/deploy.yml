@@ -69,6 +69,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_backups.py
+      - name: Guests see all their bookings
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_guest_history.py
 
   deploy:
     needs: test

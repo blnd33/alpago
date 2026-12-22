@@ -136,6 +136,7 @@
         <h3>{{ t('ws_foot_play') }}</h3>
         <ul>
           <li><a href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a></li>
+          {% if x_flag('x_guest_history_on') %}<li><a href="{{ url_for('booking.my_bookings') }}">{{ t('ws_mine_title') }}</a></li>{% endif %}
           {% if module_on('training') %}<li><a href="{{ url_for('public.coach_lessons') }}">{{ t('ws_book_lesson') }}</a></li>{% endif %}
           {% if module_on('tournaments') %}<li><a href="{{ url_for('public.tournaments') }}">{{ t('ws_nav_tournaments') }}</a></li>{% endif %}
           {% if module_on('store') %}<li><a href="{{ url_for('store.products') }}">{{ t('ws_nav_store') }}</a></li>{% endif %}

@@ -11,7 +11,8 @@
     <h1 class="ws-display ws-h1">{{ t('ws_booking_title') }}</h1>
     <p class="ws-lead">{{ t('ws_booking_lead') }}</p>
     {% if week_on and stadiums %}<p style="margin-top: 14px"><a class="ws-link" href="{{ url_for('booking.week') }}">{{ t('ws_week_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
-    {% if manage_on %}<p style="margin-top: 10px"><a class="ws-link" href="{{ url_for('booking.find_booking') }}">{{ t('ws_find_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
+    {% if mine_on %}<p style="margin-top: 10px"><a class="ws-link" href="{{ url_for('booking.my_bookings') }}">{{ t('ws_mine_link_named').replace('{name}', (me.name or '').split(' ')[0]) if me and me.name else t('ws_mine_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>
+    {% elif manage_on %}<p style="margin-top: 10px"><a class="ws-link" href="{{ url_for('booking.find_booking') }}">{{ t('ws_find_link') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
     {% if happy %}<div class="ws-live ws-live--page">{% include 'partials/happy_hour.html' %}</div>{% endif %}
   </header>
 
@@ -79,12 +80,12 @@
           <div class="bk-fields">
             <div class="bk-field">
               <label for="bkName">{{ t('ws_your_name') }}</label>
-              <input id="bkName" name="customer_name" autocomplete="name" maxlength="100" required>
+              <input id="bkName" name="customer_name" autocomplete="name" maxlength="100" required value="{{ me.name if me else '' }}">
               <div class="bk-err" id="bkNameErr" hidden>{{ t('ws_err_name') }}</div>
             </div>
             <div class="bk-field">
               <label for="bkPhone">{{ t('ws_phone') }}</label>
-              <input id="bkPhone" name="customer_phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required>
+              <input id="bkPhone" name="customer_phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required value="{{ me.phone if me else '' }}">
               <div class="bk-err" id="bkPhoneErr" hidden>{{ t('ws_err_phone') }}</div>
             </div>
             <div class="bk-field is-wide">

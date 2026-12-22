@@ -135,7 +135,16 @@ def booking_page():
                            card_pay=bool(settings and settings.module_on('members') and settings.member_online_booking),
                            gift_pay=site_extras.flag('x_gifts_on'),
                            week_on=site_extras.flag('x_week_on'),
-                           manage_on=site_extras.flag('x_guest_manage_on'))
+                           manage_on=site_extras.flag('x_guest_manage_on'),
+                           me=_guest_prefill(), mine_on=site_extras.flag('x_guest_history_on'))
+
+
+def _guest_prefill():
+    from app.services import guest_history
+    try:
+        return guest_history.prefill()
+    except Exception:
+        return {}
 
 
 @booking_bp.route('/week')
@@ -681,6 +690,63 @@ def next_week_slot(booking, settings):
     return None
 
 
+# ─── My bookings: the guest's own history, remembered on this browser ─────────
+
+@booking_bp.after_request
+def _remember_guest(resp):
+    """Remember the guest once they have shown they own a booking: they just booked on this browser,
+    or opened one of their private booking links."""
+    try:
+        from app.services import guest_history
+        if not guest_history.on() or resp.status_code not in (200, 201):
+            return resp
+        b = None
+        if request.endpoint == 'booking.create_booking' and resp.is_json:
+            bid = (resp.get_json(silent=True) or {}).get('booking_id')
+            b = Booking.query.get(bid) if bid else None
+        elif request.endpoint == 'booking.confirmation':
+            b = Booking.query.get(request.view_args.get('booking_id'))
+        if b and b.customer_phone:
+            current = guest_history.current()
+            if not current or current['phone'] != guest_history.phone_key(b.customer_phone):
+                guest_history.remember(resp, b.customer_phone, b.customer_name)
+    except Exception as exc:
+        print('Remember guest error:', exc)
+    return resp
+
+
+@booking_bp.route('/mine', methods=['GET', 'POST'])
+@rate_limit(limit=60, per_seconds=600, scope='booking_mine')
+def my_bookings():
+    """Every booking made with the remembered phone. Not remembered yet: a booking code and the last
+    4 digits of its phone prove it is theirs, and this browser remembers them from then on."""
+    from flask import make_response, redirect
+    from app.services import booking_changes as bc
+    from app.services import guest_history
+    if not guest_history.on():
+        abort(404)
+    error = False
+    if request.method == 'POST':
+        b = bc.find_by_code_phone(request.form.get('code'), request.form.get('phone'))
+        if b:
+            return _private(guest_history.remember(redirect(url_for('booking.my_bookings')), b.customer_phone, b.customer_name))
+        error = True
+    me = guest_history.current()
+    data = guest_history.history(me['phone']) if me else None
+    if data is not None and not data['upcoming'] and not data['past']:
+        data = None   # remembered, but every booking has since been removed: ask again
+    html = render_template('booking/mine.html', data=data, error=error,
+                           code=(request.form.get('code') or '')[:16], manage_on=bc.site_extras.flag('x_guest_manage_on'))
+    return _private(make_response(html))
+
+
+@booking_bp.route('/mine/forget', methods=['POST'])
+def my_bookings_forget():
+    from flask import redirect
+    from app.services import guest_history
+    return _private(guest_history.forget(redirect(url_for('booking.my_bookings', forgot=1))))
+
+
 # ─── Customer Push Notification Routes ────────────────────────────────────────
 
 @booking_bp.route('/push/vapid-key')
@@ -832,6 +898,8 @@ def find_booking():
         if b:
             return redirect(url_for('booking.confirmation', booking_id=b.id, code=b.booking_code) + '#manage')
         error = True
-    resp = render_template('booking/find.html', error=error, code=(request.form.get('code') or '')[:16])
+    from app.services import site_extras as _sx
+    resp = render_template('booking/find.html', error=error, code=(request.form.get('code') or '')[:16],
+                           mine_on=_sx.flag('x_guest_history_on'))
     from flask import make_response
     return _private(make_response(resp))

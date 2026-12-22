@@ -38,6 +38,7 @@
         <div class="ws-actions" style="justify-content: center">
           {% if wa_number %}<a class="ws-btn" href="https://wa.me/{{ wa_number }}?text={{ (t('ws_conf_wa_text') ~ ' ' ~ b.code)|urlencode }}" target="_blank" rel="noopener">{{ t('ws_message_whatsapp') }}</a>{% endif %}
           <a class="ws-link" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_another') }} <span class="ws-arr" aria-hidden="true">→</span></a>
+          {% if x_flag('x_guest_history_on') %}<a class="ws-link" href="{{ url_for('booking.my_bookings') }}">{{ t('ws_mine_all') }} <span class="ws-arr" aria-hidden="true">→</span></a>{% endif %}
         </div>
         {% if again %}
         {#- Rebook in one tap: same name and phone, same hour next week; it goes through the normal booking API. -#}

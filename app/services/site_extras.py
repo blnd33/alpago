@@ -33,6 +33,7 @@ FLAGS = {
     'x_week_on': ('Week calendar: every free hour of the week in one grid (/booking/week)', '1'),
     'x_gifts_on': ('Gift cards (bought on the website, paid at the club)', '1'),
     'x_guest_manage_on': ('Guests can cancel or move their own booking from the booking page', '1'),
+    'x_guest_history_on': ('“My bookings”: guests see all their bookings, remembered on their phone after they book', '1'),
 }
 # Option key -> (label, default, min, max)
 NUMBERS = {

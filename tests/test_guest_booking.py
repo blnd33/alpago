@@ -128,8 +128,9 @@ with app.app_context():
     check('id="manage"' in page and 'Cancel this booking' in page, 'a confirmed booking 3 days ahead can be cancelled')
     check('Move to another time' in page, 'and moved')
     check('24 hours before' in page, 'the page says until when')
-    check('Booked already? Cancel or move your booking' in guest.get('/booking/').get_data(as_text=True),
-          'the booking page links to "find your booking"')
+    _page = guest.get('/booking/').get_data(as_text=True)
+    check('/booking/mine' in _page and ('See your bookings' in _page),
+          'the booking page links to the guest\'s bookings (where a code opens them)')
 
     print('\n== only the booking code opens it ==')
     r = guest.post(f'/booking/manage/{b.id}/cancel', data={'code': 'ALP-WRONG1'})

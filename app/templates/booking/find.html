@@ -23,6 +23,7 @@
         </div>
         {% if error %}<p class="bk-err" id="fErr" role="alert">{{ t('ws_find_err') }}</p>{% endif %}
         <button class="ws-btn" type="submit" style="margin-top: 18px">{{ t('ws_find_btn') }}</button>
+        {% if mine_on %}<p style="margin-top: 18px"><a class="ws-link" href="{{ url_for('booking.my_bookings') }}">{{ t('ws_mine_all') }} <span class="ws-arr" aria-hidden="true">→</span></a></p>{% endif %}
       </form>
     </div>
   </section>

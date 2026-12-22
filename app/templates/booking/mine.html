@@ -1,0 +1,94 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ t('ws_mine_title') }}{% endblock %}
+{% block extra_css %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% macro when(b) -%}
+  {% set end_hour = (b.start_time.hour + (b.duration_hours or 1)) % 24 %}
+  <span>{{ t('weekday_' ~ b.date.weekday()) }} {{ b.date.day }}/{{ b.date.month }}/{{ b.date.year }}</span>
+  <span class="ws-num" dir="ltr">{{ b.start_time|clock }} – {{ end_hour|hour }}</span>
+{%- endmacro %}
+
+{% block page %}
+<main id="main">
+  <header class="ws-pagehead">
+    <span class="ws-label">{{ t('ws_mine_label') }}</span>
+    <h1 class="ws-display ws-h2">{% if data and data.name %}{{ t('ws_mine_hi').replace('{name}', data.name.split(' ')[0]) }}{% else %}{{ t('ws_mine_title') }}{% endif %}</h1>
+    <p class="ws-lead">{{ t('ws_mine_intro' if data else 'ws_mine_ask') }}</p>
+  </header>
+
+  <section class="ws-section" style="padding-top: clamp(8px, 2vw, 24px)">
+    <div class="ws-wrap mb-wrap">
+    {% if data %}
+      <div class="mb-stats">
+        <div><strong class="ws-num">{{ data.games }}</strong><span>{{ t('ws_mine_games') }}</span></div>
+        <div><strong class="ws-num">{{ data.hours }}</strong><span>{{ t('ws_mine_hours') }}</span></div>
+        <div><strong>{{ data.favourite or '—' }}</strong><span>{{ t('ws_mine_fav') }}</span></div>
+        <div><strong class="ws-num">{% if data.since %}{{ data.since.month }}/{{ data.since.year }}{% else %}—{% endif %}</strong><span>{{ t('ws_mine_since') }}</span></div>
+      </div>
+
+      <div class="mb-head">
+        <h2 class="ws-h3">{{ t('ws_mine_upcoming') }}</h2>
+        <a class="ws-btn" href="{{ url_for('booking.booking_page') }}">{{ t('ws_book_court') }}</a>
+      </div>
+      {% if data.upcoming %}
+      <ul class="mb-list">
+        {% for b in data.upcoming %}
+        <li class="mb-card mb-card--next">
+          <a class="mb-card__link" href="{{ url_for('booking.confirmation', booking_id=b.id, code=b.booking_code) }}">
+            <span class="mb-card__day">{{ when(b) }}</span>
+            <span class="mb-card__court">{{ b.stadium.name if b.stadium else '' }} · <span class="ws-num">{{ b.final_price|iqd }}</span></span>
+            <span class="mb-status mb-status--{{ b.status }}">{{ t('ws_status_' ~ b.status) }}</span>
+            <span class="mb-card__open">{{ t('ws_mine_open' if not manage_on else 'ws_mine_manage') }} <span class="ws-arr" aria-hidden="true">→</span></span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="mb-empty">{{ t('ws_mine_none_upcoming') }}</p>
+      {% endif %}
+
+      {% if data.past %}
+      <h2 class="ws-h3 mb-h">{{ t('ws_mine_past') }}</h2>
+      <ul class="mb-list">
+        {% for b in data.past %}
+        <li class="mb-card">
+          <a class="mb-card__link" href="{{ url_for('booking.confirmation', booking_id=b.id, code=b.booking_code) }}">
+            <span class="mb-card__day">{{ when(b) }}</span>
+            <span class="mb-card__court">{{ b.stadium.name if b.stadium else '' }}</span>
+            <span class="mb-status mb-status--{{ b.status }}">{{ t('ws_status_' ~ b.status) }}</span>
+          </a>
+          {% if b.status in ('completed', 'confirmed') and b.stadium_id %}
+          <a class="mb-again" href="{{ url_for('booking.booking_page', court=b.stadium_id, hour=b.start_time.hour) }}">{{ t('ws_mine_again') }}</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if data.more_past %}<p class="mb-empty">{{ t('ws_mine_more').replace('{n}', data.more_past|string) }}</p>{% endif %}
+      {% endif %}
+
+      <form class="mb-forget" method="post" action="{{ url_for('booking.my_bookings_forget') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span>{{ t('ws_mine_device').replace('{phone}', data.phone) }}</span>
+        <button type="submit" class="ws-link">{{ t('ws_mine_forget') }}</button>
+      </form>
+    {% else %}
+      {% if request.args.get('forgot') %}<p class="ws-manage__msg" role="status" style="margin-bottom: 20px">{{ t('ws_mine_forgotten') }}</p>{% endif %}
+      <form method="post" autocomplete="off" class="mb-ask">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="bk-fields">
+          <div class="bk-field"><label for="mCode">{{ t('ws_find_code') }}</label>
+            <input id="mCode" name="code" dir="ltr" autocapitalize="characters" placeholder="ALP-XXXXXX" required maxlength="16" value="{{ code }}"
+                   {% if error %}aria-invalid="true" aria-describedby="mErr"{% endif %}></div>
+          <div class="bk-field"><label for="mPhone">{{ t('ws_find_phone') }}</label>
+            <input id="mPhone" name="phone" dir="ltr" inputmode="numeric" pattern="[0-9 ]*" placeholder="1234" required maxlength="20"
+                   {% if error %}aria-invalid="true" aria-describedby="mErr"{% endif %}></div>
+        </div>
+        {% if error %}<p class="bk-err" id="mErr" role="alert">{{ t('ws_find_err') }}</p>{% endif %}
+        <button class="ws-btn" type="submit" style="margin-top: 18px">{{ t('ws_mine_show') }}</button>
+        <p class="bk-fine" style="margin-top: 18px">{{ t('ws_mine_ask_fine') }}</p>
+      </form>
+    {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}
