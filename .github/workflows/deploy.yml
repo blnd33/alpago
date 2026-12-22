@@ -65,6 +65,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_guest_booking.py
+      - name: Automatic backups
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_backups.py
 
   deploy:
     needs: test

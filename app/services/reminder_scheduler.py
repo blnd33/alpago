@@ -151,6 +151,17 @@ def start_scheduler(app):
         misfire_grace_time=1800,
         coalesce=True,
     )
+    from app.services.backup_service import run_nightly
+    scheduler.add_job(
+        func=run_nightly,
+        args=[app],
+        trigger='cron',
+        minute=47,                    # hourly; one database backup a venue day from 04:00, photos weekly
+        id='nightly_backup',
+        replace_existing=True,
+        misfire_grace_time=1800,
+        coalesce=True,
+    )
     scheduler.start()
     return scheduler
 

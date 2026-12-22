@@ -1,0 +1,96 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('nav_backups') }}{% endblock %}
+
+{% block content %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('nav_system') }}</span>
+    <h1>{{ t('nav_backups') }}</h1>
+    <p>{{ t('bk_intro') }}</p>
+  </div>
+  {% if st.supported %}
+  <form method="post" action="{{ url_for('admin.backups_run') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit"><i class="icon-refresh-cw"></i> {{ t('bk_run') }}</button>
+  </form>
+  {% endif %}
+</header>
+
+{% if not st.supported %}
+<div class="alert alert-warning">{{ t('bk_not_sqlite') }}</div>
+{% endif %}
+
+<div class="row g-3 my-3">
+  <div class="col-md-6">
+    <div class="card card-body h-100">
+      <span class="alp-label">{{ t('bk_last') }}</span>
+      {% if st.last %}
+        <strong class="fs-5">{{ st.last.when.strftime('%d %b %Y, %H:%M') }}</strong>
+        <span class="small alp-muted">{{ t('bk_hours_ago').replace('{h}', (st.age_hours|round(0)|int)|string) }} · {{ t('bk_kind_' ~ st.last.kind) }} · {{ [1, (st.last.size / 1024)|round(0)|int]|max }} KB</span>
+      {% else %}
+        <strong class="fs-6">{{ t('bk_none') }}</strong>
+      {% endif %}
+      {% if st.supported and st.stale %}<div class="alert alert-danger mt-3 mb-0 py-2">{{ t('bk_stale') }}</div>{% endif %}
+      {% if st.error %}<div class="alert alert-danger mt-3 mb-0 py-2"><strong>{{ t('bk_failed') }}</strong> ({{ st.error_at }}): {{ st.error }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card card-body h-100">
+      <span class="alp-label">{{ t('bk_offsite') }}</span>
+      <p class="small mb-2">{{ t('bk_offsite_why') }}</p>
+      {% if st.email_days <= 0 %}<p class="small mb-2 text-warning-emphasis">{{ t('bk_email_off') }}</p>
+      {% elif not st.smtp %}<p class="small mb-2 text-warning-emphasis">{{ t('bk_email_no_smtp') }}</p>
+      {% elif not st.email_to %}<p class="small mb-2 text-warning-emphasis">{{ t('bk_email_no_to') }}</p>
+      {% else %}<p class="small mb-2">{{ t('bk_email_every').replace('{n}', st.email_days|string).replace('{to}', st.email_to|join(', ')) }}</p>{% endif %}
+      {% if st.emailed_at %}<p class="small alp-muted mb-2">{{ t('bk_email_last') }}: {{ st.emailed_at }}</p>{% endif %}
+      {% if st.email_error %}<p class="small text-danger mb-2">{{ st.email_error }}</p>{% endif %}
+      {% if st.smtp and st.email_to and st.last %}
+      <form method="post" action="{{ url_for('admin.backups_email') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{{ t('bk_email_now') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="table-card">
+  <h5 class="mb-2">{{ t('bk_files') }}</h5>
+  <p class="small alp-muted">{{ t('bk_download_warn') }} <span class="alp-num" dir="ltr">{{ st.folder }}</span></p>
+  {% if st.files %}
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>{{ t('date') }}</th><th></th><th>{{ t('bk_size') }}</th><th></th></tr></thead>
+      <tbody>
+      {% for f in st.files %}
+        <tr>
+          <td class="alp-num">{{ f.when.strftime('%d %b %Y, %H:%M') }}</td>
+          <td>{{ t('bk_what_' ~ f.what) }} · <span class="alp-muted">{{ t('bk_kind_' ~ f.kind) }}</span><br><small class="alp-muted" dir="ltr">{{ f.name }}</small></td>
+          <td class="alp-num">{{ [1, (f.size / 1024)|round(0)|int]|max }} KB</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.backups_download', name=f.name) }}" aria-label="{{ t('download') }} {{ f.name }}"><i class="icon-download"></i> {{ t('download') }}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mb-0">{{ t('bk_none') }}</p>
+  {% endif %}
+</div>
+
+{% if st.supported %}
+{% set dbs = st.files|selectattr('what', 'equalto', 'db')|list %}
+{% set example = dbs[0].name if dbs else 'alpago-db-YYYY-MM-DD-HHMM-daily.db.gz' %}
+<details class="card mt-4">
+  <summary class="card-body py-2 fw-semibold">{{ t('bk_restore_title') }}</summary>
+  <div class="card-body pt-0">
+    <p class="small">{{ t('bk_restore_intro') }}</p>
+<pre class="small p-3 bg-light border" dir="ltr" style="white-space: pre-wrap">systemctl stop alpago
+cp {{ st.db_path }} /root/alpago-before-restore-$(date +%F-%H%M).db
+gunzip -c {{ st.folder }}/{{ example }} > {{ st.db_path }}
+chown deployer:deployer {{ st.db_path }}
+systemctl start alpago</pre>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

@@ -3,6 +3,8 @@ import os
 import secrets
 from datetime import datetime
 
+import click
+
 from flask import Flask, session, request, abort, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
@@ -226,6 +228,18 @@ def create_app(config_name=None):
         """Create default settings, super admin and demo courts (idempotent)."""
         from seed import run_seed
         run_seed()
+
+    @app.cli.command('backup')
+    @click.option('--kind', default='manual', type=click.Choice(['manual', 'deploy', 'daily']))
+    @click.option('--files/--no-files', default=False, help='Also archive the uploaded photos.')
+    def backup_command(kind, files):
+        """Copy the database (and photos) into instance/backups now. Used by deploy.sh before migrating."""
+        from app.services import backup_service
+        try:
+            entry = backup_service.run(kind, with_files=files)
+        except backup_service.BackupError as exc:
+            raise click.ClickException(str(exc))
+        print(f'Backup made: {entry["path"]} ({max(1, entry["size"] // 1024)} KB)')
 
     @app.cli.command('wallet-tap-keys')
     def wallet_tap_keys_command():

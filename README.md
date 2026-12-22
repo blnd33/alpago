@@ -218,8 +218,21 @@ It needs three repository secrets:
 - `VPS_USER` (`deployer`)
 - `VPS_SSH_KEY` (a private key whose public half is in `~deployer/.ssh/authorized_keys`)
 
-**Backups.** Copy `instance/alpago.db` (and `app/static/uploads/`) off the server daily.
-For example, from cron: `sqlite3 /srv/alpago/instance/alpago.db ".backup '/var/backups/alpago-$(date +\%F).db'"`.
+**Backups** (Admin → Backups, super admin only).
+- Every night from 04:00 the app copies the database with SQLite's backup API, checks it and keeps it gzipped in `instance/backups/` (or `BACKUP_DIR`): the last 14 nights plus one copy a month for 6 months. Photos are archived once a week (last 4 kept).
+- `deploy.sh` makes a copy before every migration (`flask --app wsgi backup --kind deploy`). Set `SKIP_DEPLOY_BACKUP=1` to skip it.
+- A copy on the same disk does not survive a disk failure: every 7 days (Website → Extras) the latest copy is emailed to the monthly report addresses, if `SMTP_*` is set. Any copy can also be downloaded from the Backups page.
+- A failed backup shows on the Backups page and the dashboard, and admins get a notification.
+
+To restore, as root on the server (the Backups page shows these lines with the right paths):
+
+```bash
+systemctl stop alpago
+cp /srv/alpago/instance/alpago.db /root/alpago-before-restore-$(date +%F-%H%M).db
+gunzip -c /srv/alpago/instance/backups/alpago-db-YYYY-MM-DD-HHMM-daily.db.gz > /srv/alpago/instance/alpago.db
+chown deployer:deployer /srv/alpago/instance/alpago.db
+systemctl start alpago
+```
 
 ---
 

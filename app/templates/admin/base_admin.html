@@ -138,6 +138,7 @@
             {{ nav('admin.manage_settings', 'settings', t('settings')) }}
             {{ nav('admin.website', 'layout-dashboard', t('nav_website'), active_when='admin.website') }}
             {% endif %}
+            {% if u.is_super_admin %}{{ nav('admin.backups', 'archive', t('nav_backups')) }}{% endif %}
             {{ nav('main.index', 'globe', t('view_site'), ext=True) }}
         </div>
     </nav>

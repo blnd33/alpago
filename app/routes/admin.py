@@ -343,7 +343,17 @@ def dashboard():
         from app.services.stock_alerts import low_stock_products
         low_stock = low_stock_products()
 
-    return render_template('admin/dashboard.html', timeline=timeline, low_stock=low_stock,
+    backup_warning = None
+    if current_user.is_super_admin:   # only the super admin can act on it (Admin > Backups)
+        try:
+            from app.services import backup_service
+            if backup_service.database_path():
+                st = backup_service.status()
+                backup_warning = st['error'] or ('stale' if st['stale'] else None)
+        except Exception as exc:
+            print('Backup status error:', exc)
+
+    return render_template('admin/dashboard.html', timeline=timeline, low_stock=low_stock, backup_warning=backup_warning,
         total_bookings=total_bookings, total_revenue=total_revenue,
         today_revenue=today_revenue, today_bookings=today_bookings,
         pending_bookings=pending_bookings, total_products=total_products,
@@ -2778,3 +2788,4 @@ from app.routes import admin_lessons  # noqa: E402,F401
 from app.routes import admin_report  # noqa: E402,F401
 from app.routes import admin_owner  # noqa: E402,F401
 from app.routes import admin_site  # noqa: E402,F401
+from app.routes import admin_backups  # noqa: E402,F401

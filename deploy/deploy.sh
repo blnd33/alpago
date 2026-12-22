@@ -17,8 +17,15 @@ if [ ! -d .venv ]; then python3 -m venv .venv; fi
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
 
-echo "==> Database migrations"
 export FLASK_ENV_NAME=production
+
+echo "==> Backup before migrating (instance/backups)"
+if [ "${SKIP_DEPLOY_BACKUP:-0}" != "1" ]; then
+  .venv/bin/flask --app wsgi backup --kind deploy || {
+    echo "!! Backup failed, so the database was not changed. Fix it, or run with SKIP_DEPLOY_BACKUP=1."; exit 1; }
+fi
+
+echo "==> Database migrations"
 .venv/bin/flask --app wsgi db upgrade
 .venv/bin/flask --app wsgi seed
 
