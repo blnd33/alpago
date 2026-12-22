@@ -877,3 +877,7 @@ a.wk-c:hover, a.wk-c:focus-visible { transform: scale(1.06); background: var(--w
 .lc-coach, .cs-item, .tb-match { border-radius: var(--alp-radius); }
 .cs-week div { border-radius: var(--alp-radius-sm); }
 .lc-chip { border-radius: var(--alp-radius-pill); }
+
+/* "Developed by Coda Agency" in the footer links to the agency's website */
+.ws-foot__credit { color: inherit; text-decoration: none; }
+.ws-foot__credit:hover, .ws-foot__credit:focus-visible { color: inherit; text-decoration: underline; text-underline-offset: 4px; }

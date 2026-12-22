@@ -170,7 +170,7 @@
       <nav class="ws-langs" aria-label="{{ t('ws_language') }}">
         {% for code in languages %}<a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_names[code] }}</a>{% endfor %}
       </nav>
-      <span>{{ t('ws_foot_credit') }}</span>
+      <a class="ws-foot__credit" href="https://coda-agency.net" target="_blank" rel="noopener">{{ t('ws_foot_credit') }}</a>
     </div>
   </footer>
 

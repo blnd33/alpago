@@ -53,6 +53,8 @@
     .login__langs a { color: var(--alp-taupe-text); text-decoration: none; }
     .login__langs a[aria-current] { color: var(--alp-espresso); border-bottom: 1px solid var(--alp-kummel); }
     .login__foot { margin-top: 24px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--alp-taupe); }
+    .login__foot a { color: inherit; text-decoration: none; }
+    .login__foot a:hover { color: var(--alp-espresso); text-decoration: underline; }
     .login__error { margin: -16px 0 28px; padding: 12px 14px; border-inline-start: 2px solid var(--alp-danger); background: var(--alp-danger-tint); color: var(--alp-danger-ink); font-size: 14px; }
 
     @media (max-width: 899.98px) {
@@ -121,7 +123,7 @@
           <a href="{{ url_for('main.set_language', lang=code) }}" lang="{{ code }}" {% if code == current_lang %}aria-current="true"{% endif %}>{{ language_full_names[code] }}</a>
         {% endfor %}
       </nav>
-      <p class="login__foot">Developed by Coda Agency</p>
+      <p class="login__foot"><a href="https://coda-agency.net" target="_blank" rel="noopener">Developed by Coda Agency</a></p>
     </div>
   </main>
 </div>
