@@ -308,3 +308,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .ws-admin-text, .ws-admin-swatch, .ws-admin-sponsor, .alp-photo__img { border-radius: var(--alp-radius); }
 .filter-btn { border-radius: var(--alp-radius-pill); }
 .tb-match { border-radius: var(--alp-radius); }
+
+/* Rows that open their page on click (admin.js) */
+tr[data-href] { cursor: pointer; }
+tr[data-href]:hover > td { background: var(--alp-ivory) !important; }

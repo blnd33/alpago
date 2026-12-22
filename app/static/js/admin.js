@@ -15,6 +15,26 @@
       { ok: 'Open WhatsApp', cancel: 'Skip', href: data.whatsapp_url });
   };
 
+  /* ---------- Whole table rows open their page ---------- */
+  // A <tr data-href> opens on a click anywhere in it. Links, buttons and fields inside keep their own job,
+  // selecting text does not navigate, and Ctrl/Cmd or middle click opens a new tab. The row's own link
+  // stays for keyboard and screen-reader users.
+  function rowTarget(e) {
+    var row = e.target.closest && e.target.closest('tr[data-href]');
+    if (!row || e.target.closest('a, button, input, select, textarea, label, summary, [role="button"], form')) return null;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).length && row.contains(sel.anchorNode)) return null;
+    return row;
+  }
+  doc.addEventListener('click', function (e) {
+    var row = rowTarget(e); if (!row || e.button !== 0) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(row.dataset.href, '_blank', 'noopener');
+    else window.location.href = row.dataset.href;
+  });
+  doc.addEventListener('auxclick', function (e) {
+    var row = rowTarget(e); if (row && e.button === 1) { e.preventDefault(); window.open(row.dataset.href, '_blank', 'noopener'); }
+  });
+
   /* ---------- Mobile sidebar ---------- */
   function openNav() { body.classList.add('alp-nav-open'); var c = doc.querySelector('.alp-sidebar__close'); if (c) c.focus(); }
   function closeNav() { body.classList.remove('alp-nav-open'); }

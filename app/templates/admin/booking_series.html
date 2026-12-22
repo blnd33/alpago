@@ -94,7 +94,7 @@
           <tbody>
           {% for s in series %}
             {% set nxt = s.next_booking() %}
-            <tr>
+            <tr data-href="{{ url_for('admin.booking_series_detail', series_id=s.id) }}">
               <td><a href="{{ url_for('admin.booking_series_detail', series_id=s.id) }}">{{ s.customer_name }}</a>
                 <div class="small alp-muted"><bdi>{{ s.customer_phone }}</bdi></div></td>
               <td>{{ t('every') }} {{ t('weekday_' ~ s.weekday) }} · <span class="alp-num">{{ s.time_label }}</span>

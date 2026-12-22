@@ -469,7 +469,7 @@
           {% set refunded = s.get_refunded_total() %}
           {% set exchanged = s.get_exchange_total() %}
           {% set net = s.get_net_total() %}
-          <tr class="{{ 'has-return' if s.has_returns }}">
+          <tr class="{{ 'has-return' if s.has_returns }}" data-href="{{ url_for('admin.invoice_detail', session_id=s.id) }}">
             <td><span class="cell-id">#{{ '%05d' % s.id }}</span></td>
             <td><span class="cell-date">{{ s.created_at.strftime('%Y-%m-%d') }}</span></td>
             <td><span class="cell-time">{{ s.created_at|clock }}</span></td>

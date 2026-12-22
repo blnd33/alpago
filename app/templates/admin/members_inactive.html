@@ -27,7 +27,7 @@
           <thead><tr><th>{{ t('member') }}</th><th>{{ t('inactive_last_seen') }}</th><th class="text-end">{{ t('credit_balance') }}</th><th></th></tr></thead>
           <tbody>
           {% for r in rows %}{% set m = r.member %}
-            <tr>
+            <tr data-href="{{ url_for('admin.member_detail', member_id=m.id) }}">
               <td><a href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ m.name }}</a>
                 <div class="small alp-muted"><span class="alp-num">{{ m.card_number }}</span> · {{ m.plan.name if m.plan else '' }} · <bdi>{{ m.phone }}</bdi></div></td>
               <td><strong>{{ t('n_days_ago').replace('{n}', r.days|string) }}</strong>

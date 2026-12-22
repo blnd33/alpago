@@ -2,7 +2,7 @@
 {% block page_title %}{{ t('tournaments') }}{% endblock %}
 
 {% macro row(tr) -%}
-  <tr>
+  <tr data-href="{{ url_for('admin.tournament_detail', tournament_id=tr.id) }}">
     <td><a href="{{ url_for('admin.tournament_detail', tournament_id=tr.id) }}">{{ tr.name }}</a>
       <div class="small alp-muted">{{ t('format_' ~ tr.format) }}{% if tr.level %} · {{ tr.level }}{% endif %}</div></td>
     <td class="alp-num">{{ tr.day.strftime('%a %d %b %Y') }}<div class="small alp-muted">{{ tr.time_label }}</div></td>

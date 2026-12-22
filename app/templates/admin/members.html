@@ -40,7 +40,7 @@
       <tbody>
       {% for m in members %}
         {% set st = m.display_status %}
-        <tr>
+        <tr data-href="{{ url_for('admin.member_detail', member_id=m.id) }}">
           <td><a href="{{ url_for('admin.member_detail', member_id=m.id) }}">{{ m.name }}</a><div class="small alp-muted"><bdi>{{ m.phone }}</bdi></div></td>
           <td class="alp-num"><strong>{{ m.card_number }}</strong><div class="small alp-muted">{{ m.plan.name if m.plan else '' }}</div></td>
           <td class="text-end alp-num">{{ m.balance|iqd }}</td>

@@ -86,7 +86,7 @@
             <tbody>
                 {% if bookings %}
                     {% for booking in bookings %}
-                    <tr>
+                    <tr data-href="{{ url_for('admin.booking_detail', booking_id=booking.id) }}">
                         <td>{{ booking.id }}</td>
                         <td>{{ booking.customer_name }}{% if booking.series_id %} <i class="icon-repeat alp-muted" title="{{ t('part_of_series') }}" aria-label="{{ t('part_of_series') }}"></i>{% endif %}</td>
                         <td>{{ booking.customer_phone }}</td>
