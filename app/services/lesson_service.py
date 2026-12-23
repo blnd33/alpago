@@ -128,6 +128,10 @@ def book(coach, day, hour, hours, name, phone, players=1, level=None, note=None,
         raise LessonError('This coach is not taking sessions online right now.')
     if not name or len(phone_digits(phone)) < 7:
         raise LessonError('Enter your name and phone number.')
+    if source == 'website':
+        from app.services import noshow
+        if noshow.blocked(phone):
+            raise LessonError(NOSHOW_MSG)
     if not isinstance(day, date):
         raise LessonError('Choose a day.')
     hours = max(1, min(MAX_HOURS, int(hours or 1)))
@@ -237,12 +241,29 @@ def mark_paid(lesson, amount, method='cash'):
 # ---------------------------------------------------------------------------
 # Messages
 # ---------------------------------------------------------------------------
+REMIND_WITHIN = timedelta(hours=36)
+NOSHOW_MSG = ('We could not book this online because of missed bookings on this number. '
+              'Please message us on WhatsApp and we will book it for you.')
+
+
+def is_reminder_due(lesson, now=None):
+    """A confirmed session starting within the next 36 hours: staff send a reminder rather than a confirmation."""
+    now = now or datetime.now()
+    return lesson.status == 'confirmed' and now < lesson.start_at <= now + REMIND_WITHIN
+
+
 def player_whatsapp(lesson, status_url=None):
     phone = wa_number(lesson.player_phone)
     if not phone:
         return None
     site = (settings().site_name or 'Alpago')
-    if lesson.status == 'cancelled':
+    if is_reminder_due(lesson):
+        when = 'today' if lesson.start_at.date() == datetime.now().date() else 'tomorrow' \
+            if lesson.start_at.date() == datetime.now().date() + timedelta(days=1) else f'on {lesson.day:%a %d %b}'
+        msg = (f'{site}: a reminder that your session with {lesson.coach.name} is {when} at {format_clock(lesson.start_at)}'
+               + (f' on {lesson.court_name}' if lesson.court_name else '') + '. See you there!'
+               + (f' Need to change it? {status_url}' if status_url else ''))
+    elif lesson.status == 'cancelled':
         msg = (f'{site}: your session with {lesson.coach.name} on {lesson.day:%a %d %b} at {format_clock(lesson.start_at)} '
                f'was cancelled.' + (f' {lesson.cancel_reason}' if lesson.cancel_reason else '') + ' Sorry, we hope to see you soon.')
     else:

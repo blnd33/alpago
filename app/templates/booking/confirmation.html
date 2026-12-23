@@ -4,7 +4,7 @@
 
 {% block page %}
 <main id="main">
-  <section class="ws-section" style="padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(32px, 6vw, 80px))">
+  <section class="ws-section" style="overflow-x: clip; padding-top: calc(var(--ws-head) + var(--ws-nav) + var(--ws-bar) + clamp(32px, 6vw, 80px))">
     {% set b = booking %}
     {% set end_hour = (b.start_time.hour + (b.duration_hours or 1)) % 24 %}
     <div class="ws-ticket">
@@ -116,6 +116,12 @@
         <p class="bk-fine" style="text-align: center; margin-top: 26px">{{ t('ws_conf_keep') }}</p>
       </div>
     </div>
+    {% if b.status in ('pending', 'confirmed') and b.date >= today_date %}
+      <div class="ws-wrap" style="max-width: 720px; margin-top: 22px">
+        {% with remind_url=url_for('booking.customer_push_subscribe'), remind_body={'booking_id': b.id, 'code': b.booking_code} %}
+          {% include 'partials/remind_me.html' %}{% endwith %}
+      </div>
+    {% endif %}
     {% if b.status not in ('cancelled', 'rejected') %}
       {#- The tear-off stub: it comes loose a moment after the page opens; "Save to phone" draws it as a picture. -#}
       {% set day_txt = t('weekday_' ~ b.date.weekday()) ~ ' ' ~ b.date.day ~ '/' ~ b.date.month ~ '/' ~ b.date.year %}

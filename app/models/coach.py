@@ -34,6 +34,8 @@ class Coach(db.Model):
     instagram = db.Column(db.String(60))          # handle, without @
     packages = db.Column(db.Text)                 # JSON [{"s": 6, "p": 200000}, ...]: sessions -> package price
     MAX_PACKAGES = 4
+    pay_mode = db.Column(db.String(10))           # how the coach is paid: 'percent' of session money, 'hourly', or None
+    pay_rate = db.Column(db.Integer)              # percent (1-100) or IQD per hour taught
 
     PROFILE_LEVELS = ('beginner', 'intermediate', 'advanced', 'kids')
 

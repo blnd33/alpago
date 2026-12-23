@@ -158,7 +158,8 @@ class Booking(db.Model):
             'pending_cancel': 'badge-warning',
             'confirmed': 'badge-confirmed',
             'completed': 'badge-completed',
-            'cancelled': 'badge-cancelled'
+            'cancelled': 'badge-cancelled',
+            'no_show': 'badge-cancelled'
         }
         return badges.get(self.status, 'badge-secondary')
 
@@ -188,6 +189,11 @@ class Booking(db.Model):
                 'ar': 'ملغي',
                 'ku': 'هەلوەشاندی',
                 'en': 'Cancelled'
+            },
+            'no_show': {
+                'ar': 'لم يحضر',
+                'ku': 'نەهات',
+                'en': 'No-show'
             }
         }
         return texts.get(self.status, {}).get(lang, self.status)

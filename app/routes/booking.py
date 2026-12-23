@@ -498,6 +498,9 @@ def create_booking():
         if any(h not in open_hours for h in hours_covered(start_hour, duration)):
             return jsonify({'success': False, 'message': 'The venue is closed at that time'}), 400
 
+        from app.services import noshow
+        if noshow.blocked(data.get('customer_phone')):
+            return jsonify({'success': False, 'noshow': True, 'message': _site_msg('ws_noshow_blocked')}), 403
         if data.get('payment') == 'card':
             return _book_with_card_credit(data, stadium, booking_date, start_hour, duration)
         gift = None
@@ -661,7 +664,7 @@ def confirmation(booking_id):
                            manage=manage, done=done if done in ('cancelled', 'requested', 'kept', 'moved') else None,
                            err=err if err.startswith('ws_mng_err_') and err.replace('_', '').isalnum() else None,
                            move_courts=bc.courts() if manage['move'] else [],
-                           move_days=bc.days() if manage['move'] else [])
+                           move_days=bc.days() if manage['move'] else [], today_date=date.today() - timedelta(days=1))
 
 
 def next_week_slot(booking, settings):
@@ -758,40 +761,17 @@ def customer_vapid_key():
 
 
 @booking_bp.route('/push/subscribe', methods=['POST'])
+@rate_limit(limit=20, per_seconds=600, scope='guest_push')
 def customer_push_subscribe():
+    """Reminders before a court booking: the booking's private code proves it is theirs."""
+    from app.services import guest_push
     data = request.get_json(silent=True) or {}
-    endpoint = data.get('endpoint')
-    p256dh = data.get('p256dh')
-    auth = data.get('auth')
-    booking_id = data.get('booking_id')
-    gaming_booking_id = data.get('gaming_booking_id')
-    customer_name = data.get('customer_name', '')
-
-    if not (endpoint and p256dh and auth):
-        return jsonify({'success': False, 'error': 'Missing fields'}), 400
-    if not booking_id and not gaming_booking_id:
-        return jsonify({'success': False, 'error': 'No booking reference'}), 400
-
-    existing = CustomerPushSubscription.query.filter_by(endpoint=endpoint).first()
-    if existing:
-        existing.p256dh = p256dh
-        existing.auth = auth
-        if booking_id:
-            existing.booking_id = booking_id
-        if gaming_booking_id:
-            existing.gaming_booking_id = gaming_booking_id
-        existing.customer_name = customer_name
-    else:
-        sub = CustomerPushSubscription(
-            endpoint=endpoint,
-            p256dh=p256dh,
-            auth=auth,
-            booking_id=booking_id if booking_id else None,
-            gaming_booking_id=gaming_booking_id if gaming_booking_id else None,
-            customer_name=customer_name
-        )
-        db.session.add(sub)
-    db.session.commit()
+    booking = Booking.query.get(data.get('booking_id') or 0)
+    code = str(data.get('code') or '')
+    if not booking or not booking.booking_code or not secrets.compare_digest(code, booking.booking_code):
+        return jsonify({'success': False, 'message': 'Booking not found'}), 404
+    if not guest_push.save(data, booking.customer_name, booking_id=booking.id):
+        return jsonify({'success': False, 'message': 'Missing subscription'}), 400
     return jsonify({'success': True})
 
 # -----------------------------

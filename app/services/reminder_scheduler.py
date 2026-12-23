@@ -7,6 +7,36 @@ from datetime import datetime, timedelta
 from app.utils.formatting import format_clock
 
 
+# Reminder texts in the language the guest used when they turned reminders on. {name} {place} {time} {coach}
+REMIND = {
+    'court_1h': {
+        'en': ('1 hour to your game', 'Hi {name}! {place} is yours at {time}. See you on court.'),
+        'ar': ('ساعة على مباراتك', 'مرحباً {name}! {place} محجوز لك الساعة {time}. نراك في الملعب.'),
+        'ku': ('دەمژمێرەک مایە بۆ یاریا تە', 'سلاڤ {name}! {place} بۆ تە یە ل دەمژمێر {time}. ل یاریگەهێ دێ تە بینین.'),
+    },
+    'court_15m': {
+        'en': ('15 minutes to your game', 'Hi {name}! {place} starts at {time}. Time to head over.'),
+        'ar': ('١٥ دقيقة على مباراتك', 'مرحباً {name}! {place} يبدأ الساعة {time}. حان وقت التوجه.'),
+        'ku': ('15 خولەک مان بۆ یاریا تە', 'سلاڤ {name}! {place} ل {time} دەست پێ دکەت. وەختێ هاتنێ یە.'),
+    },
+    'lesson_1h': {
+        'en': ('1 hour to your session', 'Hi {name}! Your session with {coach} starts at {time} on {place}.'),
+        'ar': ('ساعة على جلستك', 'مرحباً {name}! جلستك مع {coach} تبدأ الساعة {time} في {place}.'),
+        'ku': ('دەمژمێرەک مایە بۆ سێشنا تە', 'سلاڤ {name}! سێشنا تە دگەل {coach} ل {time} ل {place} دەست پێ دکەت.'),
+    },
+    'lesson_15m': {
+        'en': ('15 minutes to your session', 'Hi {name}! {coach} is ready for you at {time} on {place}.'),
+        'ar': ('١٥ دقيقة على جلستك', 'مرحباً {name}! {coach} بانتظارك الساعة {time} في {place}.'),
+        'ku': ('15 خولەک مان بۆ سێشنا تە', 'سلاڤ {name}! {coach} ل {time} ل {place} چاڤەڕێی تە یە.'),
+    },
+}
+
+
+def reminder_text(kind, lang, **values):
+    title, body = REMIND[kind].get(lang if lang in ('en', 'ar', 'ku') else 'en')
+    return title, body.format(**values)
+
+
 def check_and_send_reminders(app):
     with app.app_context():
         try:
@@ -44,6 +74,9 @@ def check_and_send_reminders(app):
             subs = CustomerPushSubscription.query.all()
 
             for sub in subs:
+                if sub.coach_lesson_id or sub.coach_lesson:
+                    _remind_lesson(sub, now, send)
+                    continue
                 # Resolve the booking
                 b = sub.booking or sub.gaming_booking
                 if not b:
@@ -72,13 +105,9 @@ def check_and_send_reminders(app):
                     else:
                         loc = sub.gaming_booking.gaming_station.name if sub.gaming_booking.gaming_station else 'Station'
 
-                    name = sub.customer_name or 'Customer'
-                    sent = send(
-                        sub,
-                        title="1 hour until your session",
-                        body=f"Hi {name}! Your booking at {loc} starts at {format_clock(b.start_time)}. Get ready!",
-                        url="/"
-                    )
+                    title, body = reminder_text('court_1h', sub.lang, name=sub.customer_name or '', place=loc,
+                                                time=format_clock(b.start_time))
+                    sent = send(sub, title=title, body=body, url=_booking_url(sub))
                     if sent:
                         sub.reminder_1h_sent = True
 
@@ -89,13 +118,9 @@ def check_and_send_reminders(app):
                     else:
                         loc = sub.gaming_booking.gaming_station.name if sub.gaming_booking.gaming_station else 'Station'
 
-                    name = sub.customer_name or 'Customer'
-                    sent = send(
-                        sub,
-                        title="15 minutes — almost time!",
-                        body=f"Hi {name}! {loc} session starts in ~15 min. Head over now!",
-                        url="/"
-                    )
+                    title, body = reminder_text('court_15m', sub.lang, name=sub.customer_name or '', place=loc,
+                                                time=format_clock(b.start_time))
+                    sent = send(sub, title=title, body=body, url=_booking_url(sub))
                     if sent:
                         sub.reminder_15m_sent = True
 
@@ -106,6 +131,35 @@ def check_and_send_reminders(app):
 
         except Exception as e:
             print(f'Reminder scheduler error: {e}')
+
+
+def _booking_url(sub):
+    b = sub.booking
+    if b and b.booking_code:
+        return f'/booking/confirmation/{b.id}?code={b.booking_code}'
+    return '/'
+
+
+def _remind_lesson(sub, now, send):
+    """1 hour and 15 minutes before a confirmed coach session."""
+    x = sub.coach_lesson
+    if not x or x.status != 'confirmed' or x.start_at < now:
+        return
+    minutes = (x.start_at - now).total_seconds() / 60
+    kind = None
+    if 55 <= minutes <= 65 and not sub.reminder_1h_sent:
+        kind = 'lesson_1h'
+    elif 10 <= minutes <= 20 and not sub.reminder_15m_sent:
+        kind = 'lesson_15m'
+    if not kind:
+        return
+    title, body = reminder_text(kind, sub.lang, name=(x.player_name or '').split(' ')[0], coach=x.coach.name if x.coach else '',
+                                time=format_clock(x.start_at), place=x.court_name or 'Alpago')
+    if send(sub, title=title, body=body, url=f'/lessons/{x.token}'):
+        if kind == 'lesson_1h':
+            sub.reminder_1h_sent = True
+        else:
+            sub.reminder_15m_sent = True
 
 
 def start_scheduler(app):

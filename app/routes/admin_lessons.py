@@ -14,6 +14,7 @@ from app.models.coach_lesson import CoachLesson
 from app.models.settings import Settings
 from app.routes.admin import admin_bp
 from app.services import lesson_service as ls
+from app.services import noshow
 from app.services.activity_service import log_activity
 from app.utils.hours import venue_hours
 from app.utils.permissions import permission_required
@@ -101,6 +102,8 @@ def lessons():
     return render_template('admin/lessons.html', packages=packages,
                            pkg_wa={r.id: ls.wa_number(r.phone) for r in packages}, lessons=rows, view=view, coach_id=coach_id, coaches=coaches,
                            stats=stats, courts=ls.courts(), hours=venue_hours(s), today=date.today(),
+                           remind_due={x.id for x in rows if ls.is_reminder_due(x)},
+                           noshows=noshow.counts(x.player_phone for x in rows),
                            wa={x.id: ls.player_whatsapp(x, url_for('public.lesson_status', token=x.token, _external=True))
                                for x in rows})
 
@@ -226,6 +229,11 @@ def lesson_coach_settings(coach_id):
         coach.takes_lessons = f.get('takes_lessons') == '1'
         coach.lesson_price = max(0, _int(f.get('lesson_price'), 0) or 0)
         coach.phone = (f.get('phone') or '').strip()[:20] or None
+        mode = f.get('pay_mode') if f.get('pay_mode') in ('percent', 'hourly') else None
+        rate = max(0, _int(f.get('pay_rate'), 0) or 0)
+        if mode == 'percent':
+            rate = min(rate, 100)
+        coach.pay_mode, coach.pay_rate = (mode, rate) if mode and rate else (None, None)
         coach.set_weekly_hours({d: [h for h in hours if f.get(f'h_{d}_{h}')] for d in WEEKDAYS})
         coach.ensure_token()
         db.session.commit()
@@ -248,6 +256,42 @@ def lesson_coach_settings(coach_id):
     return render_template('admin/lesson_coach_settings.html', coach=coach, hours=hours, weekdays=WEEKDAYS,
                            link=link, wa=ls.coach_whatsapp(coach, link), upcoming=upcoming,
                            public_url=url_for('public.coach_lessons', coach_id=coach.id, _external=True))
+
+
+@admin_bp.route('/lessons/earnings')
+@login_required
+@permission_required('can_view_reports')
+def lesson_earnings():
+    """What each coach earned this month and what the club still owes them."""
+    from app.services import coach_pay
+    start, rows, totals = coach_pay.summary(request.args.get('month'))
+    prev = date(start.year - (start.month == 1), (start.month - 2) % 12 + 1, 1)
+    nxt = date(start.year + (start.month == 12), start.month % 12 + 1, 1)
+    this_month = date.today().replace(day=1)
+    return render_template('admin/lesson_earnings.html', start=start, rows=rows, totals=totals,
+                           prev=f'{prev:%Y-%m}', next=f'{nxt:%Y-%m}' if nxt <= this_month else None)
+
+
+@admin_bp.route('/lessons/earnings/payout', methods=['POST'])
+@login_required
+@permission_required('can_view_reports')
+def lesson_payout():
+    from app.services import coach_pay
+    coach = db.session.get(Coach, _int(request.form.get('coach_id'), 0)) or abort(404)
+    start, _end = coach_pay.month_bounds(request.form.get('month'))
+    amount = _int(''.join(ch for ch in (request.form.get('amount') or '') if ch.isdigit()), 0) or 0
+    if amount <= 0:
+        flash('Enter the amount paid.', 'warning')
+    else:
+        e = coach_pay.record_payout(coach, start, amount, request.form.get('method'), current_user.id,
+                                    (request.form.get('note') or '').strip()[:120] or None)
+        try:
+            log_activity(action='coach_payout', entity_type='coach', entity_id=coach.id, title='Paid coach',
+                         note=f'{coach.name} · {start:%B %Y}', amount=amount, payment_method='expense')
+        except Exception as exc:
+            print('Activity log error:', exc)
+        flash(f'{amount:,} IQD paid to {coach.name} for {start:%B %Y}, saved under expenses.', 'success')
+    return redirect(url_for('admin.lesson_earnings', month=f'{start:%Y-%m}'))
 
 
 @admin_bp.route('/coaches/<int:coach_id>/lessons/link', methods=['POST'])

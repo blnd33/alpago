@@ -23,6 +23,7 @@
                     <h6>
                         {% if booking.customer_phone %}
                         <a href="tel:{{ booking.customer_phone }}">{{ booking.customer_phone }}</a>
+                        {% if noshows %}<span class="alp-pill alp-pill--{{ 'danger' if noshow_limit and noshows >= noshow_limit else 'pending' }} ms-1" title="{{ t('noshow_count_hint') }}">{{ t('noshow_count').replace('{n}', noshows|string) }}</span>{% endif %}
                         {% else %}-{% endif %}
                     </h6>
                 </div>
@@ -42,6 +43,8 @@
                             <span class="badge badge-cancelled">{{ t('cancelled') }}</span>
                         {% elif booking.status == 'pending_cancel' %}
                             <span class="badge badge-warning">{{ t('cancel_request') }}</span>
+                        {% elif booking.status == 'no_show' %}
+                            <span class="badge badge-cancelled">{{ t('no_show') }}</span>
                         {% else %}
                             <span class="badge badge-completed">{{ t('completed') }}</span>
                         {% endif %}
@@ -150,12 +153,23 @@
             </button>
 
             {% elif booking.status == 'confirmed' %}
+            {% if can_noshow %}
+            <button class="btn btn-outline-danger w-100 mb-2" id="btn-noshow">
+                <i class="fas fa-user-slash me-2"></i>{{ t('mark_no_show') }}
+            </button>
+            {% endif %}
             <button class="btn btn-info w-100 mb-2" id="btn-complete">
                 <i class="fas fa-check-double me-2"></i>
                 {% if current_lang == 'ku' %}تەمامکرن{% elif current_lang == 'ar' %}إكمال{% else %}Complete{% endif %}
             </button>
             <button class="btn btn-danger w-100 mb-2" id="btn-cancel">
                 <i class="fas fa-times me-2"></i>{{ t('cancel') }}
+            </button>
+
+            {% elif booking.status == 'no_show' %}
+            <p class="small text-muted">{{ t('noshow_undo_hint') }}</p>
+            <button class="btn btn-outline-secondary w-100 mb-2" id="btn-complete-undo">
+                <i class="fas fa-undo me-2"></i>{{ t('noshow_undo') }}
             </button>
 
             {% elif booking.status == 'pending_cancel' %}
@@ -165,6 +179,12 @@
             </button>
             <button class="btn btn-outline-success w-100 mb-2" id="btn-confirm">
                 <i class="fas fa-check me-2"></i>{{ t('cancel_request_decline') }}
+            </button>
+            {% endif %}
+
+            {% if booking.status == 'completed' and can_noshow %}
+            <button class="btn btn-outline-danger w-100 mb-2" id="btn-noshow">
+                <i class="fas fa-user-slash me-2"></i>{{ t('mark_no_show') }}
             </button>
             {% endif %}
 
@@ -234,6 +254,14 @@ document.getElementById('btn-complete')?.addEventListener('click', async () => {
         updateStatus('completed');
     }
 });
+
+document.getElementById('btn-noshow')?.addEventListener('click', async () => {
+    if ((await Alp.confirm({{ t('noshow_confirm')|tojson }}, { danger: true }))) {
+        updateStatus('no_show');
+    }
+});
+
+document.getElementById('btn-complete-undo')?.addEventListener('click', () => updateStatus('completed'));
 
 document.getElementById('btn-save-notes')?.addEventListener('click', async () => {
     const notes = document.getElementById('booking-notes').value;

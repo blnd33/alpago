@@ -10,6 +10,7 @@
     <p>{{ t('lessons_intro') }}</p>
   </div>
   <div class="alp-page-head__actions">
+    {% if current_user.has_perm('can_view_reports') %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings') }}"><i class="icon-wallet"></i> {{ t('coach_earnings') }}</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{{ url_for('public.coach_lessons') }}" target="_blank" rel="noopener"><i class="icon-external-link"></i> {{ t('lessons_public_page') }}</a>
     <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#lessonModal" {% if not coaches %}disabled{% endif %}><i class="icon-calendar-plus"></i> {{ t('book_lesson') }}</button>
   </div>
@@ -81,7 +82,7 @@
       {% for x in lessons %}
         <tr>
           <td class="alp-num">{{ x.day.strftime('%a %d %b') }}<div class="small alp-muted">{{ x.time_label }}{% if x.court_name %} · {{ x.court_name }}{% endif %}</div></td>
-          <td>{{ x.player_name }}<div class="small alp-muted"><bdi>{{ x.player_phone }}</bdi>{% if x.players > 1 %} · {{ x.players }} {{ t('players_short') }}{% endif %}{% if x.level %} · {{ t('level_' ~ x.level) }}{% endif %}</div>
+          <td>{{ x.player_name }}{% if noshows.get(x.player_phone) %} <span class="alp-pill alp-pill--danger" title="{{ t('noshow_count_hint') }}">{{ t('noshow_count').replace('{n}', noshows[x.player_phone]|string) }}</span>{% endif %}<div class="small alp-muted"><bdi>{{ x.player_phone }}</bdi>{% if x.players > 1 %} · {{ x.players }} {{ t('players_short') }}{% endif %}{% if x.level %} · {{ t('level_' ~ x.level) }}{% endif %}</div>
             {% if x.note %}<div class="small alp-muted text-truncate" style="max-width: 260px" title="{{ x.note }}">“{{ x.note }}”</div>{% endif %}</td>
           <td>{{ x.coach.name }}<div class="small alp-muted alp-num">{{ x.code }}{% if x.source == 'website' %} · {{ t('online') }}{% endif %}</div></td>
           <td class="text-end alp-num">{{ x.price|iqd }}
@@ -97,7 +98,11 @@
               </form>
               {% endif %}
               {% if x.status != 'cancelled' and wa[x.id] %}
+              {% if x.id in remind_due %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ wa[x.id] }}" target="_blank" rel="noopener"><i class="icon-bell-ring"></i> {{ t('lesson_remind_wa') }}</a>
+              {% else %}
               <a class="btn btn-sm btn-outline-secondary" href="{{ wa[x.id] }}" target="_blank" rel="noopener" title="{{ t('send_whatsapp') }}"><i class="icon-message-circle"></i><span class="visually-hidden">{{ t('send_whatsapp') }}</span></a>
+              {% endif %}
               {% endif %}
               <div class="dropdown">
                 <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ t('more') }}"><i class="icon-ellipsis"></i></button>

@@ -45,6 +45,16 @@
           <div class="col-sm-6"><label class="form-label" for="phone">{{ t('coach_whatsapp') }}</label>
             <input id="phone" name="phone" type="tel" class="form-control" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" value="{{ coach.phone or '' }}">
             <div class="form-text">{{ t('coach_whatsapp_hint') }}</div></div>
+          <div class="col-sm-6"><label class="form-label" for="payMode">{{ t('coach_pay') }}</label>
+            <div class="input-group">
+              <select id="payMode" name="pay_mode" class="form-select" style="max-width: 55%">
+                <option value="" {{ 'selected' if not coach.pay_mode }}>{{ t('coach_pay_none') }}</option>
+                <option value="percent" {{ 'selected' if coach.pay_mode == 'percent' }}>{{ t('coach_pay_percent') }}</option>
+                <option value="hourly" {{ 'selected' if coach.pay_mode == 'hourly' }}>{{ t('coach_pay_hourly') }}</option>
+              </select>
+              <input name="pay_rate" type="number" min="0" class="form-control" aria-label="{{ t('coach_pay_rate') }}" value="{{ coach.pay_rate or '' }}" placeholder="{{ t('coach_pay_rate') }}">
+            </div>
+            <div class="form-text">{{ t('coach_pay_hint') }}</div></div>
         </div>
 
         <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">

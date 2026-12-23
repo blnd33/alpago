@@ -81,6 +81,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_coach_integration.py
+      - name: Reminders, no-shows, coach earnings
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_reminders_noshows_pay.py
 
   deploy:
     needs: test

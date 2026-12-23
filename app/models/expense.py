@@ -62,6 +62,7 @@ class Expense(db.Model):
             'hospitality': 'ضيافة',
             'rent': 'إيجار',
             'marketing': 'تسويق',
+            'coach_pay': 'أجور المدربين',
             'other': 'أخرى'
         }
 

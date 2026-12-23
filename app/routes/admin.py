@@ -694,7 +694,9 @@ def manage_bookings():
     bookings = query.order_by(Booking.date.desc(), Booking.created_at.desc()).all()
     stadiums = Stadium.query.all()
 
+    from app.services import noshow
     return render_template('admin/bookings.html', bookings=bookings, stadiums=stadiums,
+        noshows=noshow.counts(b.customer_phone for b in bookings[:300]),
         current_status=status_filter, current_stadium=stadium_filter,
         current_source=source_filter, current_date=date_filter, current_q=search_q)
 
@@ -704,7 +706,9 @@ def manage_bookings():
 @permission_required('can_manage_bookings')
 def booking_detail(booking_id):
     booking = Booking.query.get_or_404(booking_id)
-    return render_template('admin/booking_detail.html', booking=booking)
+    from app.services import noshow
+    return render_template('admin/booking_detail.html', booking=booking, noshows=noshow.count(booking.customer_phone),
+                           noshow_limit=noshow.limit(), can_noshow=booking.status in ('confirmed', 'completed') and noshow.is_past(booking))
 
 
 @admin_bp.route('/api/booking/<int:booking_id>/status', methods=['POST'])
@@ -719,10 +723,14 @@ def update_booking_status(booking_id):
     new_status = (data.get('status') or '').strip().lower()
     reason = (data.get('reason') or '').strip()
 
-    if new_status not in ['pending', 'confirmed', 'completed', 'cancelled']:
+    if new_status not in ['pending', 'confirmed', 'completed', 'cancelled', 'no_show']:
         return jsonify({'success': False, 'message': 'Invalid status'}), 400
 
     old_status = booking.status
+    if new_status == 'no_show':
+        from app.services import noshow
+        if old_status not in ('confirmed', 'completed') or not noshow.is_past(booking):
+            return jsonify({'success': False, 'message': 'Only a confirmed booking whose time has started can be marked a no-show.'}), 400
     booking.status = new_status
 
     if new_status == 'confirmed':
@@ -753,6 +761,15 @@ def update_booking_status(booking_id):
         db.session.rollback()
         return jsonify({'success': False, 'message': f'Database error: {str(e)}'}), 500
 
+
+    if new_status == 'no_show' or old_status == 'no_show':
+        try:
+            log_activity(action='booking_no_show' if new_status == 'no_show' else 'booking_no_show_undone',
+                         entity_type='booking', entity_id=booking.id,
+                         title='Marked no-show' if new_status == 'no_show' else 'No-show undone',
+                         note=f'{booking.customer_name} · {booking.customer_phone}', payment_method='system')
+        except Exception as e:
+            print('Activity log error:', e)
 
     # A cancelled slot may be exactly what someone on the waitlist wants; card credit goes back.
     card_refund = _refund_card(booking) if new_status == 'cancelled' and old_status != 'cancelled' else 0

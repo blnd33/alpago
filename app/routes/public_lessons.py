@@ -192,6 +192,17 @@ def lesson_cancel(token):
     return redirect(url_for('public.lesson_status', token=token))
 
 
+@public_bp.route('/lessons/<token>/remind', methods=['POST'])
+@rate_limit(limit=20, per_seconds=600, scope='guest_push')
+def lesson_remind(token):
+    """Reminders before a coach session, turned on from its private page."""
+    from app.services import guest_push
+    lesson = _lesson_or_404(token)
+    if not guest_push.save(request.get_json(silent=True) or {}, lesson.player_name, coach_lesson_id=lesson.id):
+        return jsonify({'success': False, 'message': 'Missing subscription'}), 400
+    return jsonify({'success': True})
+
+
 @public_bp.route('/coach/<token>')
 def coach_schedule(token):
     coach = Coach.query.filter_by(schedule_token=token).first()

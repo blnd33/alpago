@@ -1,0 +1,46 @@
+{#- "Remind me" for one booking or session. Pass remind_url and remind_body (dict sent with the subscription). -#}
+<div class="rm" data-rm data-url="{{ remind_url }}" data-rm-body='{{ remind_body|tojson }}' hidden>
+  <span class="rm__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+  <div class="rm__txt">
+    <strong>{{ t('rm_title') }}</strong>
+    <span data-rm-state>{{ t('rm_hint') }}</span>
+  </div>
+  <button type="button" class="ws-btn ws-btn--line rm__btn" data-rm-btn>{{ t('rm_btn') }}</button>
+</div>
+<script>
+(function () {
+  var box = document.currentScript.previousElementSibling;
+  if (!box || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  var btn = box.querySelector('[data-rm-btn]'), state = box.querySelector('[data-rm-state]');
+  var ON = {{ t('rm_on')|tojson }}, BLOCKED = {{ t('rm_blocked')|tojson }}, FAIL = {{ t('rm_fail')|tojson }};
+  box.hidden = false;
+  if (Notification.permission === 'denied') { state.textContent = BLOCKED; btn.hidden = true; return; }
+  var KEY = 'alp_rm_' + box.dataset.url;
+  try { if (localStorage.getItem(KEY) && Notification.permission === 'granted') { state.textContent = ON; btn.hidden = true; box.classList.add('is-on'); return; } } catch (e) {}
+  function b64(s) {
+    var pad = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+  }
+  function key(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error(BLOCKED);
+      return Promise.all([navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }),
+                          fetch('{{ url_for('booking.customer_vapid_key') }}').then(function (r) { return r.json(); })]);
+    }).then(function (res) {
+      return res[0].pushManager.getSubscription().then(function (old) {
+        return old || res[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(res[1].key) });
+      });
+    }).then(function (sub) {
+      var body = JSON.parse(box.dataset.rmBody || '{}');
+      body.endpoint = sub.endpoint; body.p256dh = key(sub.getKey('p256dh')); body.auth = key(sub.getKey('auth'));
+      return fetch(box.dataset.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success) throw new Error(FAIL);
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      btn.hidden = true; state.textContent = ON; box.classList.add('is-on');
+    }).catch(function (err) { btn.disabled = false; state.textContent = (err && err.message) || FAIL; });
+  });
+})();
+</script>

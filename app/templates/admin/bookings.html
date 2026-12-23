@@ -25,6 +25,7 @@
                 <option value="pending_cancel" {% if current_status == 'pending_cancel' %}selected{% endif %}>{{ t('cancel_requests') }}</option>
                 <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{{ t('completed') }}</option>
                 <option value="cancelled" {% if current_status == 'cancelled' %}selected{% endif %}>{{ t('cancelled') }}</option>
+                <option value="no_show" {% if current_status == 'no_show' %}selected{% endif %}>{{ t('no_show') }}</option>
             </select>
         </div>
 
@@ -89,7 +90,7 @@
                     <tr data-href="{{ url_for('admin.booking_detail', booking_id=booking.id) }}">
                         <td>{{ booking.id }}</td>
                         <td>{{ booking.customer_name }}{% if booking.series_id %} <i class="icon-repeat alp-muted" title="{{ t('part_of_series') }}" aria-label="{{ t('part_of_series') }}"></i>{% endif %}</td>
-                        <td>{{ booking.customer_phone }}</td>
+                        <td>{{ booking.customer_phone }}{% if noshows.get(booking.customer_phone) %} <span class="alp-pill alp-pill--danger" title="{{ t('noshow_count_hint') }}">{{ t('noshow_count').replace('{n}', noshows[booking.customer_phone]|string) }}</span>{% endif %}</td>
                         <td>{{ booking.stadium.name if booking.stadium else '-' }}</td>
 
                         <!-- ✅ display_date بدلاً من date -->
@@ -128,6 +129,8 @@
                                 <span class="badge badge-completed">{{ t('completed') }}</span>
                             {% elif booking.status == 'pending_cancel' %}
                                 <span class="badge badge-warning">{{ t('cancel_request') }}</span>
+                            {% elif booking.status == 'no_show' %}
+                                <span class="badge badge-cancelled">{{ t('no_show') }}</span>
                             {% else %}
                                 <span class="badge bg-secondary">{{ booking.status or '-' }}</span>
                             {% endif %}

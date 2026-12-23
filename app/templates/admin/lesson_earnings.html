@@ -1,0 +1,93 @@
+{% extends 'admin/base_admin.html' %}
+{% block page_title %}{{ t('coach_earnings') }}{% endblock %}
+
+{% block content %}
+{% set month_label = t('month_' ~ start.month) ~ ' ' ~ start.year %}
+<header class="alp-page-head">
+  <div>
+    <span class="alp-eyebrow">{{ t('coach_lessons') }}</span>
+    <h1>{{ t('coach_earnings') }}</h1>
+    <p>{{ t('coach_earnings_intro') }}</p>
+  </div>
+  <div class="alp-page-head__actions">
+    <div class="btn-group" role="group" aria-label="{{ t('coach_earnings') }}">
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=prev) }}" aria-label="{{ t('previous') }}"><i class="icon-chevron-{{ 'right' if is_rtl else 'left' }}"></i></a>
+      <span class="btn btn-outline-secondary disabled alp-num" style="min-width: 150px">{{ month_label }}</span>
+      {% if next %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=next) }}" aria-label="{{ t('next') }}"><i class="icon-chevron-{{ 'left' if is_rtl else 'right' }}"></i></a>
+      {% else %}<span class="btn btn-outline-secondary disabled"><i class="icon-chevron-{{ 'left' if is_rtl else 'right' }}"></i></span>{% endif %}
+    </div>
+    <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="icon-printer"></i> {{ t('print') }}</button>
+  </div>
+</header>
+
+<section class="alp-stats" aria-label="{{ t('summary') }}">
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('earn_collected') }}</div><div class="alp-stat__value"><span>{{ totals.collected|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ totals.sessions }} {{ t('earn_sessions') }} · {{ totals.hours }} {{ t('earn_hours') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('earn_coach_pay') }}</div><div class="alp-stat__value"><span>{{ totals.pay|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('earn_club') }}: {{ totals.club|iqd }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('earn_paid_out') }}</div><div class="alp-stat__value"><span>{{ totals.paid_out|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{{ t('earn_paid_out_meta') }}</div></div>
+  <div class="alp-stat"><div class="alp-stat__label">{{ t('earn_owed') }}</div><div class="alp-stat__value"><span>{{ totals.owed|iqd(unit=False) }}</span><small>IQD</small></div>
+    <div class="alp-stat__meta">{% if totals.unpaid %}{{ t('earn_unpaid_meta').replace('{x}', totals.unpaid|iqd) }}{% else %}{{ t('earn_owed_meta') }}{% endif %}</div></div>
+</section>
+
+<div class="card mt-4">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr>
+        <th>{{ t('coach') }}</th>
+        <th class="text-end">{{ t('earn_sessions') }}</th>
+        <th class="text-end">{{ t('earn_collected') }}</th>
+        <th class="text-end">{{ t('earn_coach_pay') }}</th>
+        <th class="text-end">{{ t('earn_club') }}</th>
+        <th class="text-end">{{ t('earn_paid_out') }}</th>
+        <th class="text-end">{{ t('earn_owed') }}</th>
+        <th class="d-print-none"></th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        {% set c = r.coach %}
+        <tr>
+          <td><strong>{{ c.name }}</strong>
+            <div class="small alp-muted">
+              {% if c.pay_mode == 'percent' %}{{ t('earn_rule_percent').replace('{n}', c.pay_rate|string) }}
+              {% elif c.pay_mode == 'hourly' %}{{ t('earn_rule_hourly').replace('{x}', c.pay_rate|iqd) }}
+              {% else %}<a href="{{ url_for('admin.lesson_coach_settings', coach_id=c.id) }}">{{ t('earn_rule_none') }} →</a>{% endif %}
+              {% if r.no_shows %} · {{ t('noshow_count').replace('{n}', r.no_shows|string) }}{% endif %}
+            </div></td>
+          <td class="text-end alp-num">{{ r.sessions }}<div class="small alp-muted">{{ r.hours }} {{ t('earn_hours') }}</div></td>
+          <td class="text-end alp-num">{{ r.collected|iqd }}{% if r.unpaid %}<div class="small text-warning-emphasis">{{ t('earn_unpaid').replace('{x}', r.unpaid|iqd) }}</div>{% endif %}</td>
+          <td class="text-end alp-num">{{ r.pay|iqd if r.pay is not none else '—' }}</td>
+          <td class="text-end alp-num">{{ r.club|iqd if r.club is not none else '—' }}</td>
+          <td class="text-end alp-num">{{ r.paid_out|iqd if r.paid_out else '—' }}
+            {% for e in r.payouts %}<div class="small alp-muted">{{ e.date.day }}/{{ e.date.month }} · {{ e.amount|iqd }}</div>{% endfor %}</td>
+          <td class="text-end alp-num">{% if r.owed %}<strong>{{ r.owed|iqd }}</strong>{% elif r.pay %}<span class="alp-pill alp-pill--paid">{{ t('earn_settled') }}</span>{% else %}—{% endif %}</td>
+          <td class="text-end d-print-none">
+            {% if r.pay or r.collected %}
+            <div class="dropdown">
+              <button class="btn btn-sm {{ 'btn-primary' if r.owed else 'btn-outline-secondary' }}" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="icon-wallet"></i> {{ t('earn_pay') }}</button>
+              <form class="dropdown-menu dropdown-menu-end p-3" style="min-width: 260px" method="post" action="{{ url_for('admin.lesson_payout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="coach_id" value="{{ c.id }}"><input type="hidden" name="month" value="{{ start.strftime('%Y-%m') }}">
+                <label class="form-label small" for="pay{{ c.id }}">{{ t('earn_pay_amount').replace('{name}', c.name) }}</label>
+                <div class="input-group input-group-sm mb-2">
+                  <input id="pay{{ c.id }}" name="amount" inputmode="numeric" class="form-control" value="{{ r.owed or '' }}" required>
+                  <select name="method" class="form-select" style="max-width: 90px" aria-label="{{ t('payment_method') }}"><option value="cash">{{ t('cash') }}</option><option value="card">{{ t('card') }}</option></select>
+                </div>
+                <input name="note" class="form-control form-control-sm mb-2" maxlength="120" placeholder="{{ t('note') }}">
+                <button class="btn btn-primary btn-sm w-100" type="submit">{{ t('earn_record') }}</button>
+                <p class="small alp-muted mt-2 mb-0">{{ t('earn_record_hint') }}</p>
+              </form>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center alp-muted py-5">{{ t('earn_none') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small alp-muted mt-3">{{ t('earn_footnote') }}</p>
+{% endblock %}

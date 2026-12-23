@@ -56,6 +56,9 @@
         {% endif %}
       </div>
       <p class="small alp-muted mt-3 mb-0">{{ t('lesson_bookmark').replace('{h}', cancel_hours|string) }}</p>
+      {% if not lesson.is_past %}
+      <div class="mt-3">{% with remind_url=url_for('public.lesson_remind', token=lesson.token), remind_body={} %}{% include 'partials/remind_me.html' %}{% endwith %}</div>
+      {% endif %}
       {% elif st == 'cancelled' %}
       <hr><a class="btn btn-primary" href="{{ url_for('public.coach_lessons', coach_id=lesson.coach_id) }}">{{ t('book_another') }}</a>
       {% endif %}

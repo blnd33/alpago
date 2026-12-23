@@ -47,6 +47,7 @@ NUMBERS = {
     'x_guest_cancel_hours': ('Guests cancel online until this many hours before (later they send a request)', 24, 0, 168),
     'x_guest_move_hours': ('Guests move a booking online until this many hours before', 24, 0, 168),
     'x_guest_moves': ('How many times a guest may move one booking online (0 = moving off)', 2, 0, 5),
+    'x_noshow_limit': ('Repeat no-shows: a phone with this many no-shows in 6 months can no longer book online (0 = off)', 2, 0, 10),
     'x_backup_email_days': ('Email a database backup to the monthly report addresses every … days (0 = off)', 7, 0, 30),
 }
 
