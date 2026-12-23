@@ -164,6 +164,13 @@
         </div>
       </div>
     </div>
+    {% if coach_cards %}
+    <div class="ws-wrap cc-home">
+      <div class="cc-home__head"><h3 class="cp-h">{{ t('cp_meet') }}</h3>
+        <a class="ws-link" href="{{ url_for('public.coach_lessons') }}">{{ t('ws_book_lesson') }} <span class="ws-arr" aria-hidden="true">→</span></a></div>
+      {% with cards=coach_cards[:6] %}{% include 'partials/coach_cards.html' %}{% endwith %}
+    </div>
+    {% endif %}
   </section>
   {% endif %}
 

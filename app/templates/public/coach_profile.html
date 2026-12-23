@@ -12,7 +12,8 @@
         {% else %}
           <span class="cp-photo__initial" aria-hidden="true">{{ (coach.name or '?')[:1]|upper }}</span>
         {% endif %}
-        {% if coach.status == 'coming_soon' %}<span class="cp-photo__tag">{{ t('coach_status_coming_soon') }}</span>{% endif %}
+        {% if coach.status == 'coming_soon' %}<span class="cp-photo__tag">{{ t('coach_status_coming_soon') }}</span>
+        {% elif coach.bookable or coach.package_list %}<span class="cp-photo__tag cp-photo__tag--on">{{ t('cp_available') }}</span>{% endif %}
       </div>
 
       <div class="cp-intro">
@@ -41,6 +42,15 @@
             <p class="cp-note">{{ t('cp_soon')|replace('{name}', coach.name.split(' ')[0]) }}</p>
           {% else %}
             <p class="cp-note">{{ t('cp_not_booking') }}</p>
+          {% endif %}
+          {% if coach.package_list %}
+            <a class="ws-btn ws-btn--line" href="#packages">{{ t('cp_see_packages') }}</a>
+          {% endif %}
+          {% if venue_wa %}
+            {% set wa_text = t('cp_wa_msg')|replace('{name}', coach.name) %}
+            <a class="cp-wa" href="https://wa.me/{{ venue_wa }}?text={{ wa_text|urlencode }}" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
+              WhatsApp</a>
           {% endif %}
           {% if coach.instagram_handle %}
             <a class="ws-link" href="https://instagram.com/{{ coach.instagram_handle }}" target="_blank" rel="noopener">@{{ coach.instagram_handle }} <span class="ws-arr" aria-hidden="true">→</span></a>
@@ -82,19 +92,60 @@
   </section>
   {% endif %}
 
+  {% if coach.package_list %}
+  <section class="ws-section ws-section--tight cp-pk" id="packages" aria-labelledby="pkTitle">
+    <div class="ws-wrap">
+      <h2 class="cp-h" id="pkTitle">{{ t('cp_packages') }}</h2>
+      {% if sent %}
+        <div class="cp-sent" role="status">
+          <strong>{{ t('cp_sent_title') }}</strong>
+          <p>{{ t('cp_sent_body')|replace('{name}', coach.name.split(' ')[0]) }}</p>
+        </div>
+      {% else %}
+      <form method="post" action="{{ url_for('public.coach_package', coach_id=coach.id) }}" class="cp-pk__form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="cp-pk__grid" role="radiogroup" aria-labelledby="pkTitle">
+          {% for pk in coach.package_list %}
+          <label class="cp-pkg{{ ' is-best' if pk.best }}">
+            <input type="radio" name="package" value="{{ pk.i }}" {{ 'checked' if chosen == pk.i }} required>
+            {% if pk.best %}<span class="cp-pkg__best">{{ t('cp_best') }}</span>{% endif %}
+            <span class="cp-pkg__n"><strong class="ws-num">{{ pk.sessions }}</strong> {{ t('cp_session' if pk.sessions == 1 else 'cp_sessions') }}</span>
+            <span class="cp-pkg__price ws-num">{{ pk.price|iqd }}</span>
+            <span class="cp-pkg__meta">
+              {% if pk.save %}<span class="cp-pkg__save">{{ t('cp_save')|replace('{amount}', pk.save|iqd) }}</span>
+              {% elif pk.sessions > 1 %}<span>{{ t('cp_each')|replace('{amount}', (pk.each|round|int)|iqd) }}</span>{% endif %}
+            </span>
+            <span class="cp-pkg__tick" aria-hidden="true">✓</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% if err == 'package' %}<p class="bk-err" role="alert">{{ t('cp_err_package') }}</p>{% endif %}
+        <div class="cp-pk__who">
+          <div class="bk-field"><label for="pkName">{{ t('ws_your_name') }}</label>
+            <input id="pkName" name="name" autocomplete="name" maxlength="120" required></div>
+          <div class="bk-field"><label for="pkPhone">{{ t('ws_phone') }}</label>
+            <input id="pkPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+          <div class="bk-field"><label for="pkLevel">{{ t('cp_your_level') }}</label>
+            <select id="pkLevel" name="level"><option value="">—</option>
+              {% for lv in ('beginner', 'intermediate', 'advanced') %}<option value="{{ lv }}">{{ t('level_' ~ lv) }}</option>{% endfor %}</select></div>
+          <input class="lc-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        </div>
+        {% if err == 'details' %}<p class="bk-err" role="alert">{{ t('cp_err_details') }}</p>{% endif %}
+        <div class="cp-pk__go">
+          <button class="ws-btn" type="submit">{{ t('cp_request') }}</button>
+          <p class="cp-note small">{{ t('cp_pk_note') }}</p>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if others %}
   <section class="ws-section ws-section--tight ws-section--cream">
     <div class="ws-wrap">
       <h2 class="cp-h">{{ t('cp_others') }}</h2>
-      <ul class="cp-others">
-        {% for o in others %}
-        <li><a href="{{ url_for('public.coach_profile', coach_id=o.id) }}">
-          {% with coach_obj=o, size=56 %}{% include 'partials/coach_photo.html' %}{% endwith %}
-          <span><strong>{{ o.name }}</strong><small>{{ o.title or (t('coach_status_coming_soon') if o.status == 'coming_soon' else t('coach')) }}</small></span>
-          <span class="ws-arr" aria-hidden="true">→</span>
-        </a></li>
-        {% endfor %}
-      </ul>
+      {% with cards=others %}{% include 'partials/coach_cards.html' %}{% endwith %}
     </div>
   </section>
   {% endif %}

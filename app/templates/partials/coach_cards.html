@@ -1,0 +1,19 @@
+{#- Photo cards linking to coach profile pages. Pass `cards` (Coach list). -#}
+<ul class="cc-grid">
+  {% for c in cards %}
+  <li><a class="cc-card" href="{{ url_for('public.coach_profile', coach_id=c.id) }}">
+    {% if c.image %}<img src="{{ url_for('static', filename=c.image) }}" alt="" loading="lazy">
+    {% else %}<span class="cc-card__initial" aria-hidden="true">{{ (c.name or '?')[:1]|upper }}</span>{% endif %}
+    {% if c.status == 'coming_soon' %}<span class="cc-card__tag">{{ t('coach_status_coming_soon') }}</span>
+    {% elif c.bookable or c.package_list %}<span class="cc-card__tag cc-card__tag--on">{{ t('cp_available') }}</span>{% endif %}
+    <span class="cc-card__body">
+      <small>{{ c.title or t('coach') }}</small>
+      <strong>{{ c.name }}</strong>
+      <span class="cc-card__foot">
+        <span>{% if c.lesson_price %}<b class="ws-num">{{ c.lesson_price|iqd }}</b> · {{ t('ws_per_hour') }}{% elif c.package_list %}{{ c.package_list|length }} {{ t('cp_packages_n') }}{% endif %}</span>
+        <span class="cc-card__go" aria-hidden="true"><span class="ws-arr">→</span></span>
+      </span>
+    </span>
+  </a></li>
+  {% endfor %}
+</ul>

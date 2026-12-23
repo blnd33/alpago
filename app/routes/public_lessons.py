@@ -59,7 +59,45 @@ def coach_profile(coach_id):
     others = [c for c in Coach.query.filter_by(is_active=True).order_by(Coach.id).all() if c.id != coach.id][:6]
     week = [(d, coach.hours_for(d)) for d in range(7)] if coach.bookable else []
     given = coach.lessons.filter(CoachLesson.status == 'completed').count()
-    return render_template('public/coach_profile.html', coach=coach, others=others, week=week, given=given)
+    s = ls.settings()
+    wa = ls.wa_number(s.whatsapp or s.phone) if s else ''
+    return render_template('public/coach_profile.html', coach=coach, others=others, week=week, given=given,
+                           venue_wa=wa, sent=request.args.get('sent') == '1',
+                           chosen=_int(request.args.get('package')), err=request.args.get('err'))
+
+
+@public_bp.route('/coaches/<int:coach_id>/package', methods=['POST'])
+@rate_limit(limit=5, per_seconds=600, scope='coach_package')
+def coach_package(coach_id):
+    """A guest asks for a package of sessions; the team calls back to set the times."""
+    from app.models.coach_training_request import CoachTrainingRequest
+    coach = db.session.get(Coach, coach_id)
+    if not coach or not coach.is_active:
+        abort(404)
+    f = request.form
+    back = url_for('public.coach_profile', coach_id=coach.id) + '#packages'
+    if (f.get('website') or '').strip():          # honeypot
+        return redirect(back)
+    pkg = coach.package(_int(f.get('package'), -1))
+    name, phone = (f.get('name') or '').strip()[:120], (f.get('phone') or '').strip()[:20]
+    if not pkg:
+        return redirect(url_for('public.coach_profile', coach_id=coach.id, err='package') + '#packages')
+    if not name or len(ls.phone_digits(phone)) < 7:
+        return redirect(url_for('public.coach_profile', coach_id=coach.id, package=pkg['i'], err='details') + '#packages')
+    level = f.get('level') if f.get('level') in CoachLesson.LEVELS else None
+    req = CoachTrainingRequest(coach_id=coach.id, full_name=name, phone=phone, level=level,
+                               note=(f.get('note') or '').strip()[:300] or None,
+                               package_name=f"{pkg['sessions']} sessions", package_price=pkg['price'],
+                               package_sessions=pkg['sessions'], status='new')
+    db.session.add(req)
+    db.session.commit()
+    try:
+        from app.services.notify import notify_admins
+        notify_admins(title='Package request', message=f"{name} · {coach.name} · {pkg['sessions']} sessions · {pkg['price']:,} IQD",
+                      url='/admin/lessons#packages', ntype='lesson_request')
+    except Exception as exc:
+        print('Notify error:', exc)
+    return redirect(url_for('public.coach_profile', coach_id=coach.id, sent=1) + '#packages')
 
 
 @public_bp.route('/api/coaches/<int:coach_id>/slots')

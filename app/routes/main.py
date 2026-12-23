@@ -41,10 +41,12 @@ def _venue_facts():
 def index():
     from datetime import date
     from app.models.tournament import Tournament
-    coaches = []
+    coaches, coach_cards = [], []
     if current_settings_module('training'):
         from app.services import lesson_service as ls
         coaches = ls.bookable_coaches()
+        from app.models.coach import Coach
+        coach_cards = Coach.query.filter_by(is_active=True).order_by(Coach.id).all()
     next_tournament = None
     if current_settings_module('tournaments'):
         next_tournament = (Tournament.query.filter(Tournament.status.in_(['open', 'closed', 'live']), Tournament.day >= date.today())
@@ -55,7 +57,7 @@ def index():
         has_plans = MembershipPlan.query.filter_by(is_active=True).first() is not None
     from app.models.settings import Settings
     from app.services import site_extras
-    return render_template('main/index.html', courts=_courts(), coaches=coaches, facts=_venue_facts(),
+    return render_template('main/index.html', courts=_courts(), coaches=coaches, coach_cards=coach_cards, facts=_venue_facts(),
                            next_tournament=next_tournament, has_plans=has_plans,
                            happy=site_extras.happy_hour(Settings.query.first()), wx=site_extras.weather(),
                            live=site_extras.courts_now(Settings.query.first()))

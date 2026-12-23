@@ -99,6 +99,17 @@
       <input id="{{ prefix }}-ig" name="instagram" class="form-control" maxlength="60" dir="ltr" value="{{ c.instagram if c and c.instagram }}"></div></div>
   <div class="col-12"><label class="form-label" for="{{ prefix }}-sp">{{ t('cp_f_specialties') }}</label>
     <textarea id="{{ prefix }}-sp" name="specialties" class="form-control" rows="3" placeholder="{{ t('cp_f_specialties_ph') }}">{{ c.specialties if c and c.specialties }}</textarea></div>
+  <div class="col-12 border-top pt-3 mt-3"><h3 class="h6 mb-1">{{ t('cp_f_packages') }}</h3>
+    <p class="small alp-muted mb-2">{{ t('cp_f_packages_hint') }}</p>
+    {% set pk = c.package_list if c else [] %}
+    <div class="row g-2">
+      {% for i in range(4) %}{% set p = pk[i] if i < pk|length else None %}
+      <div class="col-sm-6"><div class="input-group">
+        <input name="pkg_sessions" type="number" min="1" max="100" class="form-control" style="max-width: 110px" aria-label="{{ t('cp_f_sessions') }} {{ i + 1 }}" placeholder="{{ t('cp_f_sessions') }}" value="{{ p.sessions if p }}">
+        <input name="pkg_price" inputmode="numeric" class="form-control" aria-label="{{ t('cp_f_price') }} {{ i + 1 }}" placeholder="{{ t('cp_f_price') }}" value="{{ p.price if p }}">
+      </div></div>
+      {% endfor %}
+    </div></div>
   {% if c and c.image %}
   <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="{{ prefix }}-rm" name="remove_image" value="1">
     <label class="form-check-label" for="{{ prefix }}-rm">{{ t('remove_photo') }}</label></div>

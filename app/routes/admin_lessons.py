@@ -96,10 +96,34 @@ def lessons():
     }
     coaches = Coach.query.filter_by(is_active=True).order_by(Coach.id).all()
     s = Settings.query.first()
-    return render_template('admin/lessons.html', lessons=rows, view=view, coach_id=coach_id, coaches=coaches,
+    from app.models.coach_training_request import CoachTrainingRequest as PR
+    packages = PR.query.filter_by(status='new').order_by(PR.created_at.desc()).limit(100).all()
+    return render_template('admin/lessons.html', packages=packages,
+                           pkg_wa={r.id: ls.wa_number(r.phone) for r in packages}, lessons=rows, view=view, coach_id=coach_id, coaches=coaches,
                            stats=stats, courts=ls.courts(), hours=venue_hours(s), today=date.today(),
                            wa={x.id: ls.player_whatsapp(x, url_for('public.lesson_status', token=x.token, _external=True))
                                for x in rows})
+
+
+@admin_bp.route('/lessons/packages/<int:req_id>', methods=['POST'])
+@login_required
+@permission_required(PERM)
+def lesson_package_done(req_id):
+    """Mark a package request as handled (the team called the player back), or delete it."""
+    from app.models.coach_training_request import CoachTrainingRequest as PR
+    req = db.session.get(PR, req_id) or abort(404)
+    if request.form.get('action') == 'delete':
+        db.session.delete(req)
+    else:
+        req.status = 'done'
+        try:
+            log_activity(action='package_request_done', entity_type='coach', entity_id=req.coach_id,
+                         title='Package request handled', note=f'{req.full_name} · {req.package_name} · {req.package_price or 0:,} IQD',
+                         payment_method='system')
+        except Exception as exc:
+            print('Activity log error:', exc)
+    db.session.commit()
+    return redirect(url_for('admin.lessons') + '#packages')
 
 
 @admin_bp.route('/lessons/api/slots')

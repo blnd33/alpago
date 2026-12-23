@@ -21,6 +21,7 @@ os.environ['ENABLE_SCHEDULER'] = 'false'
 from app import create_app, db  # noqa: E402
 from app.models import User  # noqa: E402
 from app.models.coach import Coach  # noqa: E402
+from app.models.coach_training_request import CoachTrainingRequest as PR  # noqa: E402
 from app.models.settings import Settings  # noqa: E402
 from app.services import site_content  # noqa: E402
 from app.utils import rate_limit as rl  # noqa: E402
@@ -115,6 +116,46 @@ with app.app_context():
     check(guest.get('/coaches/999999').status_code == 404, 'an unknown coach has no page')
     check(f'/coaches/{hidden.id}' not in guest.get(f'/coaches/{k.id}').get_data(as_text=True), 'hidden coaches are not listed')
     check(f'/coaches/{k.id}' in guest.get('/coaches').get_data(as_text=True), 'the booking page links to the profile')
+
+    print('\n== packages ==')
+    admin.post(f'/admin/coaches/{k.id}/edit', data={'name': 'Karwan Ahmed', 'status': 'available', 'is_active': '1',
+               'title': 'Head coach', 'bio': 'Coaching since 2017.',
+               'pkg_sessions': ['6', '1', '10', '', '0'], 'pkg_price': ['200,000', '35000', '300000', '5000', '9']})
+    k = fresh(k.id)
+    pk = k.package_list
+    check([(p['sessions'], p['price']) for p in pk] == [(1, 35000), (6, 200000), (10, 300000)],
+          'packages saved, empty or broken rows dropped, fewest sessions first')
+    check([p['save'] for p in pk] == [0, 10000, 50000] and [p['best'] for p in pk] == [False, False, True],
+          'savings worked out from the hourly price; the cheapest per session is "best value"')
+    html = guest.get(f'/coaches/{k.id}').get_data(as_text=True)
+    check('Training packages' in html and 'Best value' in html and 'Save 50,000 IQD' in html, 'the page shows the packages')
+    check('wa.me/' in html and 'Karwan' in html, 'and a WhatsApp button with a message about the coach')
+    ten = next(p for p in pk if p['sessions'] == 10)
+    url = f'/coaches/{k.id}/package'
+    r = guest.post(url, data={'package': ten['i'], 'name': 'Sara', 'phone': '12'})
+    check(r.status_code == 302 and 'err=details' in r.headers['Location'] and PR.query.count() == 0, 'a request without a phone is refused')
+    r = guest.post(url, data={'package': 99, 'name': 'Sara', 'phone': '0750 222 3344'})
+    check('err=package' in r.headers['Location'] and PR.query.count() == 0, 'an unknown package is refused')
+    r = guest.post(url, data={'package': ten['i'], 'name': 'Sara', 'phone': '0750 222 3344', 'website': 'spam'})
+    check(PR.query.count() == 0, 'bots filling the hidden field are ignored')
+    r = guest.post(url, data={'package': ten['i'], 'name': 'Sara Test', 'phone': '0750 222 3344', 'level': 'beginner'})
+    req = PR.query.first()
+    check(r.status_code == 302 and 'sent=1' in r.headers['Location'] and req and req.package_sessions == 10
+          and req.package_price == 300000 and req.level == 'beginner' and req.status == 'new', 'a package request is saved')
+    check('Request sent' in guest.get(r.headers['Location']).get_data(as_text=True), 'the guest sees it was sent')
+    page = admin.get('/admin/lessons').get_data(as_text=True)
+    check('Package requests' in page and 'Sara Test' in page and 'wa.me/9647502223344' in page, 'staff see it under Coach sessions')
+    admin.post(f'/admin/lessons/packages/{req.id}')
+    db.session.expire_all()
+    check(db.session.get(PR, req.id).status == 'done' and 'Sara Test' not in admin.get('/admin/lessons').get_data(as_text=True),
+          '"Done" takes it off the list')
+    admin.post(f'/admin/lessons/packages/{req.id}', data={'action': 'delete'})
+    db.session.expire_all()
+    check(db.session.get(PR, req.id) is None, 'and it can be deleted')
+    check(guest.post(f'/coaches/{hidden.id}/package', data={'package': 0}).status_code == 404, 'no requests for hidden coaches')
+    home = guest.get('/').get_data(as_text=True)
+    check(f'/coaches/{k.id}' in home and f'/coaches/{soon.id}' in home and f'/coaches/{hidden.id}"' not in home,
+          'the home page shows cards for the coaches on the website')
 
     for lang in ('ar', 'ku'):
         guest.get(f'/set-language/{lang}')

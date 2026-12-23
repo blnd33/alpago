@@ -32,6 +32,8 @@ class Coach(db.Model):
     languages = db.Column(db.String(120))         # free text: "Kurdish, Arabic, English"
     specialties = db.Column(db.Text)              # one per line
     instagram = db.Column(db.String(60))          # handle, without @
+    packages = db.Column(db.Text)                 # JSON [{"s": 6, "p": 200000}, ...]: sessions -> package price
+    MAX_PACKAGES = 4
 
     PROFILE_LEVELS = ('beginner', 'intermediate', 'advanced', 'kids')
 
@@ -66,6 +68,32 @@ class Coach(db.Model):
         h = h.strip('/@ ').split('/')[0].split('?')[0]
         return h if h and all(ch.isalnum() or ch in '._' for ch in h) else ''
 
+    @property
+    def package_list(self):
+        """Packages, fewest sessions first, with the saving against single sessions and the best value marked."""
+        try:
+            raw = json.loads(self.packages or '[]')
+        except ValueError:
+            raw = []
+        single = int(self.lesson_price or 0)
+        out = []
+        for i, x in enumerate(raw if isinstance(raw, list) else []):
+            try:
+                n, price = int(x.get('s')), int(x.get('p'))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if 1 <= n <= 100 and price > 0:
+                out.append({'i': i, 'sessions': n, 'price': price, 'each': price / n,
+                            'save': max(0, n * single - price) if single else 0, 'best': False})
+        out.sort(key=lambda p: (p['sessions'], p['price']))
+        saving = [p for p in out if p['save'] > 0]
+        if len(out) > 1 and saving:
+            min(saving, key=lambda p: (p['each'], -p['sessions']))['best'] = True
+        return out
+
+    def package(self, index):
+        return next((p for p in self.package_list if p['i'] == index), None)
+
     def set_profile(self, form):
         """Read the profile fields of the admin coach form."""
         self.title = (form.get('title') or '').strip()[:80] or None
@@ -79,6 +107,16 @@ class Coach(db.Model):
         self.specialties = '\n'.join(ln.strip() for ln in (form.get('specialties') or '').splitlines() if ln.strip())[:2000] or None
         self.instagram = (form.get('instagram') or '').strip()[:60] or None
         self.instagram = self.instagram_handle or None
+        rows = []
+        for n, price in zip(form.getlist('pkg_sessions'), form.getlist('pkg_price')):
+            digits = ''.join(ch for ch in (price or '') if ch.isdigit())
+            try:
+                n, price = int(n or 0), int(digits or 0)
+            except ValueError:
+                continue
+            if 1 <= n <= 100 and 0 < price < 100_000_000:
+                rows.append({'s': n, 'p': price})
+        self.packages = json.dumps(rows[:self.MAX_PACKAGES]) if rows else None
 
     # ---------- lessons ----------
     def hours_for(self, weekday):

@@ -38,6 +38,34 @@
   </select>
 </form>
 
+{% if packages %}
+<section class="card mb-4" id="packages" aria-labelledby="pkgTitle">
+  <div class="card-body">
+    <h2 class="h5 mb-1" id="pkgTitle">{{ t('pkg_requests') }} <span class="alp-pill alp-pill--pending">{{ packages|length }}</span></h2>
+    <p class="small alp-muted">{{ t('pkg_requests_hint') }}</p>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <tbody>
+      {% for r in packages %}
+        <tr>
+          <td><strong>{{ r.full_name }}</strong><div class="small alp-muted" dir="ltr" style="text-align: start">{{ r.phone }}</div></td>
+          <td>{{ r.coach.name }}<div class="small alp-muted">{{ r.package_sessions }} × · {{ (r.package_price or 0)|iqd }}{% if r.level %} · {{ t('level_' ~ r.level) }}{% endif %}</div></td>
+          <td class="small alp-muted">{% if r.created_at %}{{ r.created_at.day }}/{{ r.created_at.month }} · {{ r.created_at|clock }}{% endif %}</td>
+          <td class="text-end"><div class="d-inline-flex gap-1">
+            {% if pkg_wa[r.id] %}<a class="btn btn-sm btn-outline-success" href="https://wa.me/{{ pkg_wa[r.id] }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+            <form method="post" action="{{ url_for('admin.lesson_package_done', req_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-primary"><i class="icon-check"></i> {{ t('pkg_done') }}</button></form>
+            <form method="post" action="{{ url_for('admin.lesson_package_done', req_id=r.id) }}" data-alp-confirm="{{ t('pkg_delete_confirm') }}" data-alp-danger data-alp-ok="{{ t('delete') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
+              <button class="btn btn-sm btn-outline-danger" aria-label="{{ t('delete') }}"><i class="icon-trash-2"></i></button></form>
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</section>
+{% endif %}
+
 {% if not coaches|selectattr('takes_lessons')|list %}
 <div class="alert alert-info d-flex gap-2 align-items-start">
   <i class="icon-graduation-cap mt-1"></i>
