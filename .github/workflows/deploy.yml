@@ -73,6 +73,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_guest_history.py
+      - name: Coach profile pages
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_coach_profiles.py
 
   deploy:
     needs: test

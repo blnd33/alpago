@@ -50,6 +50,18 @@ def coach_lessons():
                            max_hours=ls.MAX_HOURS, prefill_day=request.args.get('day') or '')
 
 
+@public_bp.route('/coaches/<int:coach_id>')
+def coach_profile(coach_id):
+    """A coach's public page: photo, about, what they teach, their week and a booking button."""
+    coach = db.session.get(Coach, coach_id)
+    if not coach or not coach.is_active:
+        abort(404)
+    others = [c for c in Coach.query.filter_by(is_active=True).order_by(Coach.id).all() if c.id != coach.id][:6]
+    week = [(d, coach.hours_for(d)) for d in range(7)] if coach.bookable else []
+    given = coach.lessons.filter(CoachLesson.status == 'completed').count()
+    return render_template('public/coach_profile.html', coach=coach, others=others, week=week, given=given)
+
+
 @public_bp.route('/api/coaches/<int:coach_id>/slots')
 @rate_limit(limit=90, per_seconds=60, scope='coach_slots')
 def coach_slots(coach_id):

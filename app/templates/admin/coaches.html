@@ -24,7 +24,7 @@
           <td>
             <div class="d-flex align-items-center gap-3">
               {% with coach_obj=coach, size=48 %}{% include 'partials/coach_photo.html' %}{% endwith %}
-              <div>{{ coach.name }}{% if coach.bio %}<div class="small alp-muted text-truncate" style="max-width: 320px">{{ coach.bio }}</div>{% endif %}</div>
+              <div><a class="alp-link" href="{{ url_for('public.coach_profile', coach_id=coach.id) }}" target="_blank" rel="noopener">{{ coach.name }}</a>{% if coach.title %} <span class="small alp-muted">· {{ coach.title }}</span>{% endif %}{% if coach.bio %}<div class="small alp-muted text-truncate" style="max-width: 320px">{{ coach.bio }}</div>{% endif %}</div>
             </div>
           </td>
           <td>
@@ -79,6 +79,26 @@
   </div>
   <div class="col-12"><label class="form-label" for="{{ prefix }}-bio">{{ t('bio') }}</label>
     <textarea id="{{ prefix }}-bio" name="bio" class="form-control" rows="3">{{ c.bio if c and c.bio }}</textarea></div>
+  <div class="col-12 border-top pt-3 mt-3"><h3 class="h6 mb-0">{{ t('cp_f_section') }}
+    {% if c %}<a class="small fw-normal ms-2" href="{{ url_for('public.coach_profile', coach_id=c.id) }}" target="_blank" rel="noopener">{{ t('cp_view') }} ↗</a>{% endif %}</h3></div>
+  <div class="col-sm-8"><label class="form-label" for="{{ prefix }}-title">{{ t('cp_f_title') }}</label>
+    <input id="{{ prefix }}-title" name="title" class="form-control" maxlength="80" value="{{ c.title if c and c.title }}" placeholder="{{ t('cp_f_title_ph') }}"></div>
+  <div class="col-sm-4"><label class="form-label" for="{{ prefix }}-years">{{ t('cp_f_years') }}</label>
+    <input id="{{ prefix }}-years" name="years_experience" type="number" min="0" max="69" class="form-control" value="{{ c.years_experience if c and c.years_experience }}"></div>
+  <div class="col-12"><span class="form-label d-block">{{ t('cp_f_levels') }}</span>
+    <div class="d-flex flex-wrap gap-3">
+      {% for lv in ('beginner', 'intermediate', 'advanced', 'kids') %}
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="levels" value="{{ lv }}" id="{{ prefix }}-lv-{{ lv }}" {{ 'checked' if c and lv in c.level_list }}>
+        <label class="form-check-label" for="{{ prefix }}-lv-{{ lv }}">{{ t('cp_level_' ~ lv) }}</label></div>
+      {% endfor %}
+    </div></div>
+  <div class="col-sm-6"><label class="form-label" for="{{ prefix }}-lang">{{ t('cp_f_languages') }}</label>
+    <input id="{{ prefix }}-lang" name="languages" class="form-control" maxlength="120" value="{{ c.languages if c and c.languages }}" placeholder="{{ t('cp_f_languages_ph') }}"></div>
+  <div class="col-sm-6"><label class="form-label" for="{{ prefix }}-ig">{{ t('cp_f_instagram') }}</label>
+    <div class="input-group"><span class="input-group-text">@</span>
+      <input id="{{ prefix }}-ig" name="instagram" class="form-control" maxlength="60" dir="ltr" value="{{ c.instagram if c and c.instagram }}"></div></div>
+  <div class="col-12"><label class="form-label" for="{{ prefix }}-sp">{{ t('cp_f_specialties') }}</label>
+    <textarea id="{{ prefix }}-sp" name="specialties" class="form-control" rows="3" placeholder="{{ t('cp_f_specialties_ph') }}">{{ c.specialties if c and c.specialties }}</textarea></div>
   {% if c and c.image %}
   <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="{{ prefix }}-rm" name="remove_image" value="1">
     <label class="form-check-label" for="{{ prefix }}-rm">{{ t('remove_photo') }}</label></div>

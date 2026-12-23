@@ -1,0 +1,102 @@
+{% extends 'public/base.html' %}
+{% block title %}{{ coach.name }}{% if coach.title %} · {{ coach.title }}{% endif %}{% endblock %}
+{% block description %}{{ (coach.bio or t('cp_meta')|replace('{name}', coach.name))|truncate(155) }}{% endblock %}
+
+{% block page %}
+<main id="main" class="cp">
+  <section class="ws-section cp-hero">
+    <div class="ws-wrap cp-hero__grid">
+      <div class="cp-photo">
+        {% if coach.image %}
+          <img src="{{ url_for('static', filename=coach.image) }}" alt="{{ coach.name }}" width="560" height="700">
+        {% else %}
+          <span class="cp-photo__initial" aria-hidden="true">{{ (coach.name or '?')[:1]|upper }}</span>
+        {% endif %}
+        {% if coach.status == 'coming_soon' %}<span class="cp-photo__tag">{{ t('coach_status_coming_soon') }}</span>{% endif %}
+      </div>
+
+      <div class="cp-intro">
+        <a class="cp-back" href="{{ url_for('public.coach_lessons') }}"><span class="ws-arr" aria-hidden="true">←</span> {{ t('cp_all') }}</a>
+        <span class="ws-label">{{ coach.title or t('coach') }}</span>
+        <h1 class="ws-display ws-h2 cp-name">{{ coach.name }}</h1>
+
+        <dl class="cp-facts">
+          {% if coach.years_experience %}<div><dt>{{ t('cp_years') }}</dt><dd class="ws-num">{{ coach.years_experience }}+</dd></div>{% endif %}
+          {% if given >= 5 %}<div><dt>{{ t('cp_given') }}</dt><dd class="ws-num">{{ given }}</dd></div>{% endif %}
+          {% if coach.bookable %}<div><dt>{{ t('cp_price') }}</dt><dd>{% if coach.lesson_price %}<span class="ws-num">{{ coach.lesson_price|iqd }}</span>{% else %}<small>{{ t('price_at_venue') }}</small>{% endif %}</dd></div>{% endif %}
+        </dl>
+
+        {% if coach.level_list %}
+        <div class="cp-row"><span class="cp-row__k">{{ t('cp_levels') }}</span>
+          <ul class="cp-pills">{% for lv in coach.level_list %}<li>{{ t('cp_level_' ~ lv) }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if coach.languages %}
+        <div class="cp-row"><span class="cp-row__k">{{ t('cp_languages') }}</span><span>{{ coach.languages }}</span></div>
+        {% endif %}
+
+        <div class="cp-cta">
+          {% if coach.bookable %}
+            <a class="ws-btn" href="{{ url_for('public.coach_lessons', coach_id=coach.id) }}">{{ t('cp_book')|replace('{name}', coach.name.split(' ')[0]) }}</a>
+          {% elif coach.status == 'coming_soon' %}
+            <p class="cp-note">{{ t('cp_soon')|replace('{name}', coach.name.split(' ')[0]) }}</p>
+          {% else %}
+            <p class="cp-note">{{ t('cp_not_booking') }}</p>
+          {% endif %}
+          {% if coach.instagram_handle %}
+            <a class="ws-link" href="https://instagram.com/{{ coach.instagram_handle }}" target="_blank" rel="noopener">@{{ coach.instagram_handle }} <span class="ws-arr" aria-hidden="true">→</span></a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% if coach.bio or coach.specialty_list or week %}
+  <section class="ws-section ws-section--tight cp-body">
+    <div class="ws-wrap cp-body__grid">
+      <div>
+        {% if coach.bio %}
+        <h2 class="cp-h">{{ t('cp_about')|replace('{name}', coach.name.split(' ')[0]) }}</h2>
+        <div class="cp-bio">{% for para in coach.bio.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}</div>
+        {% endif %}
+        {% if coach.specialty_list %}
+        <h2 class="cp-h">{{ t('cp_specialties') }}</h2>
+        <ul class="cp-list">{% for sp in coach.specialty_list %}<li>{{ sp }}</li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+      {% if week %}
+      <aside class="cp-week" aria-labelledby="cpWeek">
+        <h2 class="cp-h" id="cpWeek">{{ t('cp_week') }}</h2>
+        <ul>
+          {% for d, hours in week %}
+          <li class="{{ 'is-off' if not hours }}">
+            <span>{{ t('weekday_' ~ d) }}</span>
+            <span class="ws-num" dir="ltr">{% if hours %}{{ hours[0]|hour }} – {{ ((hours[-1] + 1) % 24)|hour }}{% else %}—{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="cp-note small">{{ t('cp_week_note') }}</p>
+        <a class="ws-btn ws-btn--line ws-btn--block" href="{{ url_for('public.coach_lessons', coach_id=coach.id) }}">{{ t('cp_pick_time') }}</a>
+      </aside>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if others %}
+  <section class="ws-section ws-section--tight ws-section--cream">
+    <div class="ws-wrap">
+      <h2 class="cp-h">{{ t('cp_others') }}</h2>
+      <ul class="cp-others">
+        {% for o in others %}
+        <li><a href="{{ url_for('public.coach_profile', coach_id=o.id) }}">
+          {% with coach_obj=o, size=56 %}{% include 'partials/coach_photo.html' %}{% endwith %}
+          <span><strong>{{ o.name }}</strong><small>{{ o.title or (t('coach_status_coming_soon') if o.status == 'coming_soon' else t('coach')) }}</small></span>
+          <span class="ws-arr" aria-hidden="true">→</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

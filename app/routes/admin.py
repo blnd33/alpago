@@ -836,6 +836,7 @@ def add_coach():
         if status not in [Coach.STATUS_AVAILABLE, Coach.STATUS_COMING_SOON]:
             status = Coach.STATUS_AVAILABLE
         coach = Coach(name=name, bio=bio, status=status, is_active=is_active)
+        coach.set_profile(request.form)
         if 'image' in request.files:
             file = request.files['image']
             if file and file.filename and allowed_file(file.filename):
@@ -867,6 +868,7 @@ def edit_coach(coach_id):
         if status in [Coach.STATUS_AVAILABLE, Coach.STATUS_COMING_SOON]:
             coach.status = status
         coach.is_active = to_bool(request.form.get('is_active'), default=bool(coach.is_active))
+        coach.set_profile(request.form)
         remove_image = to_bool(request.form.get('remove_image'), default=False)
         if remove_image and coach.image:
             delete_coach_image(coach.image)

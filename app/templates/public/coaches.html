@@ -30,6 +30,7 @@
   .lc-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
             border-top: 1px solid var(--alp-sand); margin-top: 22px; padding-top: 16px; }
   .lc-sum strong { font-family: var(--alp-font-display); font-size: 28px; font-weight: 300; }
+  .lc-profile { display: inline-flex; margin-top: 10px; }
   .lc-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 {% endblock %}
@@ -59,14 +60,16 @@
       {% for c in coaches %}
       <label class="lc-coach">
         <input type="radio" name="coach_id" value="{{ c.id }}" {{ 'checked' if chosen and chosen.id == c.id }}
-               data-price="{{ c.lesson_price or 0 }}" data-bio="{{ c.bio or '' }}">
+               data-price="{{ c.lesson_price or 0 }}" data-bio="{{ c.bio or '' }}" data-profile="{{ url_for('public.coach_profile', coach_id=c.id) }}">
         {% with coach_obj=c, size=64 %}{% include 'partials/coach_photo.html' %}{% endwith %}
         <span><strong>{{ c.name }}</strong>
+          {% if c.title %}<small class="d-block">{{ c.title }}</small>{% endif %}
           <small>{% if c.lesson_price %}{{ c.lesson_price|iqd }} / {{ t('hour') }}{% else %}{{ t('price_at_venue') }}{% endif %}</small></span>
       </label>
       {% endfor %}
     </div>
     <p class="lc-bio" id="coachBio" aria-live="polite"></p>
+    <a class="ws-link lc-profile" id="coachProfile" href="#" hidden>{{ t('cp_profile') }} <span class="ws-arr" aria-hidden="true">→</span></a>
   </section>
 
   <section class="lc-step" aria-labelledby="st2" id="step2" hidden>
@@ -181,6 +184,7 @@
     var c = coachInput();
     if (!c) return;
     $('coachBio').textContent = c.dataset.bio || '';
+    $('coachProfile').href = c.dataset.profile; $('coachProfile').hidden = false;
     $('step2').hidden = false;
     document.querySelectorAll('[data-days-for]').forEach(function (g) { g.hidden = g.dataset.daysFor !== c.value; });
     var group = document.querySelector('[data-days-for="' + c.value + '"]');

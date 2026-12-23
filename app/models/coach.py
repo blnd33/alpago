@@ -25,6 +25,16 @@ class Coach(db.Model):
     takes_lessons = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     schedule_token = db.Column(db.String(48), unique=True, index=True)   # coach's private schedule link
 
+    # Public profile page (/coaches/<id>)
+    title = db.Column(db.String(80))              # "Head coach", "Former national player"…
+    years_experience = db.Column(db.Integer)
+    levels = db.Column(db.String(60))             # "beginner,intermediate,advanced,kids"
+    languages = db.Column(db.String(120))         # free text: "Kurdish, Arabic, English"
+    specialties = db.Column(db.Text)              # one per line
+    instagram = db.Column(db.String(60))          # handle, without @
+
+    PROFILE_LEVELS = ('beginner', 'intermediate', 'advanced', 'kids')
+
     training_requests = db.relationship(
         'CoachTrainingRequest',
         backref='coach',
@@ -36,6 +46,39 @@ class Coach(db.Model):
 
     def __repr__(self):
         return f'<Coach {self.id} - {self.name}>'
+
+    # ---------- profile ----------
+    @property
+    def level_list(self):
+        have = {x.strip() for x in (self.levels or '').split(',')}
+        return [lv for lv in self.PROFILE_LEVELS if lv in have]
+
+    @property
+    def specialty_list(self):
+        return [ln.strip(' -•\t') for ln in (self.specialties or '').splitlines() if ln.strip(' -•\t')][:12]
+
+    @property
+    def instagram_handle(self):
+        h = (self.instagram or '').strip()
+        for pre in ('https://', 'http://', 'www.', 'instagram.com/'):
+            if h.lower().startswith(pre):
+                h = h[len(pre):]
+        h = h.strip('/@ ').split('/')[0].split('?')[0]
+        return h if h and all(ch.isalnum() or ch in '._' for ch in h) else ''
+
+    def set_profile(self, form):
+        """Read the profile fields of the admin coach form."""
+        self.title = (form.get('title') or '').strip()[:80] or None
+        try:
+            years = int(form.get('years_experience') or 0)
+        except ValueError:
+            years = 0
+        self.years_experience = years if 0 < years < 70 else None
+        self.levels = ','.join(lv for lv in self.PROFILE_LEVELS if lv in form.getlist('levels')) or None
+        self.languages = (form.get('languages') or '').strip()[:120] or None
+        self.specialties = '\n'.join(ln.strip() for ln in (form.get('specialties') or '').splitlines() if ln.strip())[:2000] or None
+        self.instagram = (form.get('instagram') or '').strip()[:60] or None
+        self.instagram = self.instagram_handle or None
 
     # ---------- lessons ----------
     def hours_for(self, weekday):
