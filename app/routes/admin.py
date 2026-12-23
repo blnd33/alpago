@@ -898,6 +898,11 @@ def edit_coach(coach_id):
 @permission_required('can_manage_bookings')
 def delete_coach(coach_id):
     coach = Coach.query.get_or_404(coach_id)
+    held = coach.lessons.count()
+    if held:
+        flash(f'{coach.name} has {held} session(s) on record, which the money reports count. '
+              f'To take them off the website, edit the coach and untick "Active" instead.', 'warning')
+        return redirect(url_for('admin.manage_coaches'))
     try:
         cid = coach.id
         cname = coach.name

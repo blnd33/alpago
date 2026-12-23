@@ -102,9 +102,9 @@
     <div class="pub-card">
       <div class="row g-3">
         <div class="col-sm-6"><label class="form-label" for="f-name">{{ t('your_name') }}</label>
-          <input id="f-name" name="name" class="form-control" maxlength="100" autocomplete="name" required></div>
+          <input id="f-name" name="name" class="form-control" maxlength="100" autocomplete="name" required value="{{ me.name if me else '' }}"></div>
         <div class="col-sm-6"><label class="form-label" for="f-phone">{{ t('customer_phone') }}</label>
-          <input id="f-phone" name="phone" type="tel" class="form-control" maxlength="20" autocomplete="tel" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+          <input id="f-phone" name="phone" type="tel" class="form-control" maxlength="20" autocomplete="tel" dir="ltr" placeholder="07xx xxx xxxx" required value="{{ me.phone if me else '' }}"></div>
         <div class="col-sm-4"><label class="form-label" for="f-players">{{ t('players') }}</label>
           <select id="f-players" name="players" class="form-select">{% for n in range(1, 5) %}<option>{{ n }}</option>{% endfor %}</select></div>
         <div class="col-sm-8"><label class="form-label" for="f-level">{{ t('your_level') }}</label>

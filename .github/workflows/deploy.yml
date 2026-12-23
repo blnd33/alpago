@@ -77,6 +77,10 @@ jobs:
         env:
           ENABLE_SCHEDULER: "false"
         run: python tests/test_coach_profiles.py
+      - name: Coaches end to end
+        env:
+          ENABLE_SCHEDULER: "false"
+        run: python tests/test_coach_integration.py
 
   deploy:
     needs: test

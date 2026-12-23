@@ -122,9 +122,9 @@
         {% if err == 'package' %}<p class="bk-err" role="alert">{{ t('cp_err_package') }}</p>{% endif %}
         <div class="cp-pk__who">
           <div class="bk-field"><label for="pkName">{{ t('ws_your_name') }}</label>
-            <input id="pkName" name="name" autocomplete="name" maxlength="120" required></div>
+            <input id="pkName" name="name" autocomplete="name" maxlength="120" required value="{{ me.name if me else '' }}"></div>
           <div class="bk-field"><label for="pkPhone">{{ t('ws_phone') }}</label>
-            <input id="pkPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required></div>
+            <input id="pkPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="07xx xxx xxxx" required value="{{ me.phone if me else '' }}"></div>
           <div class="bk-field"><label for="pkLevel">{{ t('cp_your_level') }}</label>
             <select id="pkLevel" name="level"><option value="">—</option>
               {% for lv in ('beginner', 'intermediate', 'advanced') %}<option value="{{ lv }}">{{ t('level_' ~ lv) }}</option>{% endfor %}</select></div>

@@ -42,6 +42,12 @@ LESSON_STRINGS = {
     'cp_err_details': ('Enter your name and phone number.', 'أدخل اسمك ورقم هاتفك.', 'ناڤ و ژمارا تەلەفۆنا خۆ بنڤیسە.'),
     'cp_sent_title': ('Request sent', 'تم إرسال الطلب', 'داخواز هاتە هنارتن'),
     'cp_sent_body': ('Thank you. We will message you on WhatsApp shortly to plan your sessions with {name}.', 'شكراً لك. سنراسلك على واتساب قريباً لتنظيم جلساتك مع {name}.', 'سوپاس. ئەم دێ ب زوویی ل سەر واتسئاپێ نامەیەکێ بۆ تە هنێرین دا سێشنێن تە دگەل {name} ڕێک بێخین.'),
+    'cs_packages': ('Package requests', 'طلبات الباقات', 'داخوازێن پاکێجان'),
+    'cs_packages_hint': ('Players who asked for one of your packages. The club calls them to set the days; they show here until that is done.',
+                         'لاعبون طلبوا إحدى باقاتك. يتصل بهم النادي لتحديد الأيام، وتبقى هنا حتى يتم ذلك.',
+                         'یاریزانێن داخوازا ئێک ژ پاکێجێن تە کرین. یانە پەیوەندیێ پێ دکەت دا ڕۆژان دیار بکەت؛ هەتا ئەو ب دوماهیک دهێت ل ڤێرە دمینن.'),
+    'mine_sessions': ('Coach sessions', 'جلسات التدريب', 'سێشنێن ڕاهێنانێ'),
+    'mine_sessions_past': ('Past sessions', 'الجلسات السابقة', 'سێشنێن بوری'),
     'cp_meet': ('Meet the coaches', 'تعرّف على المدربين', 'ڕاهێنەران بناسە'),
     # admin: packages
     'cp_f_packages': ('Training packages', 'باقات التدريب', 'پاکێجێن ڕاهێنانێ'),

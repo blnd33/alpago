@@ -33,6 +33,24 @@
   <div class="pub-card py-3"><span class="alp-label">{{ t('hours_taught_month') }}</span><div class="h3 mb-0 mt-1">{{ stats.month_hours }}</div></div>
 </section>
 
+{% if packages %}
+<section class="cs-day">
+  <h2>{{ t('cs_packages') }} <span class="alp-pill alp-pill--pending">{{ packages|length }}</span></h2>
+  <p class="small alp-muted">{{ t('cs_packages_hint') }}</p>
+  {% for r in packages %}
+  <div class="cs-item is-pending">
+    <div class="cs-time alp-num">{{ r.package_sessions }}×</div>
+    <div>
+      <strong>{{ r.full_name }}</strong>
+      <div class="small alp-muted">{{ (r.package_price or 0)|iqd }}{% if r.level %} · {{ t('level_' ~ r.level) }}{% endif %}{% if r.created_at %} · {{ r.created_at.day }}/{{ r.created_at.month }}{% endif %}
+        {% if r.note %}<div>“{{ r.note }}”</div>{% endif %}</div>
+    </div>
+    <div class="text-end"><a class="small" href="tel:{{ r.phone }}" dir="ltr">{{ r.phone }}</a></div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
 {% for d, items in by_day.items() %}
 <section class="cs-day {{ 'is-today' if d == today }}">
   <h2>{% if d == today %}{{ t('today') }} · {% endif %}{{ t('weekday_' ~ d.weekday()) }} {{ d.day }}/{{ d.month }}</h2>

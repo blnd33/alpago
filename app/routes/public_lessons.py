@@ -28,6 +28,26 @@ def _int(v, default=None):
         return default
 
 
+def _remember(resp, phone, name):
+    """Remember the guest on this browser (My bookings, form prefill) once they have shown they own a session."""
+    try:
+        from app.services import guest_history
+        me = guest_history.current()
+        if phone and (not me or me['phone'] != guest_history.phone_key(phone)):
+            guest_history.remember(resp, phone, name)
+    except Exception as exc:
+        print('Remember guest error:', exc)
+    return resp
+
+
+def _me():
+    try:
+        from app.services import guest_history
+        return guest_history.prefill() if guest_history.on() else {}
+    except Exception:
+        return {}
+
+
 def _private(resp):
     """Pages reached by a secret link: never cached or indexed."""
     resp = make_response(resp)
@@ -46,7 +66,7 @@ def coach_lessons():
     if chosen is None and len(coaches) == 1:
         chosen = coaches[0]
     days = {c.id: [(d.isoformat(), d.weekday()) for d in ls.upcoming_days(c)] for c in coaches}
-    return render_template('public/coaches.html', coaches=coaches, chosen=chosen, days=days,
+    return render_template('public/coaches.html', coaches=coaches, chosen=chosen, days=days, me=_me(),
                            max_hours=ls.MAX_HOURS, prefill_day=request.args.get('day') or '')
 
 
@@ -63,7 +83,7 @@ def coach_profile(coach_id):
     wa = ls.wa_number(s.whatsapp or s.phone) if s else ''
     return render_template('public/coach_profile.html', coach=coach, others=others, week=week, given=given,
                            venue_wa=wa, sent=request.args.get('sent') == '1',
-                           chosen=_int(request.args.get('package')), err=request.args.get('err'))
+                           chosen=_int(request.args.get('package')), err=request.args.get('err'), me=_me())
 
 
 @public_bp.route('/coaches/<int:coach_id>/package', methods=['POST'])
@@ -97,7 +117,7 @@ def coach_package(coach_id):
                       url='/admin/lessons#packages', ntype='lesson_request')
     except Exception as exc:
         print('Notify error:', exc)
-    return redirect(url_for('public.coach_profile', coach_id=coach.id, sent=1) + '#packages')
+    return _remember(redirect(url_for('public.coach_profile', coach_id=coach.id, sent=1) + '#packages'), phone, name)
 
 
 @public_bp.route('/api/coaches/<int:coach_id>/slots')
@@ -146,9 +166,10 @@ def _guest_can_cancel(lesson):
 @public_bp.route('/lessons/<token>')
 def lesson_status(token):
     lesson = _lesson_or_404(token)
-    return _private(render_template('public/lesson_status.html', lesson=lesson, is_new=request.args.get('new') == '1',
+    return _remember(_private(render_template('public/lesson_status.html', lesson=lesson, is_new=request.args.get('new') == '1',
                                     can_cancel=_guest_can_cancel(lesson), cancel_hours=GUEST_CANCEL_HOURS,
-                                    venue_wa=ls.wa_number(ls.settings().whatsapp or ls.settings().phone)))
+                                    venue_wa=ls.wa_number(ls.settings().whatsapp or ls.settings().phone))),
+                     lesson.player_phone, lesson.player_name)
 
 
 @public_bp.route('/lessons/<token>/cancel', methods=['POST'])
@@ -190,6 +211,8 @@ def coach_schedule(token):
     month_lessons = coach.lessons.filter(CoachLesson.status == 'completed', CoachLesson.day >= month_start).all()
     stats = {'month_lessons': len(month_lessons), 'month_hours': sum(x.hours for x in month_lessons),
              'upcoming': sum(1 for x in rows if x.is_active and x.start_at >= datetime.now())}
+    packages = sorted((r for r in coach.training_requests if r.status == 'new'),
+                      key=lambda r: r.created_at or datetime.min, reverse=True)
     return _private(render_template('public/coach_schedule.html', coach=coach, by_day=by_day, today=today,
-                                    stats=stats, days=SCHEDULE_DAYS,
+                                    stats=stats, days=SCHEDULE_DAYS, packages=packages,
                                     weekly=[(d, [h for h in order if h in coach.hours_for(d)]) for d in range(7)]))

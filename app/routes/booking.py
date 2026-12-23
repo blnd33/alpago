@@ -733,7 +733,7 @@ def my_bookings():
         error = True
     me = guest_history.current()
     data = guest_history.history(me['phone']) if me else None
-    if data is not None and not data['upcoming'] and not data['past']:
+    if data is not None and not (data['upcoming'] or data['past'] or data['sessions_upcoming'] or data['sessions_past']):
         data = None   # remembered, but every booking has since been removed: ask again
     html = render_template('booking/mine.html', data=data, error=error,
                            code=(request.form.get('code') or '')[:16], manage_on=bc.site_extras.flag('x_guest_manage_on'))

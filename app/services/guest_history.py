@@ -76,6 +76,20 @@ def bookings_for(key):
     return [b for b in rows if phone_key(b.customer_phone) == key]
 
 
+def lessons_for(key):
+    """Every coach session booked with this phone, newest first."""
+    if not key:
+        return []
+    from sqlalchemy import func
+    from app.models.coach_lesson import CoachLesson
+    bare = CoachLesson.player_phone
+    for ch in (' ', '-', '+', '(', ')', '.'):
+        bare = func.replace(bare, ch, '')
+    rows = (CoachLesson.query.filter(bare.like(f'%{key[-7:]}'))
+            .order_by(CoachLesson.start_at.desc()).limit(200).all())
+    return [x for x in rows if phone_key(x.player_phone) == key]
+
+
 def _starts(b):
     return datetime.combine(b.date, b.start_time) if b.date and b.start_time else None
 
@@ -92,11 +106,17 @@ def history(key, now=None):
         else:
             past.append(b)
     upcoming.sort(key=lambda b: _starts(b) or now)
+    sessions = lessons_for(key)
+    s_next = sorted((x for x in sessions if x.is_active and x.end_at > now), key=lambda x: x.start_at)
+    s_past = [x for x in sessions if x not in s_next][:PAST_SHOWN]
     played = [b for b in past if b.status in PLAYED]
     courts = Counter(b.stadium.name for b in played if b.stadium)
     hours = sum(float(b.duration_hours or 1) for b in played)
     latest = rows[0] if rows else None
+    newest_session = sessions[0] if sessions else None
     return {
+        'sessions_upcoming': s_next,
+        'sessions_past': s_past,
         'upcoming': upcoming,
         'past': past[:PAST_SHOWN],
         'more_past': max(0, len(past) - PAST_SHOWN),
@@ -104,8 +124,8 @@ def history(key, now=None):
         'hours': int(hours) if hours == int(hours) else round(hours, 1),
         'favourite': courts.most_common(1)[0][0] if courts else None,
         'since': min((b.date for b in rows if b.date), default=None),
-        'name': (latest.customer_name if latest else '') or '',
-        'phone': (latest.customer_phone if latest else '') or '',
+        'name': (latest.customer_name if latest else (newest_session.player_name if newest_session else '')) or '',
+        'phone': (latest.customer_phone if latest else (newest_session.player_phone if newest_session else '')) or '',
     }
 
 
@@ -117,4 +137,7 @@ def prefill():
     rows = bookings_for(me['phone'])
     if rows:
         return {'name': rows[0].customer_name or me['name'], 'phone': rows[0].customer_phone or ''}
+    sessions = lessons_for(me['phone'])
+    if sessions:
+        return {'name': sessions[0].player_name or me['name'], 'phone': sessions[0].player_phone or ''}
     return {'name': me['name'], 'phone': ''}

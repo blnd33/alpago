@@ -43,8 +43,25 @@
         </li>
         {% endfor %}
       </ul>
-      {% else %}
+      {% elif not data.sessions_upcoming %}
       <p class="mb-empty">{{ t('ws_mine_none_upcoming') }}</p>
+      {% endif %}
+
+      {% if data.sessions_upcoming or data.sessions_past %}
+      <h2 class="ws-h3 mb-h">{{ t('mine_sessions') }}</h2>
+      <ul class="mb-list">
+        {% for x in data.sessions_upcoming + data.sessions_past %}
+        <li class="mb-card{{ ' mb-card--next' if x in data.sessions_upcoming }}">
+          <a class="mb-card__link" href="{{ url_for('public.lesson_status', token=x.token) }}">
+            <span class="mb-card__day"><span>{{ t('weekday_' ~ x.day.weekday()) }} {{ x.day.day }}/{{ x.day.month }}/{{ x.day.year }}</span>
+              <span class="ws-num" dir="ltr">{{ x.time_label }}</span></span>
+            <span class="mb-card__court">{{ x.coach.name if x.coach else '' }}{% if x.court_name %} · {{ x.court_name }}{% endif %}{% if x.price %} · <span class="ws-num">{{ x.price|iqd }}</span>{% endif %}</span>
+            <span class="mb-status mb-status--{{ 'completed' if x.status == 'completed' else ('cancelled' if x.status in ('cancelled', 'no_show') else x.status) }}">{{ t('lesson_status_' ~ x.status) }}</span>
+            {% if x in data.sessions_upcoming %}<span class="mb-card__open">{{ t('ws_mine_open') }} <span class="ws-arr" aria-hidden="true">→</span></span>{% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
       {% endif %}
 
       {% if data.past %}
