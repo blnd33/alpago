@@ -275,6 +275,32 @@
     color: var(--text-primary);
   }
 
+  /* ─── Payment window ─── */
+  #paymentModal .modal-body { padding: 22px 24px !important; }
+  .pm-h { font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--alp-taupe-text); margin: 0 0 12px; }
+  [dir="rtl"] .pm-h { letter-spacing: 0; font-size: 14px; }
+  #paymentModal .pm-bill { padding: 6px 18px 16px !important; }
+  .pm-bill .summary-row { padding: 11px 0; }
+  .pm-bill .summary-row.d-none { display: none !important; }
+  .pm-sub { color: var(--alp-espresso) !important; font-weight: 500; }
+  .pm-net { margin-top: 12px; padding: 14px 16px !important; background: var(--alp-ivory); border-radius: var(--alp-radius-sm); border: 0 !important; }
+  .pm-net strong:first-child { font-weight: 500; color: var(--alp-espresso); }
+  .pm-net strong:last-child { font-family: var(--alp-font-display); font-weight: 400; font-size: clamp(26px, 2.6vw, 32px); color: var(--alp-espresso); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .pm-opt { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--alp-taupe-text); }
+  .pm-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+  .pm-methods .payment-method-btn { flex-direction: column; gap: 6px; min-height: 72px; padding: 10px 6px; line-height: 1.2; text-align: center;
+    background: var(--alp-white); border: 1px solid var(--alp-sand); border-radius: var(--alp-radius-sm); color: var(--alp-espresso); position: relative; }
+  .pm-methods .payment-method-btn i { font-size: 18px; color: var(--alp-taupe-text); }
+  .pm-methods .payment-method-btn.active { border: 2px solid var(--alp-espresso); background: var(--alp-ivory); color: var(--alp-espresso); padding: 9px 5px; }
+  .pm-methods .payment-method-btn.active i { color: var(--alp-espresso); }
+  .pm-methods .payment-method-btn.active::after { content: '✓'; position: absolute; top: 5px; inset-inline-end: 7px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--alp-espresso); color: var(--alp-ivory); font-size: 11px; line-height: 18px; text-align: center; }
+  #paymentModal .pos-credit-panel { background: var(--alp-ivory); border-color: var(--alp-sand); border-radius: var(--alp-radius-sm); padding: 12px 14px; }
+  #paymentModal .pos-credit-panel .d-flex { padding: 2px 0; }
+  #paymentModal .modal-footer, #debtModal .modal-footer { padding: 14px 24px; gap: 10px; }
+  #paymentModal .modal-footer > *, #debtModal .modal-footer > * { margin: 0; }
+  #debtModal .modal-body { padding: 22px 24px; }
+
   /* Split the bill */
   .split-panel { border-top: 1px solid var(--border); padding-top: 1rem; }
   .pos-member { border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--alp-radius); padding: .7rem .8rem; margin-bottom: .9rem; }
@@ -668,11 +694,11 @@
           <input name="name" id="debtName" class="form-control" required placeholder="{{ L('اسم الشخص') }}">
         </div>
         <div class="mb-3">
-          <label class="form-label">{{ L('رقم الهاتف') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <label class="form-label">{{ L('رقم الهاتف') }} <span class="pm-opt">{{ L('(اختياري)') }}</span></label>
           <input name="phone" id="debtPhone" class="form-control" placeholder="07xx xxx xxxx">
         </div>
         <div class="mb-3">
-          <label class="form-label">{{ L('ملاحظة') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+          <label class="form-label">{{ L('ملاحظة') }} <span class="pm-opt">{{ L('(اختياري)') }}</span></label>
           <textarea name="note" id="debtNote" class="form-control" rows="2"></textarea>
         </div>
         <div style="background:var(--bg-surface);border:1px solid rgba(154, 74, 60, 0.3);border-radius: var(--alp-radius);padding:0.9rem 1rem;display:flex;justify-content:space-between;align-items:center;">
@@ -707,8 +733,8 @@
 
             <!-- Invoice Summary -->
             <div class="col-md-6">
-              <h6 class="mb-3" style="color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;">{{ L('تفاصيل الفاتورة') }}</h6>
-              <div class="stat-card">
+              <h6 class="pm-h">{{ L('تفاصيل الفاتورة') }}</h6>
+              <div class="stat-card pm-bill">
                 {% if session.session_type == 'stadium' %}
                 <div class="summary-row">
                   <span>{{ L('وقت اللعب') }}</span>
@@ -719,8 +745,7 @@
                   <span>{{ L('المنتجات') }}</span>
                   <span>{{ '{:,.0f}'.format(session.get_orders_total()) }} IQD</span>
                 </div>
-                <hr>
-                <div class="summary-row">
+                <div class="summary-row pm-sub">
                   <span>{{ L('المجموع الفرعي') }}</span>
                   <span id="modalSubtotal">0 IQD</span>
                 </div>
@@ -736,17 +761,16 @@
                   <span>{{ L('خصم يدوي') }}</span>
                   <span id="modalManualDiscount">-0 IQD</span>
                 </div>
-                <hr style="border-width:2px;border-color:var(--border-strong);">
-                <div class="summary-row">
-                  <strong style="color:var(--text-primary);font-size:1rem;">{{ L('الصافي') }}</strong>
-                  <strong style="color:var(--primary);font-size:1.3rem;" id="modalTotal">0 IQD</strong>
+                <div class="summary-row pm-net">
+                  <strong>{{ L('الصافي') }}</strong>
+                  <strong id="modalTotal">0 IQD</strong>
                 </div>
               </div>
             </div>
 
             <!-- Payment Options -->
             <div class="col-md-6">
-              <h6 class="mb-3" style="color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;">{{ L('خيارات الدفع') }}</h6>
+              <h6 class="pm-h">{{ L('خيارات الدفع') }}</h6>
 
               <div class="mb-3">
                 <label class="form-label">{{ L('خصم يدوي (IQD)') }}</label>
@@ -755,14 +779,14 @@
               </div>
 
               <div class="mb-3">
-                <label class="form-label">{{ L('سبب الخصم') }} <span style="color:var(--text-muted);font-size:0.8rem;">{{ L('(اختياري)') }}</span></label>
+                <label class="form-label">{{ L('سبب الخصم') }} <span class="pm-opt">{{ L('(اختياري)') }}</span></label>
                 <input type="text" name="discount_note" class="form-control"
                        placeholder="{{ L('زبون دائم، عرض خاص...') }}">
               </div>
 
               <div class="mb-3">
                 <label class="form-label">{{ L('طريقة الدفع') }}</label>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="pm-methods">
                   <button type="button" class="payment-method-btn payment-method active" data-method="cash">
                     <i class="fas fa-money-bill-wave"></i>{{ L('نقدي') }}
                   </button>
