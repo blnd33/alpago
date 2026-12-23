@@ -298,11 +298,81 @@
   }
   .barcode-flash { animation: barcodeFlash 0.4s ease-out; }
 
+  /* ─── Session screen layout ─── */
+  .ps-head { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap;
+    background: var(--alp-white); border: 1px solid var(--alp-sand); border-radius: var(--alp-radius); padding: 18px 22px; margin-bottom: 14px; }
+  .ps-head__info { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .ps-head__icon { width: 48px; height: 48px; flex: none; border-radius: var(--alp-radius-sm); background: var(--alp-ivory);
+    display: grid; place-items: center; color: var(--alp-terracotta, var(--primary)); font-size: 20px; }
+  .ps-head__name { font-family: var(--alp-font-display); font-weight: 400; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.1; margin: 0 0 4px; color: var(--alp-espresso); }
+  .ps-head__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--alp-taupe-text); }
+  .ps-head__meta i { margin-inline-end: 4px; }
+  .ps-live { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: #EEF4EA; color: #3F6B35;
+    border: 1px solid #CFE0C7; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; }
+  [dir="rtl"] .ps-live { letter-spacing: 0; font-size: 12px; }
+  .ps-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: psPulse 1.6s ease-in-out infinite; }
+  @keyframes psPulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .ps-live::before { animation: none; } }
+  .ps-head__timer { text-align: end; }
+  .ps-head .timer-display { font-size: clamp(36px, 3.6vw, 48px) !important; }
+  .ps-head .timer-label { font-size: 12px; margin-top: 6px; }
+
+  .ps-find { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .ps-field { position: relative; margin: 0; }
+  .ps-field i { position: absolute; inset-inline-start: 16px; top: 50%; transform: translateY(-50%); color: var(--alp-taupe-text); pointer-events: none; }
+  .ps-field .form-control { padding-inline-start: 44px; background: var(--alp-white); border-radius: var(--alp-radius-sm); }
+  .ps-field:first-child i { color: var(--primary); }
+  @media (max-width: 767.98px) { .ps-find { grid-template-columns: 1fr; } }
+
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .product-card { padding: 10px 10px 14px !important; text-align: start !important; display: flex; flex-direction: column; gap: 2px; height: 100%; }
+  .product-card::before { display: none; }
+  .product-img-wrap { position: relative; width: 100%; height: auto; aspect-ratio: 4 / 3; margin: 0 0 8px; border-radius: var(--alp-radius-sm); background: var(--alp-ivory); }
+  .product-img-wrap > i { font-size: 26px; color: var(--alp-taupe-text); opacity: .55; }
+  .product-card h6 { font-size: 14px; font-weight: 500; margin: 0 4px; min-height: 2.6em; }
+  .product-card .price { margin: 0 4px; padding-inline-end: 34px; font-size: 15px; color: var(--alp-espresso); font-variant-numeric: tabular-nums; }
+  .product-card .price small { font-size: 11px; color: var(--alp-taupe-text); font-weight: 400; }
+  .ps-stock { position: absolute; top: 6px; inset-inline-end: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 18px;
+    background: rgba(255, 255, 255, .9); color: var(--alp-taupe-text); border: 1px solid var(--alp-sand); }
+  .ps-stock--low { color: #8A5A12; border-color: #EFD9AE; background: #FBF3E4; }
+  .ps-stock--out { color: #8E3B2E; border-color: #E8CFC9; background: #F7ECE9; }
+  .ps-add { position: absolute; bottom: 12px; inset-inline-end: 12px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    border: 1px solid var(--alp-sand); color: var(--alp-espresso); font-size: 18px; line-height: 1; transition: background .15s, color .15s, border-color .15s; }
+  .product-card:hover .ps-add { background: var(--alp-espresso); border-color: var(--alp-espresso); color: var(--alp-ivory); }
+  .product-card.opacity-50 { opacity: .55; }
+
+  .ps-receipt { padding: 18px 20px 20px !important; }
+  .ps-receipt .cart-header { margin: -2px 0 14px; padding-bottom: 12px; }
+  .ps-receipt .pos-member { border-style: solid; border-color: var(--alp-sand); background: var(--alp-ivory); padding: 12px 14px; }
+  .ps-receipt .pos-member.is-attached { background: var(--alp-white); border-color: var(--primary); }
+  .ps-receipt .pos-member .form-control { background: var(--alp-white); }
+  .ps-receipt .play-time-alert { border-radius: var(--alp-radius-sm); }
+  .ps-receipt .cart-items-list { margin-bottom: 4px; }
+  .ps-receipt .cart-item { padding: 10px 0 !important; margin: 0; border: 0 !important; border-bottom: 1px solid var(--alp-ivory-deep) !important; }
+  .ps-receipt .cart-item:last-child { border-bottom: 0 !important; }
+  .ps-receipt .cart-item .mb-2 { margin-bottom: 6px !important; }
+  .ps-receipt .qty-btn { width: 34px !important; height: 34px !important; }
+  .ps-receipt .cart-item .btn-outline-danger { min-height: 30px; width: 30px; padding: 0 !important; border-color: transparent; border-radius: 50%; }
+  .ps-receipt .cart-item .btn-outline-danger:hover { border-color: currentColor; }
+  .ps-receipt .cart-item strong { color: var(--alp-espresso) !important; font-variant-numeric: tabular-nums; }
+  .ps-receipt .cart-empty { padding: 20px 10px; border: 1px dashed var(--alp-sand); border-radius: var(--alp-radius-sm); }
+  .ps-sums { border-top: 1px solid var(--alp-sand); padding-top: 6px; margin-top: 8px; }
+  .ps-sums .summary-row { padding: 8px 0; }
+  .ps-sums .summary-row:last-child { border-bottom: 0 !important; }
+  .ps-total { margin: 10px 0 14px; padding: 10px 16px !important; background: var(--alp-ivory); border-radius: var(--alp-radius-sm); border: 0 !important; }
+  .ps-total .total-amount { font-size: clamp(26px, 2.4vw, 32px); }
+  .ps-stop { border-style: dashed !important; }
+  .ps-stopped { background: #EEF4EA; border: 1px solid #CFE0C7; border-radius: var(--alp-radius-sm); padding: 10px; text-align: center; color: #3F6B35; font-weight: 500; font-size: 14px; }
+  .ps-actions-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ps-actions-2 .btn { padding-inline: 8px; font-size: 12px; }
+  .ps-cancel { background: none; border: 0; padding: 8px; margin-top: 2px; color: var(--danger, #8E3B2E); font-size: 13px; cursor: pointer; border-radius: var(--alp-radius-sm); }
+  .ps-cancel:hover { background: #F7ECE9; }
+
   @media (max-width: 991px) {
     .cart-summary { position: static; }
     .cart-items-list { max-height: 28vh; }
     .timer-display { font-size: 1.8rem; }
-    .product-grid { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); }
+    .product-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   }
 </style>
 {% endblock %}
@@ -314,60 +384,39 @@
   <div class="col-lg-8">
 
     <!-- Session Info -->
-    <div class="session-info-card">
-      <div class="row align-items-center g-3">
-        <div class="col">
-          <div class="session-title">
-            {% if session.session_type == 'stadium' %}
-              <i class="fas fa-futbol me-2" style="color: var(--primary);"></i>
-            {% else %}
-              <i class="fas fa-chair me-2" style="color: var(--warning);"></i>
-            {% endif %}
-            {{ session.get_location_name() }}
-          </div>
-          <div class="session-meta">
-            <i class="fas fa-clock"></i>
-            {{ L('البداية:') }} {{ session.start_time|clock }}
-            <span class="badge bg-success ms-1" style="font-size: 0.72rem;">{{ L('نشط') }}</span>
+    <div class="ps-head">
+      <div class="ps-head__info">
+        <span class="ps-head__icon" aria-hidden="true">
+          {% if session.session_type == 'stadium' %}<i class="fas fa-futbol"></i>{% else %}<i class="fas fa-chair"></i>{% endif %}
+        </span>
+        <div style="min-width:0">
+          <h1 class="ps-head__name">{{ session.get_location_name() }}</h1>
+          <div class="ps-head__meta">
+            <span><i class="fas fa-clock"></i> {{ L('البداية:') }} {{ session.start_time|clock }}</span>
+            <span class="ps-live">{{ L('نشط') }}</span>
           </div>
         </div>
-
-        {% if session.session_type == 'stadium' %}
-        <div class="col-auto">
-          <div class="timer-box">
-            <div class="timer-display" id="timer">00:00:00</div>
-            <div class="timer-label">
-              {{ L('سعر الساعة:') }} {{ (stadium_price_per_hour or settings.price_per_hour or 0)|iqd }}
-            </div>
-          </div>
-        </div>
-        {% endif %}
       </div>
+      {% if session.session_type == 'stadium' %}
+      <div class="ps-head__timer">
+        <div class="timer-display" id="timer">00:00:00</div>
+        <div class="timer-label">{{ L('سعر الساعة:') }} {{ (stadium_price_per_hour or settings.price_per_hour or 0)|iqd }}</div>
+      </div>
+      {% endif %}
     </div>
 
     <!-- Search & Barcode -->
-    <div class="search-card">
-      <div class="row g-2">
-        <div class="col-md-6">
-          <div style="position:relative;">
-            <i class="fas fa-barcode" style="position:absolute;inset-inline-start: 11px;top:50%;transform:translateY(-50%);color:var(--primary);pointer-events:none;"></i>
-            <!-- ✅ autofocus + autocomplete off -->
-            <input type="text"
-                   id="barcodeInput"
-                   class="form-control"
-                   style="padding-inline-start:2.4rem;"
-                   placeholder="{{ L('امسح الباركود...') }}"
-                   autofocus
-                   autocomplete="off">
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div style="position:relative;">
-            <i class="fas fa-search" style="position:absolute;inset-inline-start: 11px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none;"></i>
-            <input type="text" id="searchInput" class="form-control" style="padding-inline-start:2.4rem;" placeholder="{{ L('بحث بالاسم...') }}">
-          </div>
-        </div>
-      </div>
+    <div class="ps-find">
+      <label class="ps-field">
+        <i class="fas fa-barcode" aria-hidden="true"></i>
+        <span class="visually-hidden">{{ L('امسح الباركود...') }}</span>
+        <input type="text" id="barcodeInput" class="form-control" placeholder="{{ L('امسح الباركود...') }}" autofocus autocomplete="off">
+      </label>
+      <label class="ps-field">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <span class="visually-hidden">{{ L('بحث بالاسم...') }}</span>
+        <input type="text" id="searchInput" class="form-control" placeholder="{{ L('بحث بالاسم...') }}" autocomplete="off">
+      </label>
     </div>
 
     <!-- Category Tabs -->
@@ -399,24 +448,19 @@
 
             <div class="product-img-wrap">
               {% if product.image %}
-                <img src="{{ url_for('static', filename='images/products/' ~ product.image) }}"
-                     alt="{{ product.name_ku }}" loading="lazy">
+                <img src="{{ url_for('static', filename='images/products/' ~ product.image) }}" alt="" loading="lazy">
               {% else %}
-                <i class="fas fa-box" style="font-size:1.6rem;color:var(--text-muted);"></i>
+                <i class="fas fa-box" aria-hidden="true"></i>
+              {% endif %}
+              {% if product.stock is not none %}
+                {% if product.stock <= 0 %}<span class="ps-stock ps-stock--out">{{ L('غير متوفر') }}</span>
+                {% elif product.stock <= 5 %}<span class="ps-stock ps-stock--low">{{ L('المتبقي:') }} {{ product.stock }}</span>
+                {% else %}<span class="ps-stock">{{ product.stock }}</span>{% endif %}
               {% endif %}
             </div>
-
             <h6>{{ product.name_ku }}</h6>
-            <div class="price">{{ "{:,.0f}".format(product.price) }} IQD</div>
-
-            {% if product.stock is not none %}
-              {% if product.stock <= 0 %}
-                <span class="badge mt-1" style="background:var(--danger-bg);color:var(--danger);border:1px solid rgba(154, 74, 60, 0.3);font-size:0.7rem;">{{ L('غير متوفر') }}</span>
-              {% else %}
-                <small class="d-block mt-1" style="color:var(--text-muted);font-size:0.75rem;">{{ L('المتبقي:') }} <b style="color:var(--text-secondary);">{{ product.stock }}</b></small>
-              {% endif %}
-            {% endif %}
-
+            <div class="price">{{ "{:,.0f}".format(product.price) }} <small>IQD</small></div>
+            {% if can_buy %}<span class="ps-add" aria-hidden="true">+</span>{% endif %}
           </div>
         </div>
       {% endfor %}
@@ -426,7 +470,7 @@
 
   <!-- ══ Right: Cart ══ -->
   <div class="col-lg-4" id="posSide">
-    <div class="stat-card cart-summary">
+    <div class="stat-card cart-summary ps-receipt">
 
       <div class="cart-header">
         <div class="cart-title">
@@ -539,9 +583,8 @@
         {% endif %}
       </div>
 
-      <hr>
-
       <!-- Summary -->
+      <div class="ps-sums">
       {% if session.session_type == 'stadium' %}
       <div class="summary-row">
         <span>{{ L('وقت اللعب') }}</span>
@@ -564,9 +607,9 @@
         <span id="memberDiscountAmount">-0 IQD</span>
       </div>
 
-      <hr style="border-width:2px;border-color:var(--border-strong);">
+      </div>
 
-      <div class="summary-row total-row mb-3">
+      <div class="summary-row total-row ps-total">
         <span style="font-weight: 500;color:var(--text-primary);font-size:1rem;">{{ L('المجموع') }}</span>
         <span class="total-amount" id="totalAmount">0 IQD</span>
       </div>
@@ -575,12 +618,12 @@
       {% if session.session_type == 'stadium' and session.status == 'active' %}
         {% if not session.end_time %}
         <form method="POST" action="{{ url_for('pos.finish_play', session_id=session.id) }}" class="mb-2">
-          <button type="submit" class="btn btn-warning w-100">
+          <button type="submit" class="btn btn-outline-primary w-100 ps-stop">
             <i class="fas fa-stopwatch me-2"></i>{{ L('إنهاء وقت اللعب') }}
           </button>
         </form>
         {% else %}
-        <div class="mb-2" style="background:var(--success-bg);border:1px solid rgba(110, 127, 92, 0.3);border-radius: var(--alp-radius);padding:0.65rem;text-align:center;color:var(--success);font-weight: 500;font-size:0.88rem;">
+        <div class="mb-2 ps-stopped">
           <i class="fas fa-check-circle me-2"></i>{{ L('تم إنهاء وقت اللعب ✅') }}
         </div>
         {% endif %}
@@ -591,14 +634,16 @@
         <button type="button" class="btn btn-success btn-lg" onclick="closeSession()">
           <i class="fas fa-check-circle me-2"></i>{{ L('إنهاء ودفع') }}
         </button>
-        <button type="button" class="btn btn-warning" onclick="openDebtModal()">
-          <i class="fas fa-hand-holding-usd me-2"></i>{{ L('إنهاء كدين') }}
-        </button>
-        <a href="{{ url_for('pos.index') }}" class="btn btn-outline-secondary">
-          <i class="fas fa-arrow-right me-2"></i>{{ L('رجوع') }}
-        </a>
-        <button type="button" class="btn btn-outline-danger" onclick="cancelSession()">
-          <i class="fas fa-times me-2"></i>{{ L('إلغاء الجلسة') }}
+        <div class="ps-actions-2">
+          <button type="button" class="btn btn-outline-warning" onclick="openDebtModal()">
+            <i class="fas fa-hand-holding-usd me-2"></i>{{ L('إنهاء كدين') }}
+          </button>
+          <a href="{{ url_for('pos.index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-right me-2"></i>{{ L('رجوع') }}
+          </a>
+        </div>
+        <button type="button" class="ps-cancel" onclick="cancelSession()">
+          <i class="fas fa-times me-1"></i>{{ L('إلغاء الجلسة') }}
         </button>
       </div>
 
