@@ -66,7 +66,8 @@ def coach_lessons():
     if chosen is None and len(coaches) == 1:
         chosen = coaches[0]
     days = {c.id: [(d.isoformat(), d.weekday()) for d in ls.upcoming_days(c)] for c in coaches}
-    return render_template('public/coaches.html', coaches=coaches, chosen=chosen, days=days, me=_me(),
+    cards = Coach.query.filter_by(is_active=True).order_by(Coach.id).all()
+    return render_template('public/coaches.html', coaches=coaches, cards=cards, chosen=chosen, days=days, me=_me(),
                            max_hours=ls.MAX_HOURS, prefill_day=request.args.get('day') or '')
 
 

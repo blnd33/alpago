@@ -5,7 +5,8 @@
     {% if c.image %}<img src="{{ url_for('static', filename=c.image) }}" alt="" loading="lazy">
     {% else %}<span class="cc-card__initial" aria-hidden="true">{{ (c.name or '?')[:1]|upper }}</span>{% endif %}
     {% if c.status == 'coming_soon' %}<span class="cc-card__tag">{{ t('coach_status_coming_soon') }}</span>
-    {% elif c.bookable or c.package_list %}<span class="cc-card__tag cc-card__tag--on">{{ t('cp_available') }}</span>{% endif %}
+    {% elif c.bookable or c.package_list %}<span class="cc-card__tag cc-card__tag--on">{{ t('cc_available') }}</span>
+    {% else %}<span class="cc-card__tag cc-card__tag--off">{{ t('cc_unavailable') }}</span>{% endif %}
     <span class="cc-card__body">
       <small>{{ c.title or t('coach') }}</small>
       <strong>{{ c.name }}</strong>

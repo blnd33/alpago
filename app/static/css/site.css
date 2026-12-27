@@ -1055,3 +1055,21 @@ a.wk-c:hover, a.wk-c:focus-visible { transform: scale(1.06); background: var(--w
 .rm.is-on .rm__icon { background: #E9EBE2; color: #55633F; }
 @media (max-width: 560px) { .rm { grid-template-columns: auto 1fr; } .rm__btn { grid-column: 1 / -1; } }
 .mb-status--no_show { background: var(--alp-danger-tint, #F1E2DD); color: var(--alp-danger-ink, #8E4234); }
+
+/* Coach cards on the Academy page, and the "not available" label */
+.cc-section { margin-bottom: clamp(32px, 5vw, 56px); }
+.cc-section .cp-h { margin-bottom: 16px; }
+.cc-card__tag--off { background: color-mix(in srgb, var(--alp-ivory) 82%, transparent); color: var(--alp-taupe-text, #6f6458); }
+.cc-card__tag--off::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--alp-taupe, #8A7A68); }
+@media (max-width: 575.98px) {
+  .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cc-card { aspect-ratio: 3 / 4.4; }
+  .cc-card__initial { inset: 26px 0 50%; font-size: 52px; }
+  .cc-card__tag { top: 10px; inset-inline-start: 10px; padding: 4px 9px; font-size: 9px; letter-spacing: .08em; }
+  [dir="rtl"] .cc-card__tag { font-size: 11px; }
+  .cc-card__body { padding: 12px; }
+  .cc-card__body small { font-size: 9px; }
+  .cc-card__body strong { font-size: 21px; }
+  .cc-card__foot { min-height: 0; margin-top: 6px; padding-top: 8px; font-size: 11px; }
+  .cc-card__go { transform: scale(.8); transform-origin: center; }
+}

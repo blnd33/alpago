@@ -104,6 +104,13 @@ LESSON_STRINGS = {
     'earn_footnote': ('Sessions count once they are done (or confirmed and started). Session money is what was actually received from players for this month\'s sessions; a percentage is worked out from that. No-shows are not paid.',
                       'تُحسب الجلسات عند انتهائها (أو تأكيدها وبدئها). مال الجلسات هو ما استُلم فعلاً من اللاعبين لجلسات هذا الشهر، والنسبة تُحسب منه. لا يُدفع عن حالات عدم الحضور.',
                       'سێشن دهێنە هژمارتن دەمێ ب دوماهیک دهێن (یان پشتڕاست دبن و دەست پێ دکەن). پارێ سێشنان ئەوە یێ ب ڕاستی ژ یاریزانان هاتیە وەرگرتن بۆ سێشنێن ڤێ هەیڤێ؛ ڕێژە ژ وی دهێتە هژمارتن. نەهاتن ناهێنە دان.'),
+    'cc_available': ('Available', 'متاح', 'بەردەستە'),
+    'cc_unavailable': ('Not available now', 'غير متاح حالياً', 'نوکە بەردەست نینە'),
+    'cc_book_online': ('Book a session online', 'احجز جلسة عبر الإنترنت', 'سێشنەکێ ئۆنلاین بگرە'),
+    'lessons_none_title_cards': ('Online session booking is not open yet', 'حجز الجلسات عبر الإنترنت غير متاح بعد', 'گرتنا سێشنان ب ئۆنلاین هێشتا ڤەنەبوویە'),
+    'lessons_none_body_cards': ('Open a coach to see what they offer, or message us on WhatsApp and we will find you a session.',
+                                'افتح صفحة المدرب لترى ما يقدمه، أو راسلنا على واتساب وسنجد لك جلسة.',
+                                'پەڕا ڕاهێنەری ڤەکە دا ببینی چ پێشکێش دکەت، یان ل واتسئاپێ نامەیەکێ بۆ مە بنێرە و دێ سێشنەکێ بۆ تە بینین.'),
     'cp_meet': ('Meet the coaches', 'تعرّف على المدربين', 'ڕاهێنەران بناسە'),
     # admin: packages
     'cp_f_packages': ('Training packages', 'باقات التدريب', 'پاکێجێن ڕاهێنانێ'),

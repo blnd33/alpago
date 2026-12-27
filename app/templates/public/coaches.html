@@ -42,13 +42,21 @@
   <p>{{ t('lessons_public_intro') }}</p>
 </div>
 
+{% if cards %}
+<section class="cc-section" aria-labelledby="ccMeet">
+  <h2 class="cp-h" id="ccMeet">{{ t('cp_meet') }}</h2>
+  {% include 'partials/coach_cards.html' %}
+</section>
+{% endif %}
+
 {% if not coaches %}
-  <div class="pub-card text-center py-5">
+  <div class="pub-card text-center {{ 'py-4' if cards else 'py-5' }}">
     <i class="icon-graduation-cap" style="font-size: 32px" aria-hidden="true"></i>
-    <h2 class="h4 mt-3">{{ t('lessons_none_title') }}</h2>
-    <p class="alp-muted mb-0">{{ t('lessons_none_body') }}</p>
+    <h2 class="h4 mt-3">{{ t('lessons_none_title_cards') if cards else t('lessons_none_title') }}</h2>
+    <p class="alp-muted mb-0">{{ t('lessons_none_body_cards') if cards else t('lessons_none_body') }}</p>
   </div>
 {% else %}
+<h2 class="cp-h mt-5 mb-3">{{ t('cc_book_online') }}</h2>
 <form method="post" action="{{ url_for('public.coach_book') }}" id="lessonForm" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="day" id="f-day">

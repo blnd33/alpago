@@ -116,6 +116,15 @@ with app.app_context():
     check(guest.get('/coaches/999999').status_code == 404, 'an unknown coach has no page')
     check(f'/coaches/{hidden.id}' not in guest.get(f'/coaches/{k.id}').get_data(as_text=True), 'hidden coaches are not listed')
     check(f'/coaches/{k.id}' in guest.get('/coaches').get_data(as_text=True), 'the booking page links to the profile')
+    quiet = Coach(name='Rebin Off', status='available', is_active=True, takes_lessons=False)
+    db.session.add(quiet)
+    db.session.commit()
+    page = guest.get('/coaches').get_data(as_text=True)
+    check('Rebin Off' in page and 'Not available now' in page and f'/coaches/{quiet.id}' in page,
+          'every active coach has a card on the Academy page, with "Not available now" if they cannot be booked')
+    quiet.is_active = False
+    db.session.commit()
+    check('Rebin Off' not in guest.get('/coaches').get_data(as_text=True), 'hidden coaches do not appear')
 
     print('\n== packages ==')
     admin.post(f'/admin/coaches/{k.id}/edit', data={'name': 'Karwan Ahmed', 'status': 'available', 'is_active': '1',
