@@ -174,6 +174,10 @@
         <button class="alp-iconbtn alp-topbar__menu" type="button" data-alp-nav-open aria-controls="alpSidebar" aria-label="{{ t('menu') }}">
             <i class="icon-menu"></i>
         </button>
+        <a class="alp-iconbtn alp-topbar__back" href="{% block back_url %}{{ url_for('admin.dashboard') }}{% endblock %}" data-alp-back hidden
+           title="{{ t('back') }} (Alt + ←)">
+            <i class="icon-arrow-left"></i><span class="alp-iconbtn__text">{{ t('back') }}</span>
+        </a>
         <div class="alp-topbar__crumb">{{ site_name }} &nbsp;/&nbsp; {% block page_title %}{{ t('dashboard') }}{% endblock %}</div>
 
         <div class="alp-topbar__actions">

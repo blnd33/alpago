@@ -11,10 +11,10 @@
   </div>
   <div class="alp-page-head__actions">
     <div class="btn-group" role="group" aria-label="{{ t('coach_earnings') }}">
-      <a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=prev) }}" aria-label="{{ t('previous') }}"><i class="icon-chevron-{{ 'right' if is_rtl else 'left' }}"></i></a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=prev) }}" aria-label="{{ t('previous') }}"><i class="icon-chevron-left"></i></a>
       <span class="btn btn-outline-secondary disabled alp-num" style="min-width: 150px">{{ month_label }}</span>
-      {% if next %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=next) }}" aria-label="{{ t('next') }}"><i class="icon-chevron-{{ 'left' if is_rtl else 'right' }}"></i></a>
-      {% else %}<span class="btn btn-outline-secondary disabled"><i class="icon-chevron-{{ 'left' if is_rtl else 'right' }}"></i></span>{% endif %}
+      {% if next %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.lesson_earnings', month=next) }}" aria-label="{{ t('next') }}"><i class="icon-chevron-right"></i></a>
+      {% else %}<span class="btn btn-outline-secondary disabled"><i class="icon-chevron-right"></i></span>{% endif %}
     </div>
     <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="icon-printer"></i> {{ t('print') }}</button>
   </div>

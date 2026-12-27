@@ -175,3 +175,44 @@
     });
   }
 })();
+
+/* Back button in the top bar.
+   Keeps a short trail of the admin pages visited in this tab, so Back goes to the
+   page you actually came from - even after saving a form that reloads the same page.
+   With nothing to go back to, it goes to the dashboard. Hidden on the dashboard itself. */
+(function () {
+  var btn = document.querySelector('[data-alp-back]');
+  if (!btn) return;
+  var KEY = 'alp_trail', here = location.pathname + location.search;
+  var home = new URL(btn.href, location.href);
+  var isHome = location.pathname === home.pathname || location.pathname.replace(/\/$/, '') === '/admin';
+  var trail = [];
+  try { trail = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { trail = []; }
+  if (!Array.isArray(trail)) trail = [];
+  if (trail.length >= 2 && trail[trail.length - 2] === here) {
+    trail.pop();                                   // came back one step
+  } else if (trail.length && trail[trail.length - 1].split('?')[0] === location.pathname) {
+    trail[trail.length - 1] = here;                // same page again (saved a form, changed a filter)
+  } else {
+    trail.push(here);
+  }
+  if (isHome) trail = [here];                      // the dashboard starts a fresh trail
+  trail = trail.slice(-30);
+  try { sessionStorage.setItem(KEY, JSON.stringify(trail)); } catch (e) {}
+
+  var target = trail.length >= 2 ? trail[trail.length - 2] : (isHome ? null : home.pathname + home.search);
+  if (!target) return;
+  btn.href = target;
+  btn.hidden = false;
+  var go = function (ev) {
+    if (ev) ev.preventDefault();
+    var ref = '';
+    try { var r = new URL(document.referrer); if (r.origin === location.origin) ref = r.pathname + r.search; } catch (e) {}
+    if (ref === target && history.length > 1) history.back();   // keeps scroll position and filters
+    else location.href = target;
+  };
+  btn.addEventListener('click', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return;   // open in a new tab as usual
+    go(ev);
+  });
+})();

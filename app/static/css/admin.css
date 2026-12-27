@@ -70,6 +70,11 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
   border-bottom: 1px solid var(--alp-sand);
 }
 .alp-topbar__menu { display: none; }
+.alp-iconbtn.alp-topbar__back { border-color: var(--alp-sand); font-size: 16px; font-family: var(--alp-font-body); }
+.alp-topbar__back .alp-iconbtn__text { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; }
+[dir="rtl"] .alp-topbar__back .alp-iconbtn__text { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.alp-iconbtn.alp-topbar__back:hover { background: var(--alp-white); border-color: var(--alp-taupe-text); color: var(--alp-espresso); }
+@media print { .alp-topbar__back { display: none !important; } }
 .alp-topbar__crumb { font-size: 10.5px; text-transform: uppercase; letter-spacing: .2em; color: var(--alp-taupe-text); }
 [dir="rtl"] .alp-topbar__crumb { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .alp-topbar__actions { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; }
