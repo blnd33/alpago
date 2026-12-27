@@ -45,7 +45,7 @@
       <div class="card border-0 shadow-sm">
         <div class="card-header d-flex align-items-center justify-content-between" style="background:var(--alp-espresso);color:#fff;">
           <span class="fw-bold"><i class="fas fa-list me-1"></i> {{ L('قائمة الطاولات') }}</span>
-          <span class="badge bg-warning text-dark">{{ tables|length }} طاولة</span>
+          <span class="badge bg-warning text-dark">{{ tables|length }} {% if current_lang == 'ar' %}طاولة{% elif current_lang == 'ku' %}مێز{% else %}{{ 'table' if tables|length == 1 else 'tables' }}{% endif %}</span>
         </div>
         <div class="card-body p-0">
           {% if tables %}

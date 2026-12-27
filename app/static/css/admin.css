@@ -146,7 +146,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 .alp-section-title h2 { margin: 0; font-size: 26px; font-weight: 400; }
 
 /* Timeline (dashboard) */
-.alp-timeline { overflow-x: auto; border: 1px solid var(--alp-sand); background: var(--alp-white); }
+.alp-timeline { overflow-x: auto; border: 1px solid var(--alp-sand); background: var(--alp-white); border-radius: var(--alp-radius); }
 .alp-timeline__grid {
   --cols: 14; --col-w: minmax(64px, 1fr);
   display: grid; grid-template-columns: 150px repeat(var(--cols), var(--col-w)); min-width: calc(150px + var(--cols) * 64px);
@@ -230,6 +230,17 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
   background: var(--alp-white) !important; border: 1px solid var(--alp-sand) !important; border-radius: var(--alp-radius) !important;
   box-shadow: none !important; color: var(--alp-ink) !important;
 }
+/* Older pages put their content straight inside these boxes: give it room so nothing sits on the edge. */
+.stat-card, .stats-card, .info-card, .summary-card, .kpi-card { padding: clamp(16px, 1.6vw, 24px); }
+.stat-card h2, .stat-card h3 { font-family: var(--alp-font-display); font-weight: 400; }
+.stat-card .text-muted { color: var(--alp-taupe-text) !important; }
+/* Round icon chip at the side of a stat box (replaces the old tinted squares). */
+.stat-card .icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 18px; background: var(--alp-sand-soft) !important; color: var(--alp-espresso) !important; }
+.stat-card .icon i { line-height: 1; }
+
+/* Hidden screen-reader labels inside a scrolling table must stay inside it, or they widen the page on phones. */
+.table-responsive { position: relative; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1199.98px) {
@@ -317,3 +328,7 @@ body.alp-admin { background: var(--alp-ivory); min-height: 100vh; }
 /* Rows that open their page on click (admin.js) */
 tr[data-href] { cursor: pointer; }
 tr[data-href]:hover > td { background: var(--alp-ivory) !important; }
+
+/* Coloured card headers and footers follow the card's rounded corners. */
+.card > .card-header:first-child { border-radius: calc(var(--alp-radius) - 1px) calc(var(--alp-radius) - 1px) 0 0; }
+.card > .card-footer:last-child { border-radius: 0 0 calc(var(--alp-radius) - 1px) calc(var(--alp-radius) - 1px); }

@@ -58,7 +58,7 @@
       <div class="stat-card text-center" style="background: var(--alp-danger); color: white;">
         <h6 class="mb-2">{{ L('إجمالي المصاريف') }}</h6>
         <h2 class="mb-0">{{ '{:,.0f}'.format(total_amount) }} IQD</h2>
-        <small>{{ expenses|length }} مصروف</small>
+        <small>{{ expenses|length }} {% if current_lang == 'ar' %}مصروف{% elif current_lang == 'ku' %}خەرجی{% else %}{{ 'expense' if expenses|length == 1 else 'expenses' }}{% endif %}</small>
       </div>
     </div>
   </div>
@@ -187,7 +187,7 @@
                   </button>
                   <a href="{{ url_for('admin.delete_expense', expense_id=expense.id, from=from_date, to=to_date, category=current_category) }}" 
                      class="btn btn-sm btn-outline-danger" data-alp-method="post" data-alp-danger data-alp-ok="Delete"
-                     data-alp-confirm="{% if current_lang == 'en' %}Delete this expense?{% else %}هل أنت متأكد من حذف هذا المصروف؟{% endif %}">
+                     data-alp-confirm="{% if current_lang == 'en' %}Delete this expense?{% elif current_lang == 'ku' %}ڤێ خەرجیێ ژێ ببەی؟{% else %}هل أنت متأكد من حذف هذا المصروف؟{% endif %}">
                     <i class="fas fa-trash"></i>
                   </a>
                 </td>

@@ -2,6 +2,11 @@
 
 {% block title %}{{ t('reports') }}{% endblock %}
 {% block page_title %}{{ t('reports') }}{% endblock %}
+{% block extra_css %}
+<style>
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-start: 4px; }
+</style>
+{% endblock %}
 
 {% block content %}
 <!-- Date Filter -->
@@ -53,7 +58,7 @@
     </a>
 </li>
 
-<!-- ✅ REVENUE SOURCES BREAKDOWN (replaces single Total Revenue card) -->
+<!-- REVENUE SOURCES BREAKDOWN (replaces single Total Revenue card) -->
 <div class="table-card mb-4" style="border-top: 4px solid var(--alp-success);">
     <h6 class="text-muted mb-3">
         <i class="fas fa-chart-pie me-2"></i>
@@ -239,7 +244,7 @@
     <div class="col-md-6">
         <div class="stat-card text-center" style="background: var(--alp-danger); color: white; border-radius: var(--alp-radius);">
             <h6 class="mb-2 opacity-75">
-                {% if current_lang == 'ar' %}📉 إجمالي المصاريف{% elif current_lang == 'ku' %}📉 کۆما خەرجیان{% else %}📉 Total Expenses{% endif %}
+                {% if current_lang == 'ar' %}إجمالي المصاريف{% elif current_lang == 'ku' %}کۆما خەرجیان{% else %}Total Expenses{% endif %}
             </h6>
             <h2 class="mb-0">{{ "{:,.0f}".format(total_expenses|default(0)) }} {{ t('iqd') }}</h2>
         </div>
@@ -248,7 +253,7 @@
     <div class="col-md-6">
         <div class="stat-card text-center" style="background: {% if net_profit|default(0) >= 0 %}var(--alp-espresso){% else %}var(--alp-warning){% endif %}; color: white; border-radius: var(--alp-radius);">
             <h6 class="mb-2 opacity-75">
-                {% if current_lang == 'ar' %}✅ صافي الربح{% elif current_lang == 'ku' %}✅ قازانجی پاک{% else %}✅ Net Profit{% endif %}
+                {% if current_lang == 'ar' %}صافي الربح{% elif current_lang == 'ku' %}قازانجی پاک{% else %}Net Profit{% endif %}
             </h6>
             <h2 class="mb-0">{{ "{:,.0f}".format(net_profit|default(0)) }} {{ t('iqd') }}</h2>
             {% if net_profit|default(0) < 0 %}
@@ -791,26 +796,7 @@
 </div>
 {% endblock %}
 
-<style>
-.stat-card {
-    border-radius: var(--alp-radius);
-    box-shadow: none;
-    padding: 1.25rem;
-}
-.table-card {
-    background: #fff;
-    padding: 1.5rem;
-    border-radius: var(--alp-radius);
-    box-shadow: none;
-}
-.dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    margin-inline-start: 4px;
-}
-</style>
+
 
 {% block extra_js %}
 <script>

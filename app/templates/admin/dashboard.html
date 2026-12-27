@@ -64,7 +64,7 @@
     <h2>{{ t('court_timeline') }}</h2>
     <p class="alp-muted mb-0 small">{{ t('timeline_hint') }}</p>
   </div>
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="-1" aria-label="{{ t('board_prev') }}"><i class="icon-chevron-left"></i></button>
     <input type="date" class="form-control form-control-sm" id="tlDate" value="{{ timeline.day.isoformat() }}" style="width:auto" aria-label="{{ t('board_day') }}">
     <button class="btn btn-sm btn-outline-secondary" type="button" data-tl-shift="1" aria-label="{{ t('board_next') }}"><i class="icon-chevron-right"></i></button>
